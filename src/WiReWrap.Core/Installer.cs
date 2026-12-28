@@ -86,7 +86,7 @@ public static class Installer
         var ours = (ReadManifest(dir) ?? []).Where(e => IsHash(Path.Combine(dir, e.Key), e.Value.Sha256)).ToList();
         string? Version(Engines engine) => ours.Where(e => (e.Value.Engine & engine) != 0).Select(e => e.Value.Version).Order(VersionComparer.Instance).FirstOrDefault();
         return new InstallState(real, FileMarks.RealVersion(mm) is not null, Version(Engines.OpenAlSoft),
-            inPlace is null && File.Exists(ds) && !loaders.Contains("dsound.dll") ? FileMarks.Describe(ds) : null)
+            ForeignDsound(dir, loaders.Contains("dsound.dll")))
         {
             Wrappers = ours.Where(e => (e.Value.Engine & Engines.Marks) == 0 || e.Key.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase))
                 .Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
@@ -96,6 +96,14 @@ public static class Installer
             Loaders = string.Join('|', loaders),
             ReShade = new[] { "D3D8.dll", "D3D9.dll", "opengl32.dll" }.Select(n => Path.Combine(dir, n)).Any(f => File.Exists(f) && FileMarks.Describe(f).Contains("ReShade", StringComparison.OrdinalIgnoreCase)),
         };
+    }
+
+    private static string? ForeignDsound(string dir, bool isLoader)
+    {
+        var files = new List<string>();
+        if (!isLoader) files.Add(Path.Combine(dir, "dsound.dll"));
+        if (Gothic.Is(dir)) files.Add(Gothic.AutorunDsound(dir));
+        return files.Find(f => File.Exists(f) && FileMarks.RealVersion(f) is null) is { } foreign ? FileMarks.Describe(foreign) : null;
     }
 
     /// <summary>Whether the DLL of the game under this name, in its place or set aside, is a mod loader.</summary>
@@ -129,6 +137,9 @@ public static class Installer
         // (reAL's winmm.dll looks for reAL under its own name)
         Add("dsound.dll", RealBackup, request.Dsound, OursByMark, mayFollow: request.Winmm is null);
         slots.Add(new Slot(Path.Combine(dir, "winmm.dll"), RealBackup, request.Winmm, OursByMark));
+        // (beside the game as well: that is where its settings and the version are looked up)
+        var hasUnion = Gothic.HasUnion(dir);
+        if (Gothic.Is(dir)) slots.Add(new Slot(Gothic.AutorunDsound(dir), RealBackup, hasUnion ? request.Dsound : null, OursByMark));
         slots.Add(new Slot(Path.Combine(dir, "OpenAL32.dll"), AlBackup, request.OpenAl, OursByHash));
         // Unreal Engine 2 games carry their own OpenAL under this name and prefer it
         var def = Path.Combine(dir, "DefOpenAL32.dll");
@@ -162,6 +173,15 @@ public static class Installer
             using (new FileStream(request.Exe, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) { }
         }
 
+        // (a folder made here goes again once it is empty)
+        var autorun = Path.Combine(dir, Gothic.Autorun);
+        if (hasUnion && request.Dsound is not null && !Directory.Exists(autorun))
+        {
+            manifest[Gothic.Autorun] = new Entry("", "") { Engine = Engines.None };
+            WriteManifest(dir, manifest);
+            Directory.CreateDirectory(autorun);
+        }
+
         // (what goes is taken out first: reAL's winmm.dll may make room for Xidi's, or the other way round)
         foreach (var s in slots.OrderBy(s => s.Data is not null))
         {
@@ -176,6 +196,12 @@ public static class Installer
             }
         }
         LetXidiLoadMods(dir, slots);
+        if (request.Dsound is null && manifest.Remove(Gothic.Autorun))
+        {
+            if (Directory.Exists(autorun) && !Directory.EnumerateFileSystemEntries(autorun).Any()) Directory.Delete(autorun);
+            WriteManifest(dir, manifest);
+        }
+        if (Gothic.Is(dir)) Gothic.LetSystemPackLoad(dir, request.Dsound is not null && !hasUnion, manifest, () => WriteManifest(dir, manifest));
         Mark(request, dir, manifest);
     }
 
@@ -315,7 +341,7 @@ public static class Installer
     }
 
     // (games copied off a CD are often read-only)
-    private static void Unlock(string path)
+    internal static void Unlock(string path)
     {
         var a = File.GetAttributes(path);
         if (a.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(path, a & ~FileAttributes.ReadOnly);

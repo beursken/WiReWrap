@@ -73,6 +73,7 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 |---|---|
 | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), which loads many mods | It stays. The wrapper goes behind it as `<name>Hooked.dll`, and both work. Exceptions: dxwrapper, which takes its place and loads `.asi` mods itself, DxWnd, and reAL with its `winmm.dll` |
 | Another `dinput.dll` or `dinput8.dll`, when you set up Xidi | Xidi takes its place and loads it (`[Import]` in `Xidi.ini`) |
+| Gothic 1 and 2 with Union or SystemPack | Union gets reAL in `System\Autorun` as well; for SystemPack it is named in `pre.load`, and `FixMss` is set to 0. “Remove” undoes both |
 | `dinput8.dll`, when you set up dinputto8 | It stays; dinputto8 loads it by itself |
 | ReShade, when you set up dgVoodoo 2 | It is backed up and rests. Install ReShade for “Direct3D 10/11/12”, then both work |
 | Anything else | It is backed up and rests until you remove the wrapper |

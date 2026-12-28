@@ -1,0 +1,75 @@
+using System.Text;
+
+namespace WiReWrap.Core;
+
+/// <summary>
+/// Gothic 1 and 2 with one of their usual extensions. Union loads the DLLs in the folder Autorun, and with it a
+/// dsound.dll beside the game is said to have no effect. SystemPack loads what is named in the file pre.load, and with
+/// FixMss=1 it puts a surround sound of its own in reAL's place. Without either, the game takes reAL from its own folder,
+/// and what is done here for SystemPack changes nothing.
+/// </summary>
+internal static class Gothic
+{
+    public const string Autorun = "Autorun";
+    private const string PreLoad = "pre.load", SystemPack = "SystemPack.ini", Dsound = "dsound.dll";
+
+    /// <summary>Known by the DLL with which only these games read their archives.</summary>
+    public static bool Is(string dir) => File.Exists(Path.Combine(dir, "vdfs32g.dll"));
+    public static bool HasUnion(string dir) => Is(dir) && (Directory.Exists(Path.Combine(dir, Autorun)) || File.Exists(Path.Combine(dir, "Union.patch")));
+    public static string AutorunDsound(string dir) => Path.Combine(dir, Autorun, Dsound);
+
+    /// <summary>
+    /// Has SystemPack load reAL, or undoes that. A changed file is noted in the manifest until it is undone, with
+    /// Original as null where there was none; what was so before is not noted and stays.
+    /// </summary>
+    public static void LetSystemPackLoad(string dir, bool isWanted, Dictionary<string, Installer.Entry> manifest, Action save)
+    {
+        void Note(string name, bool hadFile)
+        {
+            if (manifest.TryAdd(name, new Installer.Entry("", "") { Engine = Engines.None, Original = hadFile ? "" : null })) save();
+        }
+        void Forget(string name)
+        {
+            if (manifest.Remove(name)) save();
+        }
+
+        var preLoad = Path.Combine(dir, PreLoad);
+        var hadFile = File.Exists(preLoad);
+        var text = hadFile ? Encoding.Latin1.GetString(File.ReadAllBytes(preLoad)) : "";
+        var lines = text.Split('\n').ToList();
+        var at = lines.FindIndex(l => l.Trim().Equals(Dsound, StringComparison.OrdinalIgnoreCase));
+        if (isWanted && at < 0)
+        {
+            Note(PreLoad, hadFile);
+            Write(preLoad, Encoding.Latin1.GetBytes(text.Length == 0 ? Dsound : Dsound + "\r\n" + text));
+        }
+        else if (!isWanted && manifest.TryGetValue(PreLoad, out var noted))
+        {
+            if (at >= 0)
+            {
+                lines.RemoveAt(at);
+                if (lines.Count == 0 && noted.Original is null) File.Delete(preLoad);
+                else Write(preLoad, Encoding.Latin1.GetBytes(string.Join('\n', lines)));
+            }
+            Forget(PreLoad);
+        }
+
+        var path = Path.Combine(dir, SystemPack);
+        if (!File.Exists(path) || !(isWanted || manifest.ContainsKey(SystemPack))) return;
+        var ini = IniFile.Load(path, true, IniFile.Ansi);
+        var (from, to) = isWanted ? ("1", "0") : ("0", "1");
+        if (isWanted && ini.Get("DEBUG", "FixMss") == from) Note(SystemPack, true);
+        if (manifest.ContainsKey(SystemPack) && ini.Get("DEBUG", "FixMss") == from)
+        {
+            ini.Set("DEBUG", "FixMss", to);
+            Write(path, ini.ToBytes());
+        }
+        if (!isWanted) Forget(SystemPack);
+    }
+
+    private static void Write(string path, byte[] data)
+    {
+        if (File.Exists(path)) Installer.Unlock(path);
+        File.WriteAllBytes(path, data);
+    }
+}

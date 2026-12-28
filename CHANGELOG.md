@@ -34,6 +34,7 @@ First version.
 - Recommended configurations for 22 games, with their source; configurations can be saved, passed on and loaded
 - Runs a 32-bit game on one processor core by a mark in its program file, without a wrapper
 - Works together with mods: behind Ultimate ASI Loader, and Xidi loads the DirectInput DLL it replaces
+- Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`)
 - Runs once at a time; keeps only the newest version of each project
 - Notes unexpected errors in a file of its own, which goes into the report
 - English, German, French and Spanish

@@ -63,6 +63,7 @@ Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper brauch
 |---|---|
 | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), der Lader vieler Mods | Er bleibt. Der Wrapper kommt als `<Name>Hooked.dll` dahinter, beides wirkt. Ausnahmen: dxwrapper, das seinen Platz einnimmt und `.asi`-Mods selbst lädt, DxWnd, und reAL mit seiner `winmm.dll` |
 | Andere `dinput.dll` oder `dinput8.dll`, wenn du Xidi einrichtest | Xidi tritt an die Stelle und lädt sie nach (`[Import]` in `Xidi.ini`) |
+| Gothic 1 und 2 mit Union oder SystemPack | Union bekommt reAL zusätzlich in `System\Autorun`; für SystemPack wird es in `pre.load` eingetragen und `FixMss` auf 0 gesetzt. „Entfernen“ macht beides rückgängig |
 | `dinput8.dll`, wenn du dinputto8 einrichtest | Sie bleibt, dinputto8 lädt sie von selbst |
 | ReShade, wenn du dgVoodoo 2 einrichtest | Es wird gesichert und ruht. ReShade für „Direct3D 10/11/12“ installieren, dann wirkt beides |
 | Alles andere | Es wird gesichert und ruht, bis du den Wrapper entfernst |
