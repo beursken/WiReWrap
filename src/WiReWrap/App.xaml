@@ -8,18 +8,47 @@
         <ResourceDictionary>
             <BooleanToVisibilityConverter x:Key="Visible" />
             <Style x:Key="PageTitle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="26" />
+                <Setter Property="FontSize" Value="28" />
+                <Setter Property="LineHeight" Value="36" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
+            </Style>
+            <Style x:Key="SectionTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="18" />
+                <Setter Property="LineHeight" Value="24" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+            </Style>
+            <Style x:Key="SmallTitle" TargetType="TextBlock">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level3" />
             </Style>
             <Style x:Key="Subtle" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
+            <!-- (lines of about 60 characters, as longer ones are hard to follow) -->
+            <Style x:Key="Prose" TargetType="TextBlock">
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="LineHeight" Value="20" />
+                <Setter Property="MaxWidth" Value="440" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
+            <Style x:Key="SubtleProse" TargetType="TextBlock" BasedOn="{StaticResource Prose}">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource SubtleProse}">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="LineHeight" Value="16" />
+                <Setter Property="MaxWidth" Value="380" />
+            </Style>
             <Style x:Key="Card" TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="CornerRadius" Value="8" />
                 <Setter Property="Padding" Value="16" />
             </Style>
             <!-- something to take notice of: tinted with its BorderBrush, and with a sign (Tag), as colour alone does not reach everybody -->
@@ -31,11 +60,11 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="ContentControl">
                             <Grid>
-                                <Border Background="{TemplateBinding BorderBrush}" CornerRadius="6" Opacity="0.14" />
-                                <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                                <Border Background="{TemplateBinding BorderBrush}" CornerRadius="4" Opacity="0.14" />
+                                <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="12,12">
                                     <DockPanel>
                                         <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding BorderBrush}"
-                                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Margin="0,2,10,0" VerticalAlignment="Top" />
+                                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Margin="0,2,12,0" VerticalAlignment="Top" />
                                         <ContentPresenter />
                                     </DockPanel>
                                 </Border>
@@ -59,22 +88,33 @@
             </Style>
             <!-- what one part of the window is busy with, shown in that part -->
             <DataTemplate DataType="{x:Type vm:Job}">
-                <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+                <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" Margin="0,12,0,0">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Command="{Binding CancelCommand}" Content="{l:T 'Cancel'}" Margin="12,0,0,0" VerticalAlignment="Top"
                                 Visibility="{Binding CanCancel, Converter={StaticResource Visible}}" />
                         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Text}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                     </DockPanel>
-                    <ProgressBar Margin="0,6,0,0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="{Binding Text}" />
+                    <ProgressBar Margin="0,8,0,0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="{Binding Text}" />
                 </StackPanel>
             </DataTemplate>
+            <!-- (inside the entry: the usual one goes around it, and a list cuts that off) -->
+            <Style x:Key="ItemFocus">
+                <Setter Property="Control.Template">
+                    <Setter.Value>
+                        <ControlTemplate>
+                            <Rectangle Margin="0,1" RadiusX="4" RadiusY="4" StrokeThickness="2" Stroke="{DynamicResource FocusStrokeColorOuterBrush}" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <Style x:Key="Item" TargetType="ListBoxItem">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="FocusVisualStyle" Value="{StaticResource ItemFocus}" />
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ListBoxItem">
-                            <Border x:Name="B" Background="Transparent" CornerRadius="5" Margin="0,1" SnapsToDevicePixels="True">
+                            <Border x:Name="B" Background="Transparent" CornerRadius="4" Margin="0,1" SnapsToDevicePixels="True">
                                 <Grid>
                                     <Rectangle x:Name="Mark" Width="3" Height="18" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left"
                                                Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden" />
@@ -94,20 +134,25 @@
             </Style>
             <Style x:Key="LinkButton" TargetType="Button">
                 <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="HorizontalAlignment" Value="Left" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="B" Background="Transparent" CornerRadius="4" Padding="6,4" Margin="-6,0">
+                            <Border x:Name="B" Background="Transparent" CornerRadius="4" Padding="8,4" Margin="-8,0">
                                 <ContentPresenter RecognizesAccessKey="True" />
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="B" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                                 </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="B" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorTertiaryBrush}" />
+                                </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
-                                    <Setter Property="Opacity" Value="0.4" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorDisabledBrush}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>

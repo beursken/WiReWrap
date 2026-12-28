@@ -3,32 +3,32 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:WiReWrap">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <Grid Margin="0,0,14,0">
+        <Grid Margin="0,0,16,0">
         <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="820" /></Grid.ColumnDefinitions>
         <StackPanel>
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Updates'}" />
-            <ContentControl Style="{StaticResource Hint}" Margin="0,6,0,10" Visibility="{Binding HasOutdated, Converter={StaticResource Visible}}">
+            <ContentControl Style="{StaticResource Hint}" Margin="0,8,0,12" Visibility="{Binding HasOutdated, Converter={StaticResource Visible}}">
                 <DockPanel>
                     <ContentControl DockPanel.Dock="Bottom" Content="{Binding GamesJob}" Focusable="False" />
                     <Button DockPanel.Dock="Right" Command="{Binding UpdateGames}" Content="{l:T 'Update games'}" />
                     <TextBlock Text="{Binding OutdatedText}" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
             </ContentControl>
-            <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'WiReWrap contains none of these projects. It downloads one only when you set it up for a game, from its author’s own releases, and verifies the checksum.'}" />
-            <WrapPanel Margin="0,14,0,4">
+            <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'WiReWrap contains none of these projects. It downloads one only when you set it up for a game, from its author’s own releases, and verifies the checksum.'}" />
+            <WrapPanel Margin="0,16,0,4">
                 <Button Command="{Binding Check}" Content="{l:T 'Check for updates now'}" Margin="0,0,20,0" />
                 <CheckBox IsChecked="{Binding CheckOnStart}" Content="{l:T 'Check automatically once a day'}" />
             </WrapPanel>
             <ContentControl Content="{Binding Job}" Focusable="False" />
 
-            <Border Style="{StaticResource Card}" Margin="0,10,0,0" DataContext="{Binding App}" Visibility="{Binding IsOffered, Converter={StaticResource Visible}}">
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{Binding App}" Visibility="{Binding IsOffered, Converter={StaticResource Visible}}">
                 <StackPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Install}" Content="{l:T 'Update and restart'}" Style="{DynamicResource AccentButtonStyle}"
                                 Visibility="{Binding HasUpdate, Converter={StaticResource Visible}}" />
                         <StackPanel>
-                            <TextBlock Text="WiReWrap" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding VersionText}" Margin="0,6,0,0" />
+                            <TextBlock Text="WiReWrap" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding VersionText}" Margin="0,8,0,0" />
                             <TextBlock Style="{StaticResource Latest}" Text="{Binding LatestText}" />
                         </StackPanel>
                     </DockPanel>
@@ -40,22 +40,22 @@
             <ItemsControl ItemsSource="{Binding Components}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                             <StackPanel>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Download}" Content="{Binding ButtonText}" Style="{DynamicResource AccentButtonStyle}"
                                             Visibility="{Binding CanDownload, Converter={StaticResource Visible}}" />
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" />
-                                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding About}" Margin="0,2,10,0" />
-                                        <TextBlock Text="{Binding InstalledText}" Margin="0,6,0,0" />
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" />
+                                        <TextBlock Style="{StaticResource SubtleProse}" Text="{Binding About}" Margin="0,2,12,0" />
+                                        <TextBlock Text="{Binding InstalledText}" Margin="0,8,0,0" />
                                         <TextBlock Style="{StaticResource Latest}" Text="{Binding LatestText}" />
                                     </StackPanel>
                                 </DockPanel>
                                 <ContentControl Content="{Binding Job}" Focusable="False" />
                                 <Button Style="{StaticResource LinkButton}" Command="{Binding OpenPage}" Content="{Binding Repository}" Margin="0,4,0,0" />
                                 <Expander Header="{l:T 'Changes'}" Margin="0,8,0,0" Visibility="{Binding HasNotes, Converter={StaticResource Visible}}">
-                                    <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Margin="4,8" />
+                                    <TextBlock Text="{Binding Notes}" Style="{StaticResource Prose}" Margin="4,8" />
                                 </Expander>
                             </StackPanel>
                         </Border>
@@ -63,16 +63,16 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <Border Style="{StaticResource Card}" Margin="0,10,0,0" DataContext="{Binding Runtime}">
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{Binding Runtime}">
                 <StackPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Install}" Content="{l:T 'Download and install'}" Style="{DynamicResource AccentButtonStyle}"
                                 Visibility="{Binding IsMissing, Converter={StaticResource Visible}}" />
                         <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Install}" Content="{l:T 'Update'}" Visibility="{Binding IsComplete, Converter={StaticResource Visible}}" />
                         <StackPanel>
-                            <TextBlock Text="{l:T 'Visual C++ runtime by Microsoft'}" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'Xidi needs it, and so do many games. It comes directly from Microsoft; WiReWrap checks the signature and starts Microsoft’s own setup.'}" Margin="0,2,10,0" />
-                            <TextBlock Text="{Binding Text32}" Margin="0,6,0,0" />
+                            <TextBlock Text="{l:T 'Visual C++ runtime by Microsoft'}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'Xidi needs it, and so do many games. It comes directly from Microsoft; WiReWrap checks the signature and starts Microsoft’s own setup.'}" Margin="0,2,12,0" />
+                            <TextBlock Text="{Binding Text32}" Margin="0,8,0,0" />
                             <TextBlock Text="{Binding Text64}" />
                         </StackPanel>
                     </DockPanel>

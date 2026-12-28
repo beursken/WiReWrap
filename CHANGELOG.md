@@ -25,6 +25,7 @@ First version.
 - Searches, downloads and changes run in the background, with their progress shown where they belong
 - Warnings, notices and new versions stand out by colour and a sign, in the light and the dark design
 - Messages appear at the top of the window
+- Follows the Windows 11 design: Mica with a layer for the content, the type sizes of Windows, short transitions (none if they are turned off in Windows), a focus frame that is visible in both designs, and questions in windows of the same design
 - Searches and downloads can be cancelled; a download that stands still is given up after 30 seconds
 - A package without a checksum on GitHub is downloaded only after asking
 - “Reset all” brings back the original files in every game that is set up

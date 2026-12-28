@@ -1,0 +1,45 @@
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+
+namespace WiReWrap;
+
+/// <summary>
+/// The two animations of the window, with the times and curves Windows itself uses: a page comes in from below, a
+/// message fades in. There are none if animations are turned off in Windows.
+/// </summary>
+public static class Motion
+{
+    /// <summary>Lets the element come in whenever this value changes to another one.</summary>
+    public static readonly DependencyProperty EnterOnProperty = DependencyProperty.RegisterAttached("EnterOn", typeof(object), typeof(Motion), new PropertyMetadata(null, OnEnter));
+    public static object? GetEnterOn(DependencyObject o) => o.GetValue(EnterOnProperty);
+    public static void SetEnterOn(DependencyObject o, object? value) => o.SetValue(EnterOnProperty, value);
+
+    /// <summary>Fades the element in whenever this value changes to another one.</summary>
+    public static readonly DependencyProperty FadeOnProperty = DependencyProperty.RegisterAttached("FadeOn", typeof(object), typeof(Motion), new PropertyMetadata(null, OnFade));
+    public static object? GetFadeOn(DependencyObject o) => o.GetValue(FadeOnProperty);
+    public static void SetFadeOn(DependencyObject o, object? value) => o.SetValue(FadeOnProperty, value);
+
+    private static void OnEnter(DependencyObject o, DependencyPropertyChangedEventArgs e)
+    {
+        // (the first page is simply there)
+        if (e.OldValue is null || e.NewValue is null || o is not UIElement element || !SystemParameters.ClientAreaAnimation) return;
+        var move = new TranslateTransform();
+        element.RenderTransform = move;
+        move.BeginAnimation(TranslateTransform.YProperty, FromTo(24, 0, 167, new KeySpline(0, 0, 0, 1)));
+        element.BeginAnimation(UIElement.OpacityProperty, FromTo(0, 1, 83, new KeySpline()));
+    }
+
+    private static void OnFade(DependencyObject o, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is null || o is not UIElement element || !SystemParameters.ClientAreaAnimation) return;
+        element.BeginAnimation(UIElement.OpacityProperty, FromTo(0, 1, 83, new KeySpline()));
+    }
+
+    // (stops at the end: the element then has its own value again, and that is the one it ends with)
+    private static DoubleAnimationUsingKeyFrames FromTo(double from, double to, int milliseconds, KeySpline curve) => new()
+    {
+        FillBehavior = FillBehavior.Stop,
+        KeyFrames = { new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)), new SplineDoubleKeyFrame(to, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(milliseconds)), curve) },
+    };
+}

@@ -129,9 +129,7 @@ public sealed class MainViewModel : ObservableObject
         if (!IsError) Message = null;
     }
 
-    /// <summary>A question to answer with yes or no: text, title, image, and whether "yes" is what Enter means.</summary>
-    public Func<string, string, MessageBoxImage, bool, bool> Ask { get; set; } = (text, title, image, yes) =>
-        MessageBox.Show(text, title, MessageBoxButton.YesNo, image, yes ? MessageBoxResult.Yes : MessageBoxResult.No) == MessageBoxResult.Yes;
+    public Func<Question, bool> Ask { get; set; } = QuestionWindow.Ask;
 
     /// <summary>What Windows says about it. The exception's own text puts a long English sentence before that.</summary>
     internal static string ReasonOf(Win32Exception e) => new Win32Exception(e.NativeErrorCode).Message;

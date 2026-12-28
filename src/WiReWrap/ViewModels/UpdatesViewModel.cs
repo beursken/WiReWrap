@@ -151,15 +151,15 @@ public sealed class ComponentViewModel : ObservableObject
         _ => true,
     };
 
-    private bool MayFetchDxWrapper(string version) => _main.Ask(version == CheckedDxWrapper
+    private bool MayFetchDxWrapper(string version) => _main.Ask(new("dxwrapper", version == CheckedDxWrapper
         ? Texts.T("Single virus scanners report files of dxwrapper. For version 1.10.8800.25, VirusTotal showed in December 2026: 1 of 69 scanners for each of the DLLs that WiReWrap takes, and 2 of 68 for the whole package because of one of them.\n\nThis is probably a false alarm: dxwrapper hooks into the running game and passes for a DLL of Windows, as some malware also does. Its source is public. WiReWrap has not proved that the files are harmless, and it changes nothing about your antivirus software.\n\nDo not use dxwrapper for games with online anti-cheat.\n\nDownload it?")
         : Texts.F("Single virus scanners have reported files of dxwrapper before, probably by mistake: it hooks into the running game and passes for a DLL of Windows, as some malware also does.\n\nVersion {0} has not been looked at for WiReWrap. You can have the files checked at virustotal.com yourself. WiReWrap changes nothing about your antivirus software.\n\nDo not use dxwrapper for games with online anti-cheat.\n\nDownload this version?", version),
-        "dxwrapper", MessageBoxImage.Warning, false);
+        Texts.T("Download"), Texts.T("Cancel")) { IsWarning = true });
 
-    private bool MayFetchDxWnd(string version) => _main.Ask(version == CheckedDxWnd
+    private bool MayFetchDxWnd(string version) => _main.Ask(new("DxWnd", version == CheckedDxWnd
         ? Texts.T("DxWnd hooks into the running game, as viruses also do. That is probably why SourceForge’s virus scan reports “multiple threats” in the package of version 2.06.16.\n\nWiReWrap takes only the files that a game needs from it: dxwnd.dll and the loaders for DirectDraw, Direct3D and OpenGL. For version 2.06.16, none of the roughly 70 scanners on VirusTotal reported these in December 2026. Two of them reported dxwnd.exe, which WiReWrap leaves out. WiReWrap changes nothing about your antivirus software.\n\nDo not use DxWnd for games with online anti-cheat.\n\nDownload it?")
         : Texts.F("DxWnd hooks into the running game, as viruses also do, and SourceForge’s virus scan has reported its package before.\n\nVersion {0} has not been checked for WiReWrap. Only version 2.06.16 was, and in it no scanner on VirusTotal reported the files that WiReWrap takes. You can have the new files checked at virustotal.com yourself. WiReWrap changes nothing about your antivirus software.\n\nDo not use DxWnd for games with online anti-cheat.\n\nDownload this version anyway?", version),
-        "DxWnd", MessageBoxImage.Warning, false);
+        Texts.T("Download"), Texts.T("Cancel")) { IsWarning = true });
     public bool HasUpdate => Latest is not null && Installed is not null && VersionComparer.Instance.Compare(Installed, Latest.Version) < 0;
     public string InstalledText => Installed is { } v ? Texts.F("Downloaded: {0}", v) : Texts.T("Not downloaded yet; this happens when you set it up for a game");
     public string LatestText => Describe(Latest, HasUpdate || Installed is null);
@@ -180,8 +180,9 @@ public sealed class ComponentViewModel : ObservableObject
         if (!MayFetch(release.Version)) throw new DeclinedException(Texts.F("{0} was not downloaded.", Name));
         // (GitHub names one for every file uploaded since mid-2025)
         var unverified = release.Sha256 is null;
-        if (unverified && !_main.Ask(Texts.F("GitHub names no checksum for {0}. WiReWrap can therefore not verify that the file arrives unchanged.\n\nDownload it all the same? If you are not sure, wait for the next version.", release.AssetName),
-                Name, MessageBoxImage.Warning, false)) throw new DeclinedException(Texts.F("{0} was not downloaded.", Name));
+        if (unverified && !_main.Ask(new(Name,
+                Texts.F("GitHub names no checksum for {0}. WiReWrap can therefore not verify that the file arrives unchanged.\n\nDownload it all the same? If you are not sure, wait for the next version.", release.AssetName),
+                Texts.T("Download"), Texts.T("Cancel")) { IsWarning = true })) throw new DeclinedException(Texts.F("{0} was not downloaded.", Name));
         await Task.Run(() => store.DownloadAsync(Kind, release, progress, unverified, stop), stop);
         Job.CanCancel = false;
         Refresh();

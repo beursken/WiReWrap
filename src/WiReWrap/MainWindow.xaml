@@ -5,7 +5,7 @@
         xmlns:vm="clr-namespace:WiReWrap.ViewModels"
         xmlns:v="clr-namespace:WiReWrap.Views"
         Title="WiReWrap" Icon="app.ico" Width="1120" Height="740" MinWidth="860" MinHeight="540"
-        WindowStartupLocation="CenterScreen" AllowDrop="True">
+        FontFamily="Segoe UI Variable Text, Segoe UI" WindowStartupLocation="CenterScreen" AllowDrop="True">
     <Window.Resources>
         <DataTemplate DataType="{x:Type vm:GamesViewModel}"><v:GamesPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ProfilesViewModel}"><v:ProfilesPage /></DataTemplate>
@@ -24,7 +24,7 @@
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem"><ContentPresenter Margin="12,18,12,4" /></ControlTemplate>
+                    <ControlTemplate TargetType="ListBoxItem"><ContentPresenter Margin="12,16,12,4" /></ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
@@ -40,9 +40,9 @@
         </Grid.RowDefinitions>
 
         <DockPanel Grid.RowSpan="2">
-            <ComboBox DockPanel.Dock="Bottom" Margin="10,0,8,16" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberPath="Name"
+            <ComboBox DockPanel.Dock="Bottom" Margin="12,0,8,16" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberPath="Name"
                       ToolTip="{l:T 'Language'}" AutomationProperties.Name="{l:T 'Language'}" />
-            <ListBox SelectedValuePath="Tag" SelectedValue="{Binding ShownPage}" Background="Transparent" BorderThickness="0" Padding="8,14,4,8"
+            <ListBox SelectedValuePath="Tag" SelectedValue="{Binding ShownPage}" Background="Transparent" BorderThickness="0" Padding="8,16,4,8"
                      ItemContainerStyle="{StaticResource Item}" AutomationProperties.Name="{l:T 'Sections'}">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -61,7 +61,7 @@
                     <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F6;" /><TextBlock Text="{l:T 'Sound'}" /></DockPanel>
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="2" Style="{StaticResource NavHeading}" AutomationProperties.Name="{l:T 'Wrappers'}">
-                    <TextBlock Text="{l:T 'Wrappers'}" Style="{StaticResource Subtle}" FontSize="12" FontWeight="SemiBold" />
+                    <TextBlock Text="{l:T 'Wrappers'}" Style="{StaticResource Subtle}" FontWeight="SemiBold" />
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="3" Tag="{x:Static vm:Page.Real}" AutomationProperties.Name="reAL">
                     <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE767;" /><TextBlock Text="reAL" /></DockPanel>
@@ -95,10 +95,13 @@
             </ListBox>
         </DockPanel>
 
-        <ContentControl Grid.Column="1" Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False" Margin="16,18,24,16" />
+        <!-- the content lies on a layer of its own above the background, which is Mica on Windows 11 -->
+        <Border Grid.Column="1" Grid.RowSpan="2" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0" />
+
+        <ContentControl Grid.Column="1" Grid.Row="1" Content="{Binding CurrentPage}" l:Motion.EnterOn="{Binding CurrentPage}" Focusable="False" Margin="24,16,24,16" />
 
         <!-- (at the top, where reading begins; a long list of trouble must not push the page out of the window) -->
-        <ScrollViewer Grid.Column="1" MaxHeight="220" Margin="16,18,24,0" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
+        <ScrollViewer Grid.Column="1" l:Motion.FadeOn="{Binding Message}" MaxHeight="220" Margin="24,16,24,0" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
             <ContentControl>
                 <ContentControl.Style>
                     <Style TargetType="ContentControl" BasedOn="{StaticResource Hint}">

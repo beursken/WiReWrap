@@ -87,7 +87,9 @@ public sealed class RecommendationViewModel : ObservableObject
         var other = await Task.Run(() => Recommendation.Differences(exe, wanted));
         if (other.Count == 0) return wanted;
         var lines = string.Join("\n", other.Select(d => $"• {Describe(d.Setting)} ({Texts.F("now {0}", LabelOf(d.Setting with { Value = d.Now }))})"));
-        return _main.Ask(Texts.F("This game already has settings of its own. Replace these with the recommended ones?\n\n{0}", lines), _game.Title, MessageBoxImage.Question, false)
+        return _main.Ask(new(_game.Title,
+                Texts.F("This game already has settings of its own. Replace these with the recommended ones?\n\n{0}", lines),
+                Texts.T("Replace"), Texts.T("Keep")))
             ? wanted : [.. wanted.Except(other.Select(d => d.Setting))];
     }
 
@@ -119,7 +121,9 @@ public sealed class RecommendationViewModel : ObservableObject
     {
         Recommendation? r = null;
         if (!await _game.Job.RunAsync(Texts.T("Loading …"), async () => r = await Task.Run(() => Recommendation.Load(file)))) return;
-        if (!r!.IsFor(_game.Title) && !_main.Ask(Texts.F("This configuration was saved for “{0}”. Use it for “{1}” all the same?", r.Name, _game.Title), Texts.T("Load a configuration"), MessageBoxImage.Question, false)) return;
+        if (!r!.IsFor(_game.Title) && !_main.Ask(new(Texts.T("Load a configuration"),
+                Texts.F("This configuration was saved for “{0}”. Use it for “{1}” all the same?", r.Name, _game.Title),
+                Texts.T("Load"), Texts.T("Cancel")))) return;
         (_loaded, IsPlanned, _isFollowed) = (r, false, false);
         Refresh();
         await LookAsync();

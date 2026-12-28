@@ -13,11 +13,12 @@ public partial class App : Application
         {
             // the second, elevated start: one job, no window
             var code = 0;
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
             try { Elevation.RunJobFile(file, hash); }
             catch (Exception x)
             {
                 code = 1;
-                MessageBox.Show(x.Message, "WiReWrap", MessageBoxButton.OK, MessageBoxImage.Warning);
+                QuestionWindow.Tell("WiReWrap", x.Message);
             }
             Shutdown(code);
             return;
@@ -33,7 +34,7 @@ public partial class App : Application
         {
             x.Handled = true;
             ErrorLog.Write(paths, x.Exception, "Unexpected");
-            MessageBox.Show(x.Exception.Message, Texts.T("Unexpected error"), MessageBoxButton.OK, MessageBoxImage.Error);
+            QuestionWindow.Tell(Texts.T("Unexpected error"), x.Exception.Message);
         };
         AppDomain.CurrentDomain.UnhandledException += (_, x) => { if (x.ExceptionObject is Exception fatal) ErrorLog.Write(paths, fatal, "Unexpected, the program ended"); };
         TaskScheduler.UnobservedTaskException += (_, x) => ErrorLog.Write(paths, x.Exception, "Unexpected, in the background");

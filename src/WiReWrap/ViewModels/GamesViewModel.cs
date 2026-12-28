@@ -173,8 +173,9 @@ public sealed class GamesViewModel : ObservableObject
     {
         var games = Pending.ToList();
         var list = string.Join("\n", games.Take(15).Select(g => "• " + g.Title)) + (games.Count > 15 ? "\n…" : "");
-        if (MessageBox.Show(Texts.F("Set up these games with the recommended settings ({0})?\n\n{1}\n\nExisting DLLs are backed up. Where a known settings file of a game has EAX turned off, it is turned on.", games.Count, list), "WiReWrap",
-                MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (!_main.Ask(new(Texts.T("Set up all"),
+                Texts.F("Set up these games with the recommended settings ({0})?\n\n{1}\n\nExisting DLLs are backed up. Where a known settings file of a game has EAX turned off, it is turned on.", games.Count, list),
+                Texts.T("Set up"), Texts.T("Cancel")) { IsDoDefault = true })) return;
         await ApplyManyAsync(games.Select(g => (g, g.Analysis.Recommended)).ToList(), Job, n => Texts.N(n, "{0} game set up.", "{0} games set up."));
     }
 
@@ -182,11 +183,13 @@ public sealed class GamesViewModel : ObservableObject
     {
         var games = Games.Where(g => g.IsInstalled).ToList();
         var list = string.Join("\n", games.Take(15).Select(g => "• " + g.Title)) + (games.Count > 15 ? "\n…" : "");
-        if (!_main.Ask(Texts.F("Bring back the original files in these games ({0})?\n\n{1}\n\nAfterwards no DLL of WiReWrap is left in their folders. Logs stay, and settings files as well if you keep them.", games.Count, list),
-                "WiReWrap", MessageBoxImage.Question, false)) return;
+        if (!_main.Ask(new(Texts.T("Reset all"),
+                Texts.F("Bring back the original files in these games ({0})?\n\n{1}\n\nAfterwards no DLL of WiReWrap is left in their folders. Logs stay, and settings files as well if you keep them.", games.Count, list),
+                Texts.T("Reset all"), Texts.T("Cancel")))) return;
         var own = games.Sum(g => g.OwnFiles().Count);
-        var delete = own > 0 && _main.Ask(Texts.N(own, "Also delete the {0} settings file that WiReWrap has made for these games?", "Also delete the {0} settings files that WiReWrap has made for these games?"),
-            "WiReWrap", MessageBoxImage.Question, false);
+        var delete = own > 0 && _main.Ask(new(Texts.T("Reset all"),
+                Texts.N(own, "Also delete the {0} settings file that WiReWrap has made for these games?", "Also delete the {0} settings files that WiReWrap has made for these games?"),
+                Texts.T("Delete"), Texts.T("Keep")));
         await ApplyManyAsync(games.Select(g => (g, Engines.None)).ToList(), Job, n => Texts.N(n, "{0} game: the original files are back in place.", "{0} games: the original files are back in place."), delete);
     }
 
@@ -628,14 +631,15 @@ public sealed class GameViewModel : ObservableObject
 
     private async Task ApplyClickedAsync()
     {
-        if (Choice.HasFlag(Engines.RealWinmm) && !State.Winmm && !_main.Ask(
+        if (Choice.HasFlag(Engines.RealWinmm) && !State.Winmm && !_main.Ask(new(Texts.T("winmm.dll from reAL"),
                 Texts.T("Microsoft Defender has reported the winmm.dll of reAL 3.2.2 as “Trojan:Win32/Wacatac.H!ml”. That is a judgement made by machine learning. For this version the file was rebuilt from its source code and is identical except for the time stamp; a review of that source code found nothing harmful, and VirusTotal found no threat in December 2026. So this is most likely a false alarm.\n\nOnly games that play their sound through waveOut or A3D need this file. WiReWrap changes nothing about your antivirus software: if it blocks the file, the file is not installed.\n\nDownload it anyway?"),
-                Texts.T("winmm.dll from reAL"), MessageBoxImage.Warning, false)) return;
+                Texts.T("Download"), Texts.T("Cancel")) { IsWarning = true })) return;
         var bits = Analysis.Bits;
         if (Choice.HasFlag(Engines.Xidi) && !VcRuntime.IsInstalled(bits))
         {
-            if (!_main.Ask(Texts.T("Xidi needs the Visual C++ runtime by Microsoft, which is missing on this computer.\n\nDownload it from Microsoft now? Microsoft’s own setup then opens, shows the terms and asks for administrator rights."),
-                    Texts.T("Visual C++ runtime"), MessageBoxImage.Question, true)) return;
+            if (!_main.Ask(new(Texts.T("Visual C++ runtime"),
+                Texts.T("Xidi needs the Visual C++ runtime by Microsoft, which is missing on this computer.\n\nDownload it from Microsoft now? Microsoft’s own setup then opens, shows the terms and asks for administrator rights."),
+                Texts.T("Download"), Texts.T("Cancel")) { IsDoDefault = true })) return;
             var runtime = _main.Updates.Runtime;
             if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])), canCancel: true)) return;
         }
@@ -650,8 +654,9 @@ public sealed class GameViewModel : ObservableObject
     {
         if (Job.IsRunning) return;
         List<string> delete = engines == Engines.None ? OwnFiles() : [];
-        if (delete.Count > 0 && !_main.Ask(Texts.F("Also delete the settings that WiReWrap has made for this game?\n\n{0}\n\nIf you keep them, they apply again as soon as you set up the game anew.", string.Join("\n", delete.Select(f => "• " + Path.GetFileName(f)))),
-                Title, MessageBoxImage.Question, false)) delete = [];
+        if (delete.Count > 0 && !_main.Ask(new(Title,
+                Texts.F("Also delete the settings that WiReWrap has made for this game?\n\n{0}\n\nIf you keep them, they apply again as soon as you set up the game anew.", string.Join("\n", delete.Select(f => "• " + Path.GetFileName(f)))),
+                Texts.T("Delete"), Texts.T("Keep")))) delete = [];
         var ok = await Job.RunAsync(JobText(engines), () => ApplyCoreAsync(engines, delete, undo, wanted), canCancel: true);
         _main.Games.Update();
         if (ok) _main.Tell(DoneText(engines));
