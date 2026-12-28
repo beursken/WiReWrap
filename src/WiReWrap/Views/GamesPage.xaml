@@ -157,7 +157,7 @@
                                     <CheckBox IsChecked="{Binding UseOneCore}" IsEnabled="{Binding CanUseOneCore}" Content="{l:T 'Run the game on one processor core'}"
                                               ToolTip="{l:T 'For games from before about 2005 that crash, stutter or run too fast on several cores. Newer games become slower.'}" />
                                     <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0"
-                                               Text="{l:T 'Both are marks in the program file and need no wrapper; “Remove” undoes them exactly. Not for games with copy protection or anti-cheat: they may then not start.'}" />
+                                               Text="{l:T 'Both are marks in the program file and need no wrapper; “Restore original” undoes them exactly. Not for games with copy protection or anti-cheat: they may then not start.'}" />
                             </StackPanel>
                             <TextBlock Style="{StaticResource Subtle}" Text="{Binding Reason}" Margin="0,0,0,8" />
                             <CheckBox IsChecked="{Binding UseReal}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'reAL for DirectSound3D and EAX 1 to 4'}" />
@@ -195,9 +195,13 @@
                             </Expander>
                             </StackPanel>
 
-                            <WrapPanel Margin="0,16,0,0">
-                                <Button Command="{Binding Apply}" Content="{Binding ApplyText}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" />
-                                <Button Command="{Binding Remove}" Content="{l:T 'Remove'}" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}" />
+                            <!-- (one main button: what is ticked but not carried out goes before starting the game) -->
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Command="{Binding Start}" Content="{l:T 'Start game'}" Style="{DynamicResource AccentButtonStyle}" Margin="0,8,8,0" Visibility="{Binding HasNoChanges, Converter={StaticResource Visible}}" />
+                                <Button Command="{Binding Start}" Content="{l:T 'Start game'}" Margin="0,8,8,0" Visibility="{Binding HasChanges, Converter={StaticResource Visible}}" />
+                                <Button Command="{Binding Apply}" Content="{Binding ApplyText}" Style="{DynamicResource AccentButtonStyle}" Margin="0,8,8,0" />
+                                <Button Command="{Binding Remove}" Content="{l:T 'Restore original'}" Margin="0,8,0,0" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}"
+                                        ToolTip="{l:T 'Takes out everything that WiReWrap has set up here and brings back the original files. The game itself stays installed.'}" />
                             </WrapPanel>
 
                             <ContentControl Content="{Binding Job}" Focusable="False" />
@@ -264,7 +268,6 @@
                             <Button Style="{StaticResource LinkButton}" Command="{Binding XidiSettings}" Content="{l:T 'Xidi options for this game'}" Visibility="{Binding HasXidi, Converter={StaticResource Visible}}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding DxWndSettings}" Content="{l:T 'DxWnd options for this game'}" Visibility="{Binding HasDxWnd, Converter={StaticResource Visible}}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding DxWrapperSettings}" Content="{l:T 'dxwrapper options for this game'}" Visibility="{Binding HasDxWrapper, Converter={StaticResource Visible}}" />
-                            <Button Style="{StaticResource LinkButton}" Command="{Binding Start}" Content="{l:T 'Start game'}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding OpenFolder}" Content="{l:T 'Open folder'}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding OpenWiki}" Content="{l:T 'Look up on PCGamingWiki'}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Save}" Content="{l:T 'Save this configuration'}" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}" />

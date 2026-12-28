@@ -28,7 +28,7 @@ game that runs well worse:
 | Fullscreen only, or running too fast | [DxWnd](https://sourceforge.net/projects/dxwnd/), with its main options, only after asking (experimental) |
 | Direct3D Retained Mode missing | Microsoft's `D3DRM.dll`, from dgVoodoo's author |
 | Glide without the 3dfx start screen | the 3dfx files, from dgVoodoo's author |
-| Crashes for lack of memory in late 32-bit games | a mark in the program file that allows 4 GB, undone to the byte by “Remove” |
+| Crashes for lack of memory in late 32-bit games | a mark in the program file that allows 4 GB, undone to the byte by “Restore original” |
 | Old games that crash or run too fast on several processor cores | a second mark, by which Windows runs the game on one core, however it is started |
 
 - Contains none of these projects: each is downloaded from the project itself, in its current version, only once you set it up for a game
@@ -54,7 +54,7 @@ Windows 10 or 11, 64-bit. Download a file from the releases:
 - `WiReWrap-…-win-x64-standalone.zip` runs on its own
 
 Pick a game, choose “Set up”, then turn on EAX or “3D hardware” in the audio options of the game.
-“Remove” restores the original files and, if you like, deletes the settings files WiReWrap has made for the game.
+“Restore original” takes out everything WiReWrap has set up, brings back the original files of the game and, if you like, deletes the settings files WiReWrap has made for the game.
 
 For some games WiReWrap turns EAX on itself, if their settings file already has the entry (it is usually written at
 the first start): many Unreal Engine 1 and 2 games, Doom 3, Quake 4, Prey, Jedi Outcast and Jedi Academy, Knights of the
@@ -75,7 +75,7 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 |---|---|
 | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), which loads many mods | It stays. The wrapper goes behind it as `<name>Hooked.dll`, and both work. Exceptions: dxwrapper, which takes its place and loads `.asi` mods itself, DxWnd, and reAL with its `winmm.dll` |
 | Another `dinput.dll` or `dinput8.dll`, when you set up Xidi | Xidi takes its place and loads it (`[Import]` in `Xidi.ini`) |
-| Gothic 1 and 2 with Union or SystemPack | Union gets reAL in `System\Autorun` as well; for SystemPack it is named in `pre.load`, and `FixMss` is set to 0. “Remove” undoes both |
+| Gothic 1 and 2 with Union or SystemPack | Union gets reAL in `System\Autorun` as well; for SystemPack it is named in `pre.load`, and `FixMss` is set to 0. “Restore original” undoes both |
 | `dinput8.dll`, when you set up dinputto8 | It stays; dinputto8 loads it by itself |
 | ReShade, when you set up dgVoodoo 2 | It is backed up and rests. Install ReShade for “Direct3D 10/11/12”, then both work |
 | Anything else | It is backed up and rests until you remove the wrapper |

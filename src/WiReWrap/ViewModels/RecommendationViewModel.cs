@@ -64,6 +64,7 @@ public sealed class RecommendationViewModel : ObservableObject
     public void Refresh()
     {
         Raise("");
+        _game.RefreshChanges();
         CommandManager.InvalidateRequerySuggested();
     }
 

@@ -35,7 +35,7 @@ public sealed class GameViewModel : ObservableObject
         (_choice, _showWrappers) = (Usual, NeedsWrappers(Usual));
         Job = new Job(main);
         Recommended = new RecommendationViewModel(main, this, game.Info);
-        Apply = new Command(() => ApplyClickedAsync().Go(), () => Job.IsIdle && (Choice != State.Engines || Recommended.IsPlanned) && (Choice != Engines.None || IsInstalled));
+        Apply = new Command(() => ApplyClickedAsync().Go(), () => Job.IsIdle && HasChanges);
         Remove = new Command(() => RunAsync(Engines.None).Go(), () => Job.IsIdle);
         Undo = new Command(() => UndoAsync().Go(), () => Job.IsIdle && CanUndo);
         MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
@@ -261,7 +261,7 @@ public sealed class GameViewModel : ObservableObject
         }
     }
 
-    public string Foreign => State.ForeignDsound is { } f && UseReal ? Texts.F("The folder already contains another dsound.dll ({0}). It does not work as long as reAL is set up: it is backed up and put back when reAL is removed.", Texts.T(f)) : "";
+    public string Foreign => State.ForeignDsound is { } f && UseReal ? Texts.F("The folder already contains another dsound.dll ({0}). It does not work as long as reAL is set up: it is backed up and put back when you restore the original.", Texts.T(f)) : "";
     public bool HasForeign => Foreign.Length > 0;
 
     private static string RealName(string version) => "reAL " + (version.Length > 0 ? version : Texts.T("(old)"));
@@ -314,6 +314,7 @@ public sealed class GameViewModel : ObservableObject
             if (UseDxWnd && _canWrite is null) LookAsync().Go();
             RaiseAll(nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
                 nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
+            RefreshChanges();
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -386,9 +387,9 @@ public sealed class GameViewModel : ObservableObject
             var loader = UseDxWrapper ? hit.Intersect(Parts(State.Loaders), StringComparer.OrdinalIgnoreCase).ToList() : [];
             var idle = hit.Except(xidi).Except(loader).ToList();
             var texts = new List<string>();
-            if (idle.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. It may belong to a mod, which then does not work as long as the wrapper is set up. It is backed up and put back on removal.", string.Join(", ", idle)));
-            if (xidi.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. Xidi takes its place and loads it itself, so that a mod can go on working. It is put back on removal.", string.Join(", ", xidi)));
-            if (loader.Count > 0) texts.Add(Texts.F("A mod loader (Ultimate ASI Loader) is in the folder as {0}. dxwrapper takes its place and loads the mods (.asi files) itself. The loader is put back on removal.", string.Join(", ", loader)));
+            if (idle.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. It may belong to a mod, which then does not work as long as the wrapper is set up. It is backed up and put back when you restore the original.", string.Join(", ", idle)));
+            if (xidi.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. Xidi takes its place and loads it itself, so that a mod can go on working. It is put back when you restore the original.", string.Join(", ", xidi)));
+            if (loader.Count > 0) texts.Add(Texts.F("A mod loader (Ultimate ASI Loader) is in the folder as {0}. dxwrapper takes its place and loads the mods (.asi files) itself. The loader is put back when you restore the original.", string.Join(", ", loader)));
             if (State.ReShade && UseDgVoodoo) texts.Add(Texts.T("ReShade works together with dgVoodoo 2 if you install it for “Direct3D 10/11/12” instead: that is what dgVoodoo 2 draws with."));
             return string.Join("\n\n", texts);
         }
@@ -404,6 +405,11 @@ public sealed class GameViewModel : ObservableObject
 
     private bool _showWrappers;
     public bool ShowWrappers { get => _showWrappers; set => Set(ref _showWrappers, value); }
+
+    /// <summary>Whether something is ticked that is not carried out yet. Until then that is the main button, afterwards the one that starts the game.</summary>
+    public bool HasChanges => (Choice != State.Engines || Recommended.IsPlanned) && (Choice != Engines.None || IsInstalled);
+    public bool HasNoChanges => !HasChanges;
+    internal void RefreshChanges() => RaiseAll(nameof(HasChanges), nameof(HasNoChanges));
 
     public string ApplyText => IsInstalled ? Texts.T("Apply changes") : Texts.T("Set up");
 
@@ -554,7 +560,7 @@ public sealed class GameViewModel : ObservableObject
             ResetChoice();
         }
         RaiseAll(nameof(Analysis), nameof(Reason), nameof(State), nameof(IsInstalled), nameof(Group), nameof(GroupOrder), nameof(BitsText), nameof(Status), nameof(Foreign), nameof(HasForeign), nameof(Folder), nameof(CanUseOpenAl), nameof(HasLastRun), nameof(Is32Bit), nameof(CanUseWrappers), nameof(CanUseLargeAddress), nameof(HasLargeAddress), nameof(CanUseOneCore), nameof(Seen),
-            nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd), nameof(HasDxWrapper));
+            nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd), nameof(HasDxWrapper), nameof(HasChanges), nameof(HasNoChanges));
         Recommended.Refresh();
         await LookAsync();
     }
@@ -578,7 +584,7 @@ public sealed class GameViewModel : ObservableObject
     public bool CanUndo => _main.Settings.Before.ContainsKey(Exe);
     public string FailedText => Failed is not { } t ? "" : Texts.N(Math.Max(1, (int)t.TotalSeconds), "The game ended {0} second after its start.", "The game ended {0} seconds after its start.") + " " + (CanUndo
         ? Texts.T("If you did not quit it yourself, the last change here may be the reason.")
-        : Texts.T("If you did not quit it yourself, try it without what is set up here: “Remove” brings back the original files."));
+        : Texts.T("If you did not quit it yourself, try it without what is set up here: “Restore original” brings back the original files."));
 
     private async Task UndoAsync()
     {

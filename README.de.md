@@ -26,7 +26,7 @@ denn ein Wrapper kann ein gut laufendes Spiel auch verschlechtern:
 | Nur Vollbild, oder läuft zu schnell | [DxWnd](https://sourceforge.net/projects/dxwnd/) mit seinen wichtigsten Optionen, nur nach Rückfrage (experimentell) |
 | Fehlender Direct3D Retained Mode | `D3DRM.dll` von Microsoft, geladen beim Autor von dgVoodoo |
 | Glide ohne 3dfx-Startbild | die 3dfx-Dateien, geladen beim Autor von dgVoodoo |
-| Abstürze aus Speichermangel bei späten 32-Bit-Spielen | eine Markierung in der Programmdatei, die 4 GB erlaubt; „Entfernen“ stellt die Datei bytegenau wieder her |
+| Abstürze aus Speichermangel bei späten 32-Bit-Spielen | eine Markierung in der Programmdatei, die 4 GB erlaubt; „Original wiederherstellen“ macht sie bytegenau rückgängig |
 | Alte Spiele, die auf mehreren Prozessorkernen abstürzen oder zu schnell laufen | eine zweite Markierung, mit der Windows das Spiel auf einem Kern ausführt, egal wie es gestartet wird |
 
 WiReWrap enthält keines dieser Projekte. Es lädt eines erst, wenn du es für ein Spiel einrichtest, und zwar die aktuelle Version direkt beim Projekt.
@@ -50,7 +50,7 @@ Academy, Knights of the Old Republic 1 und 2, Schlacht um Mittelerde, S.T.A.L.K.
 
 „Klang“ stellt reAL und OpenAL Soft gemeinsam ein: Kopfhörer, zwei Lautsprecher, 5.1 oder 7.1.
 
-„Entfernen“ stellt die ursprünglichen Dateien wieder her und löscht auf Wunsch auch die Einstellungsdateien, die
+„Original wiederherstellen“ nimmt alles heraus, was WiReWrap eingerichtet hat, stellt die Dateien des Spiels wieder her und löscht auf Wunsch auch die Einstellungsdateien, die
 WiReWrap für das Spiel angelegt hat. Eigene DLLs des Spiels bleiben als
 `*.reAL-backup` oder `*.WiReWrap-backup` daneben liegen, solange etwas eingerichtet ist.
 
@@ -65,7 +65,7 @@ Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper brauch
 |---|---|
 | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), der Lader vieler Mods | Er bleibt. Der Wrapper kommt als `<Name>Hooked.dll` dahinter, beides wirkt. Ausnahmen: dxwrapper, das seinen Platz einnimmt und `.asi`-Mods selbst lädt, DxWnd, und reAL mit seiner `winmm.dll` |
 | Andere `dinput.dll` oder `dinput8.dll`, wenn du Xidi einrichtest | Xidi tritt an die Stelle und lädt sie nach (`[Import]` in `Xidi.ini`) |
-| Gothic 1 und 2 mit Union oder SystemPack | Union bekommt reAL zusätzlich in `System\Autorun`; für SystemPack wird es in `pre.load` eingetragen und `FixMss` auf 0 gesetzt. „Entfernen“ macht beides rückgängig |
+| Gothic 1 und 2 mit Union oder SystemPack | Union bekommt reAL zusätzlich in `System\Autorun`; für SystemPack wird es in `pre.load` eingetragen und `FixMss` auf 0 gesetzt. „Original wiederherstellen“ macht beides rückgängig |
 | `dinput8.dll`, wenn du dinputto8 einrichtest | Sie bleibt, dinputto8 lädt sie von selbst |
 | ReShade, wenn du dgVoodoo 2 einrichtest | Es wird gesichert und ruht. ReShade für „Direct3D 10/11/12“ installieren, dann wirkt beides |
 | Alles andere | Es wird gesichert und ruht, bis du den Wrapper entfernst |
