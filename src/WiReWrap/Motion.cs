@@ -10,6 +10,15 @@ namespace WiReWrap;
 /// </summary>
 public static class Motion
 {
+    /// <summary>Whether Windows allowed animations when the program started.</summary>
+    public static bool IsOn { get; } = SystemParameters.ClientAreaAnimation;
+
+    /// <summary>WPF's own controls do not ask Windows. If animations are off, theirs come to their end at once. To be called before there is any control.</summary>
+    public static void Settle()
+    {
+        if (!IsOn) Timeline.SpeedRatioProperty.OverrideMetadata(typeof(Storyboard), new UIPropertyMetadata(10_000.0));
+    }
+
     /// <summary>Lets the element come in whenever this value changes to another one.</summary>
     public static readonly DependencyProperty EnterOnProperty = DependencyProperty.RegisterAttached("EnterOn", typeof(object), typeof(Motion), new PropertyMetadata(null, OnEnter));
     public static object? GetEnterOn(DependencyObject o) => o.GetValue(EnterOnProperty);

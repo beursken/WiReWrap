@@ -6,7 +6,7 @@
         <Style x:Key="H" TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}"><Setter Property="Margin" Value="0,24,0,4" /></Style>
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel MaxWidth="680" HorizontalAlignment="Left" Margin="0,0,16,0">
+        <StackPanel MaxWidth="{l:Fit 680}" HorizontalAlignment="Left" Margin="0,0,16,0">
             <TextBlock Style="{StaticResource PageTitle}" Text="WiReWrap" />
             <TextBlock Style="{StaticResource Subtle}" Text="{Binding Version, Mode=OneWay}" />
 

@@ -238,6 +238,8 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     public Option Option => option;
     public string Group { get; } = Texts.T(option.Group);
     public string Title { get; } = Texts.T(option.Title);
+    /// <summary>What screen readers call the entry in the list.</summary>
+    public override string ToString() => Title;
     public string Help { get; } = Texts.T(option.Help);
     public bool HasHelp => option.Help.Length > 0;
     public IReadOnlyList<Choice> Choices { get; } = [.. option.Choices.Select(c => c with { Label = Texts.T(c.Label) })];
@@ -267,7 +269,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
             if (value is not null && Same(value, Fallback)) value = null;
             _value = value;
             Error = value is null ? null : option.Validate(value);
-            RaiseAll(nameof(Value), nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError));
+            RaiseAll(nameof(Value), nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(SpokenHelp));
             owner.Changed();
         }
     }
@@ -276,6 +278,8 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     public bool IsDirty => _value != _saved;
     public string? Error { get; private set; }
     public bool HasError => Error is not null;
+    /// <summary>What screen readers say to the value: what is wrong with it, or else what it does.</summary>
+    public string SpokenHelp => Error ?? Help;
     private string Fallback => _inherited ?? option.Default;
     private string Current => _value ?? Fallback;
 
@@ -306,7 +310,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         _inherited = inherited;
         _value = _saved = value;
         Error = null;
-        RaiseAll(nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(DefaultText));
+        RaiseAll(nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(SpokenHelp), nameof(DefaultText));
     }
 
     /// <summary>The state of the same option in another language.</summary>

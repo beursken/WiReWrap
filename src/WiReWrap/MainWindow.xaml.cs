@@ -6,7 +6,28 @@ namespace WiReWrap;
 
 public partial class MainWindow
 {
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        FitText();
+        var (width, height) = (TextScale.Current.Fit(1120), TextScale.Current.Fit(740));
+        (Width, Height) = (Math.Min(width, SystemParameters.WorkArea.Width), Math.Min(height, SystemParameters.WorkArea.Height));
+    }
+
+    /// <summary>Larger text needs a larger window, as far as the screen allows.</summary>
+    private void FitText()
+    {
+        MinWidth = Math.Min(TextScale.Current.Fit(860), SystemParameters.WorkArea.Width);
+        MinHeight = Math.Min(TextScale.Current.Fit(540), SystemParameters.WorkArea.Height);
+    }
+
+    /// <summary>Back from the settings of Windows, the text size may be another one.</summary>
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        TextScale.Current.Refresh();
+        FitText();
+    }
 
     protected override void OnDragOver(DragEventArgs e)
     {

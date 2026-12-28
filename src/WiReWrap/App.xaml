@@ -7,15 +7,16 @@
     <Application.Resources>
         <ResourceDictionary>
             <BooleanToVisibilityConverter x:Key="Visible" />
+            <!-- (HighContrast below: Windows' contrast themes. Only the pairs of system colours are readable in all of them, the accent colour is not) -->
             <Style x:Key="PageTitle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="28" />
-                <Setter Property="LineHeight" Value="36" />
+                <Setter Property="FontSize" Value="{l:Font 28}" />
+                <Setter Property="LineHeight" Value="{l:Font 36}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
             </Style>
             <Style x:Key="SectionTitle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="18" />
-                <Setter Property="LineHeight" Value="24" />
+                <Setter Property="FontSize" Value="{l:Font 18}" />
+                <Setter Property="LineHeight" Value="{l:Font 24}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
@@ -32,17 +33,17 @@
             <!-- (lines of about 60 characters, as longer ones are hard to follow) -->
             <Style x:Key="Prose" TargetType="TextBlock">
                 <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="LineHeight" Value="20" />
-                <Setter Property="MaxWidth" Value="440" />
+                <Setter Property="LineHeight" Value="{l:Font 20}" />
+                <Setter Property="MaxWidth" Value="{l:Fit 440}" />
                 <Setter Property="HorizontalAlignment" Value="Left" />
             </Style>
             <Style x:Key="SubtleProse" TargetType="TextBlock" BasedOn="{StaticResource Prose}">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
             </Style>
             <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource SubtleProse}">
-                <Setter Property="FontSize" Value="12" />
-                <Setter Property="LineHeight" Value="16" />
-                <Setter Property="MaxWidth" Value="380" />
+                <Setter Property="FontSize" Value="{l:Font 12}" />
+                <Setter Property="LineHeight" Value="{l:Font 16}" />
+                <Setter Property="MaxWidth" Value="{l:Fit 380}" />
             </Style>
             <Style x:Key="Card" TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
@@ -60,15 +61,21 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="ContentControl">
                             <Grid>
-                                <Border Background="{TemplateBinding BorderBrush}" CornerRadius="4" Opacity="0.14" />
+                                <Border x:Name="Tint" Background="{TemplateBinding BorderBrush}" CornerRadius="4" Opacity="0.14" />
                                 <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="12,12">
                                     <DockPanel>
-                                        <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding BorderBrush}"
-                                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Margin="0,2,12,0" VerticalAlignment="Top" />
+                                        <l:Icon Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding BorderBrush}"
+                                                   FontSize="{l:Font 16}" Margin="0,2,12,0" VerticalAlignment="Top" />
                                         <ContentPresenter />
                                     </DockPanel>
                                 </Border>
                             </Grid>
+                            <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{Binding (SystemParameters.HighContrast)}" Value="True">
+                                    <Setter TargetName="Tint" Property="Visibility" Value="Collapsed" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" />
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
@@ -84,6 +91,9 @@
                         <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                         <Setter Property="FontWeight" Value="SemiBold" />
                     </DataTrigger>
+                    <DataTrigger Binding="{Binding (SystemParameters.HighContrast)}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" />
+                    </DataTrigger>
                 </Style.Triggers>
             </Style>
             <!-- what one part of the window is busy with, shown in that part -->
@@ -92,9 +102,24 @@
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Command="{Binding CancelCommand}" Content="{l:T 'Cancel'}" Margin="12,0,0,0" VerticalAlignment="Top"
                                 Visibility="{Binding CanCancel, Converter={StaticResource Visible}}" />
-                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Text}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Text}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding IsRunning}" />
                     </DockPanel>
-                    <ProgressBar Margin="0,8,0,0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="{Binding Text}" />
+                    <ProgressBar Margin="0,8,0,0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" AutomationProperties.Name="{Binding Text}">
+                        <!-- (a bar that runs to and fro is an animation; the text above says what is going on) -->
+                        <ProgressBar.Style>
+                            <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsIndeterminate}" Value="True" />
+                                            <Condition Binding="{Binding Source={x:Static l:Motion.IsOn}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="IsIndeterminate" Value="True" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ProgressBar.Style>
+                    </ProgressBar>
                 </StackPanel>
             </DataTemplate>
             <!-- (inside the entry: the usual one goes around it, and a list cuts that off) -->
@@ -102,7 +127,10 @@
                 <Setter Property="Control.Template">
                     <Setter.Value>
                         <ControlTemplate>
-                            <Rectangle Margin="0,1" RadiusX="4" RadiusY="4" StrokeThickness="2" Stroke="{DynamicResource FocusStrokeColorOuterBrush}" />
+                            <Grid>
+                                <Rectangle Margin="0,1" RadiusX="4" RadiusY="4" StrokeThickness="2" Stroke="{DynamicResource FocusStrokeColorOuterBrush}" />
+                                <Rectangle Margin="2,3" RadiusX="3" RadiusY="3" Stroke="{DynamicResource FocusStrokeColorInnerBrush}" />
+                            </Grid>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
@@ -114,11 +142,11 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ListBoxItem">
-                            <Border x:Name="B" Background="Transparent" CornerRadius="4" Margin="0,1" SnapsToDevicePixels="True">
+                            <Border x:Name="B" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4" Margin="0,1" SnapsToDevicePixels="True">
                                 <Grid>
                                     <Rectangle x:Name="Mark" Width="3" Height="18" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left"
                                                Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden" />
-                                    <ContentPresenter Margin="12,8" VerticalAlignment="Center" />
+                                    <ContentPresenter Margin="11,7" VerticalAlignment="Center" />
                                 </Grid>
                             </Border>
                             <ControlTemplate.Triggers>
@@ -127,6 +155,23 @@
                                     <Setter TargetName="B" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                                     <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
                                 </Trigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding (SystemParameters.HighContrast)}" Value="True" />
+                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter TargetName="B" Property="Background" Value="Transparent" />
+                                    <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}" />
+                                </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding (SystemParameters.HighContrast)}" Value="True" />
+                                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter TargetName="B" Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}" />
+                                    <Setter TargetName="Mark" Property="Visibility" Value="Hidden" />
+                                    <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}" />
+                                </MultiDataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -154,6 +199,21 @@
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorDisabledBrush}" />
                                 </Trigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding (SystemParameters.HighContrast)}" Value="True" />
+                                        <Condition Binding="{Binding IsEnabled, RelativeSource={RelativeSource Self}}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter TargetName="B" Property="Background" Value="Transparent" />
+                                    <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HotTrackBrushKey}}" />
+                                </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding (SystemParameters.HighContrast)}" Value="True" />
+                                        <Condition Binding="{Binding IsEnabled, RelativeSource={RelativeSource Self}}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+                                </MultiDataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>

@@ -41,6 +41,8 @@ public sealed class UpdatesViewModel : ObservableObject
     }
 
     public bool HasUpdate => App.HasUpdate || Components.Any(c => c.HasUpdate);
+    /// <summary>What the dot in the side bar says.</summary>
+    public string NewsText => HasUpdate ? Texts.T("There is a new version") : "";
 
     /// <summary>
     /// Nothing comes with the program, and nothing is fetched unasked: a project is downloaded when it is first set up
@@ -77,7 +79,7 @@ public sealed class UpdatesViewModel : ObservableObject
         foreach (var c in Components) c.Refresh();
         Runtime.Refresh();
         App.Refresh();
-        Raise(nameof(HasUpdate));
+        RaiseAll(nameof(HasUpdate), nameof(NewsText));
         Raise(nameof(OutdatedText));
         Raise(nameof(HasOutdated));
         CommandManager.InvalidateRequerySuggested();
@@ -104,6 +106,8 @@ public sealed class ComponentViewModel : ObservableObject
     }
 
     public string Name => ComponentStore.NameOf(Kind);
+    /// <summary>What screen readers call the entry in the list.</summary>
+    public override string ToString() => Name;
     public string About => Kind switch
     {
         ComponentKind.Real => Texts.T("3D sound and EAX for games with DirectSound"),

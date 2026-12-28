@@ -4,27 +4,27 @@
              xmlns:l="clr-namespace:WiReWrap">
     <UserControl.Resources>
         <DataTemplate x:Key="Bool">
-            <CheckBox IsChecked="{Binding IsOn}" HorizontalAlignment="Right" MinWidth="0" AutomationProperties.Name="{Binding Title}" />
+            <CheckBox IsChecked="{Binding IsOn}" HorizontalAlignment="Right" MinWidth="0" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
         </DataTemplate>
         <DataTemplate x:Key="Choice">
-            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked}" DisplayMemberPath="Label" AutomationProperties.Name="{Binding Title}" />
+            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked}" DisplayMemberPath="Label" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
         </DataTemplate>
         <DataTemplate x:Key="Text">
-            <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" />
+            <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
         </DataTemplate>
         <DataTemplate x:Key="Editable">
-            <ComboBox IsEditable="True" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" />
+            <ComboBox IsEditable="True" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
         </DataTemplate>
         <DataTemplate x:Key="Path">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Command="{Binding Browse}" Content="…" Margin="8,0,0,0" ToolTip="{l:T 'Choose'}" AutomationProperties.Name="{l:T 'Choose'}" />
-                <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" />
+                <Button DockPanel.Dock="Right" Command="{Binding Browse}" Content="…" Margin="8,0,0,0" ToolTip="{l:T 'Choose'}" AutomationProperties.Name="{l:T 'Choose'}" AutomationProperties.HelpText="{Binding Title}" />
+                <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
             </DockPanel>
         </DataTemplate>
         <DataTemplate x:Key="EditablePath">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Command="{Binding Browse}" Content="…" Margin="8,0,0,0" ToolTip="{l:T 'Choose'}" AutomationProperties.Name="{l:T 'Choose'}" />
-                <ComboBox IsEditable="True" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" />
+                <Button DockPanel.Dock="Right" Command="{Binding Browse}" Content="…" Margin="8,0,0,0" ToolTip="{l:T 'Choose'}" AutomationProperties.Name="{l:T 'Choose'}" AutomationProperties.HelpText="{Binding Title}" />
+                <ComboBox IsEditable="True" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
             </DockPanel>
         </DataTemplate>
         <Style x:Key="Editor" TargetType="ContentControl">
@@ -45,7 +45,7 @@
             <TextBlock Style="{StaticResource SubtleProse}" Text="{Binding Intro}" />
             <DockPanel Margin="0,16,0,0">
                 <TextBlock Text="{l:T 'Applies to'}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" IsEnabled="{Binding Job.IsIdle}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}" DisplayMemberPath="Label" Width="320" AutomationProperties.Name="{l:T 'Applies to'}" />
+                <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" IsEnabled="{Binding Job.IsIdle}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}" DisplayMemberPath="Label" Width="{l:Fit 320}" AutomationProperties.Name="{l:T 'Applies to'}" />
                 <CheckBox Visibility="{Binding HasScope, Converter={StaticResource Visible}}" IsChecked="{Binding ShowAdvanced}" Content="{l:T 'Show all options'}" Margin="20,0,0,0" HorizontalAlignment="Left" />
             </DockPanel>
         </StackPanel>
@@ -63,7 +63,7 @@
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" IsEnabled="{Binding Job.IsIdle}" IsHitTestVisible="{Binding IsLoaded}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}">
             <Grid Margin="0,0,16,0">
-            <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="820" /></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{l:Fit 820}" /></Grid.ColumnDefinitions>
             <StackPanel>
                 <ItemsControl ItemsSource="{Binding View}" Focusable="False">
                     <ItemsControl.GroupStyle>
@@ -81,18 +81,18 @@
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition />
-                                        <ColumnDefinition Width="280" />
-                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition Width="{l:Fit 280}" />
+                                        <ColumnDefinition Width="{l:Fit 44}" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
                                         <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                                         <TextBlock Style="{StaticResource Caption}" Text="{Binding Help}" Visibility="{Binding HasHelp, Converter={StaticResource Visible}}" />
-                                        <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Error}" Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
+                                        <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Error}" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding Error}" Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
                                     </StackPanel>
                                     <ContentControl Grid.Column="1" Style="{StaticResource Editor}" Content="{Binding}" VerticalAlignment="Center" />
                                     <Button Grid.Column="2" Command="{Binding Reset}" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="8,8"
-                                            ToolTip="{Binding DefaultText}" AutomationProperties.Name="{Binding DefaultText}" Visibility="{Binding IsSet, Converter={StaticResource Visible}}">
-                                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7A7;" />
+                                            ToolTip="{Binding DefaultText}" AutomationProperties.Name="{Binding DefaultText}" AutomationProperties.HelpText="{Binding Title}" Visibility="{Binding IsSet, Converter={StaticResource Visible}}">
+                                        <l:Icon Text="&#xE7A7;" />
                                     </Button>
                                 </Grid>
                             </Border>

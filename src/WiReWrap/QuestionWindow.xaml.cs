@@ -18,9 +18,13 @@ public partial class QuestionWindow
     private QuestionWindow(string title, string text, string dont)
     {
         InitializeComponent();
+        Width = Math.Min(TextScale.Current.Fit(520), SystemParameters.WorkArea.Width);
+        MaxHeight = Math.Min(TextScale.Current.Fit(640), SystemParameters.WorkArea.Height);
         (Heading.Text, Body.Text, Dont.Content) = (title, text, dont);
         // (read out when the window opens)
-        AutomationProperties.SetHelpText(this, title + "\n" + text);
+        AutomationProperties.SetName(this, title);
+        AutomationProperties.SetHelpText(this, text);
+        AutomationProperties.SetIsDialog(this, true);
         // (a question may come up while another is open)
         if (Application.Current.Windows.OfType<Window>().LastOrDefault(w => w != this && w.IsVisible) is { } owner) (Owner, ShowInTaskbar) = (owner, false);
         else WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -29,7 +33,7 @@ public partial class QuestionWindow
     public static bool Ask(Question q)
     {
         var w = new QuestionWindow(q.Title, q.Text, q.Dont);
-        w.SetSign(q.IsWarning ? "\uE7BA" : "\uE9CE", q.IsWarning ? "SystemFillColorCautionBrush" : "AccentFillColorDefaultBrush");
+        w.SetSign(q.IsWarning ? "\uE7BA" : "\uE9CE", q.IsWarning ? "SystemFillColorCautionBrush" : SystemParameters.HighContrast ? SystemColors.WindowTextBrushKey : "AccentFillColorDefaultBrush");
         w.Do.Content = q.Do;
         w.SetDefault(q.IsDoDefault ? w.Do : w.Dont);
         return w.ShowDialog() == true;
@@ -49,7 +53,7 @@ public partial class QuestionWindow
         catch (Exception) { MessageBox.Show(text, title, MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 
-    private void SetSign(string sign, string brush)
+    private void SetSign(string sign, object brush)
     {
         Sign.Text = sign;
         Sign.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, brush);

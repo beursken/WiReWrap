@@ -4,7 +4,7 @@
              xmlns:l="clr-namespace:WiReWrap">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <Grid Margin="0,0,16,0">
-        <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="820" /></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{l:Fit 820}" /></Grid.ColumnDefinitions>
         <StackPanel>
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Updates'}" />
             <ContentControl Style="{StaticResource Hint}" Margin="0,8,0,12" Visibility="{Binding HasOutdated, Converter={StaticResource Visible}}">
@@ -37,13 +37,13 @@
                 </StackPanel>
             </Border>
 
-            <ItemsControl ItemsSource="{Binding Components}" Focusable="False">
+            <ItemsControl AutomationProperties.Name="{l:T 'Updates'}" ItemsSource="{Binding Components}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                             <StackPanel>
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Download}" Content="{Binding ButtonText}" Style="{DynamicResource AccentButtonStyle}"
+                                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Download}" Content="{Binding ButtonText}" AutomationProperties.HelpText="{Binding Name}" Style="{DynamicResource AccentButtonStyle}"
                                             Visibility="{Binding CanDownload, Converter={StaticResource Visible}}" />
                                     <StackPanel>
                                         <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" />
@@ -54,7 +54,7 @@
                                 </DockPanel>
                                 <ContentControl Content="{Binding Job}" Focusable="False" />
                                 <Button Style="{StaticResource LinkButton}" Command="{Binding OpenPage}" Content="{Binding Repository}" Margin="0,4,0,0" />
-                                <Expander Header="{l:T 'Changes'}" Margin="0,8,0,0" Visibility="{Binding HasNotes, Converter={StaticResource Visible}}">
+                                <Expander Header="{l:T 'Changes'}" AutomationProperties.HelpText="{Binding Name}" Margin="0,8,0,0" Visibility="{Binding HasNotes, Converter={StaticResource Visible}}">
                                     <TextBlock Text="{Binding Notes}" Style="{StaticResource Prose}" Margin="4,8" />
                                 </Expander>
                             </StackPanel>

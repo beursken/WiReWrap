@@ -26,6 +26,9 @@ First version.
 - Warnings, notices and new versions stand out by colour and a sign, in the light and the dark design
 - Messages appear at the top of the window
 - Follows the Windows 11 design: Mica with a layer for the content, the type sizes of Windows, short transitions (none if they are turned off in Windows), a focus frame that is visible in both designs, and questions in windows of the same design
+- Follows the text size set in the accessibility settings of Windows, also while it is running
+- Readable in Windows' contrast themes, and usable with a screen reader, which now says messages as they appear
+- If animations are turned off in Windows, nothing in the window moves any more
 - Searches and downloads can be cancelled; a download that stands still is given up after 30 seconds
 - A package without a checksum on GitHub is downloaded only after asking
 - “Reset all” brings back the original files in every game that is set up

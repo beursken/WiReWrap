@@ -4,18 +4,17 @@
         xmlns:l="clr-namespace:WiReWrap"
         xmlns:vm="clr-namespace:WiReWrap.ViewModels"
         xmlns:v="clr-namespace:WiReWrap.Views"
-        Title="WiReWrap" Icon="app.ico" Width="1120" Height="740" MinWidth="860" MinHeight="540"
-        FontFamily="Segoe UI Variable Text, Segoe UI" WindowStartupLocation="CenterScreen" AllowDrop="True">
+        Title="WiReWrap" Icon="app.ico"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="{l:Font 14}" WindowStartupLocation="CenterScreen" AllowDrop="True">
     <Window.Resources>
         <DataTemplate DataType="{x:Type vm:GamesViewModel}"><v:GamesPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ProfilesViewModel}"><v:ProfilesPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:OptionsViewModel}"><v:OptionsPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:UpdatesViewModel}"><v:UpdatesPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AboutViewModel}"><v:AboutPage /></DataTemplate>
-        <Style x:Key="NavIcon" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="Width" Value="28" />
+        <Style x:Key="NavIcon" TargetType="l:Icon">
+            <Setter Property="FontSize" Value="{l:Font 16}" />
+            <Setter Property="Width" Value="{l:Fit 28}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <!-- (one list for all pages, so that the arrow keys go through it; the heading in it cannot be chosen) -->
@@ -31,7 +30,7 @@
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="190" />
+            <ColumnDefinition Width="{l:Fit 190}" />
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
@@ -55,42 +54,42 @@
                     </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
                 <ListBoxItem Grid.Row="0" Tag="{x:Static vm:Page.Games}" AutomationProperties.Name="{l:T 'Games'}">
-                    <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7FC;" /><TextBlock Text="{l:T 'Games'}" /></DockPanel>
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE7FC;" /><TextBlock Text="{l:T 'Games'}" /></DockPanel>
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="1" Tag="{x:Static vm:Page.Sound}" AutomationProperties.Name="{l:T 'Sound'}">
-                    <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F6;" /><TextBlock Text="{l:T 'Sound'}" /></DockPanel>
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE7F6;" /><TextBlock Text="{l:T 'Sound'}" /></DockPanel>
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="2" Style="{StaticResource NavHeading}" AutomationProperties.Name="{l:T 'Wrappers'}">
                     <TextBlock Text="{l:T 'Wrappers'}" Style="{StaticResource Subtle}" FontWeight="SemiBold" />
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="3" Tag="{x:Static vm:Page.Real}" AutomationProperties.Name="reAL">
-                    <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE767;" /><TextBlock Text="reAL" /></DockPanel>
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE767;" /><TextBlock Text="reAL" /></DockPanel>
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="4" Tag="{x:Static vm:Page.Alsoft}" AutomationProperties.Name="OpenAL Soft">
-                    <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9E9;" /><TextBlock Text="OpenAL Soft" /></DockPanel>
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE9E9;" /><TextBlock Text="OpenAL Soft" /></DockPanel>
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="5" Tag="{x:Static vm:Page.DgVoodoo}" AutomationProperties.Name="dgVoodoo 2">
-                    <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F4;" /><TextBlock Text="dgVoodoo 2" /></DockPanel>
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE7F4;" /><TextBlock Text="dgVoodoo 2" /></DockPanel>
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="6" Tag="{x:Static vm:Page.Xidi}" AutomationProperties.Name="Xidi">
-                    <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE765;" /><TextBlock Text="Xidi" /></DockPanel>
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE765;" /><TextBlock Text="Xidi" /></DockPanel>
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="7" Tag="{x:Static vm:Page.DxWnd}" AutomationProperties.Name="DxWnd">
-                    <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE737;" /><TextBlock Text="DxWnd" /></DockPanel>
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE737;" /><TextBlock Text="DxWnd" /></DockPanel>
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="8" Tag="{x:Static vm:Page.DxWrapper}" AutomationProperties.Name="dxwrapper">
-                    <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8B9;" /><TextBlock Text="dxwrapper" /></DockPanel>
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE8B9;" /><TextBlock Text="dxwrapper" /></DockPanel>
                 </ListBoxItem>
-                <ListBoxItem Grid.Row="10" Tag="{x:Static vm:Page.Updates}" AutomationProperties.Name="{l:T 'Updates'}">
+                <ListBoxItem Grid.Row="10" Tag="{x:Static vm:Page.Updates}" AutomationProperties.Name="{l:T 'Updates'}" AutomationProperties.HelpText="{Binding Updates.NewsText}">
                     <DockPanel>
-                        <TextBlock Style="{StaticResource NavIcon}" Text="&#xE895;" />
+                        <l:Icon Style="{StaticResource NavIcon}" Text="&#xE895;" />
                         <TextBlock Text="{l:T 'Updates'}" />
-                        <Ellipse Width="8" Height="8" Margin="8,2,0,0" HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                        <Ellipse Width="8" Height="8" Margin="8,2,0,0" HorizontalAlignment="Left" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
                                  ToolTip="{l:T 'There is a new version'}" Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}" />
                     </DockPanel>
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="11" Tag="{x:Static vm:Page.About}" AutomationProperties.Name="{l:T 'About'}">
-                    <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;" /><TextBlock Text="{l:T 'About'}" /></DockPanel>
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE946;" /><TextBlock Text="{l:T 'About'}" /></DockPanel>
                 </ListBoxItem>
             </ListBox>
         </DockPanel>
@@ -101,7 +100,7 @@
         <ContentControl Grid.Column="1" Grid.Row="1" Content="{Binding CurrentPage}" l:Motion.EnterOn="{Binding CurrentPage}" Focusable="False" Margin="24,16,24,16" />
 
         <!-- (at the top, where reading begins; a long list of trouble must not push the page out of the window) -->
-        <ScrollViewer Grid.Column="1" l:Motion.FadeOn="{Binding Message}" MaxHeight="220" Margin="24,16,24,0" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
+        <ScrollViewer Grid.Column="1" l:Motion.FadeOn="{Binding Message}" MaxHeight="{l:Fit 220}" Margin="24,16,24,0" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
             <ContentControl>
                 <ContentControl.Style>
                     <Style TargetType="ContentControl" BasedOn="{StaticResource Hint}">
@@ -117,7 +116,7 @@
                 </ContentControl.Style>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Command="{Binding CloseMessage}" Content="{l:T 'Close'}" Margin="12,0,0,0" VerticalAlignment="Top" />
-                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" l:Speech.SayOn="{Binding Message}" />
                 </DockPanel>
             </ContentControl>
         </ScrollViewer>

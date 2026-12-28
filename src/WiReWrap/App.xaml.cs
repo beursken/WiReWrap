@@ -6,6 +6,8 @@ namespace WiReWrap;
 
 public partial class App : Application
 {
+    public App() => Motion.Settle();
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -14,11 +16,13 @@ public partial class App : Application
             // the second, elevated start: one job, no window
             var code = 0;
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            // (the language of Windows, until the job names the chosen one)
+            Texts.Current.Use(null);
             try { Elevation.RunJobFile(file, hash); }
             catch (Exception x)
             {
                 code = 1;
-                QuestionWindow.Tell("WiReWrap", x.Message);
+                QuestionWindow.Tell(Texts.T("Change with administrator rights"), x.Message);
             }
             Shutdown(code);
             return;

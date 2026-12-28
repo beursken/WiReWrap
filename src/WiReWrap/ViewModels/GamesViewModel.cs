@@ -227,12 +227,16 @@ public sealed class GamesViewModel : ObservableObject
 }
 
 /// <summary>One line on the last run of a game.</summary>
-public sealed record CheckLine(string Text, bool IsGood = false, bool IsWarning = false);
+public sealed record CheckLine(string Text, bool IsGood = false, bool IsWarning = false)
+{
+    public override string ToString() => Text;
+}
 
 /// <summary>A log in the list of a game.</summary>
 public sealed record LogLine(GameLog Log)
 {
     public string Name => Path.GetFileName(Log.File);
+    public override string ToString() => Name;
     public string Details => $"{(Log.Source is { } s ? ComponentStore.NameOf(s) : Texts.T("by the game itself"))} · {Math.Max(1, Log.Size / 1024):n0} KB · {Log.When:g}";
 }
 
