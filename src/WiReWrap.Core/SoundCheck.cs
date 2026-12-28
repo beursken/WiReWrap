@@ -15,12 +15,14 @@ public sealed record SoundCheck(ComponentKind Kind, SoundState State, int Eax, D
 public static partial class SoundLog
 {
     /// <summary>reAL's log beside the game, or where Windows redirects an old program that may not write there.</summary>
-    public static string? RealFile(string exe)
+    public static string? RealFile(string exe) => RealFiles(exe).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+
+    internal static IEnumerable<string> RealFiles(string exe)
     {
         var file = Path.Combine(Path.GetDirectoryName(exe)!, "reAL.log");
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var redirected = Path.Combine(local, "VirtualStore", file[Path.GetPathRoot(file)!.Length..]);
-        return new[] { file, redirected }.Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        return new[] { file, redirected }.Where(File.Exists);
     }
 
     public static string AlsoftFile(AppPaths paths, string exe) =>

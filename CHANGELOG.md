@@ -24,4 +24,13 @@ First version.
 - Asks before every version of DxWnd it downloads, and points out folders in which DxWnd cannot work
 - Searches, downloads and changes run in the background, with their progress shown where they belong
 - Warnings, notices and new versions stand out by colour and a sign, in the light and the dark design
+- Messages appear at the top of the window
+- Searches and downloads can be cancelled; a download that stands still is given up after 30 seconds
+- A package without a checksum on GitHub is downloaded only after asking
+- “Reset all” brings back the original files in every game that is set up
+- Programs, shortcuts and folders can be dragged into the window
+- Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request
+- Works together with mods: behind Ultimate ASI Loader, and Xidi loads the DirectInput DLL it replaces
+- Runs once at a time; keeps only the newest version of each project
+- Notes unexpected errors in a file of its own, which goes into the report
 - English, German, French and Spanish

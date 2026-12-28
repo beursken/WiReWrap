@@ -1,0 +1,234 @@
+using System.Net;
+using System.Text;
+using WiReWrap.Core;
+using Xunit;
+
+namespace WiReWrap.Tests;
+
+public class ModTests
+{
+    private static string Loader(TempDir t, string name)
+    {
+        var file = t.Pe(name);
+        File.AppendAllText(file, "ASI Loader dsoundHooked.dll", new UnicodeEncoding(false, false));
+        return file;
+    }
+
+    private static WrapperFile Wrapper(TempDir t, string name, Engines engine) => new(name, SourceFile.Of(t.Pe(@"src\" + name, text: engine.ToString())), engine, "1");
+    private static string[] Names(string dir) => [.. Directory.GetFiles(dir).Select(f => Path.GetFileName(f)!).Order(StringComparer.OrdinalIgnoreCase)];
+
+    [Fact]
+    public void AWrapperGoesBehindAModLoaderAndOutAgain()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        foreach (var n in new[] { "dsound.dll", "D3D8.dll", "dinput8.dll" }) Loader(t, @"g\" + n);
+        var (before, loader) = (Names(t["g"]), File.ReadAllBytes(t[@"g\dsound.dll"]));
+        Assert.Equal("dsound.dll|D3D8.dll|dinput8.dll", Installer.GetState(exe).Loaders);
+        Assert.Null(Installer.GetState(exe).ForeignDsound);
+
+        Installer.Apply(new InstallRequest(exe, SourceFile.Of(t.Pe(@"src\dsound.dll", text: "reAL.ini reAL-version:3.2.2")), null, null)
+        {
+            Wrappers = [Wrapper(t, "D3D8.dll", Engines.DgDirect3D8), Wrapper(t, "dinput8.dll", Engines.Xidi), Wrapper(t, "Xidi.32.dll", Engines.Xidi)],
+        });
+        Assert.Equal(["D3D8.dll", "D3D8Hooked.dll", "dinput8.dll", "dinput8Hooked.dll", "dsound.dll", "dsoundHooked.dll", "game.exe", "WiReWrap.json", "Xidi.32.dll"], Names(t["g"]));
+        Assert.Equal(loader, File.ReadAllBytes(t[@"g\dsound.dll"]));
+        Assert.Equal(Engines.Real | Engines.DgDirect3D8 | Engines.Xidi, Installer.GetState(exe).Engines);
+
+        Installer.Apply(new InstallRequest(exe, null, null, null));
+        Assert.Equal(before, Names(t["g"]));
+    }
+
+    [Fact]
+    public void ALoaderThatWasSetAsideComesBackIntoItsPlace()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        var real = SourceFile.Of(t.Pe(@"src\dsound.dll", text: "reAL.ini reAL-version:3.2.2"));
+        var winmm = SourceFile.Of(t.Pe(@"src\winmm.dll", text: "reAL_winmm_bind reAL-version:3.2.2"));
+        Loader(t, @"g\dsound.dll");
+        // reAL's winmm.dll needs reAL as dsound.dll itself
+        Installer.Apply(new InstallRequest(exe, real, winmm, null));
+        Assert.Equal(["dsound.dll", "dsound.dll.reAL-backup", "game.exe", "winmm.dll"], Names(t["g"]));
+        Installer.Apply(new InstallRequest(exe, real, null, null));
+        Assert.Equal(["dsound.dll", "dsoundHooked.dll", "game.exe"], Names(t["g"]));
+        Assert.True(ModLoader.Is(t[@"g\dsound.dll"]));
+    }
+
+    [Fact]
+    public void DxWndTakesTheLoadersPlace()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        Loader(t, @"g\DDraw.dll");
+        Installer.Apply(new InstallRequest(exe, null, null, null) { Wrappers = [Wrapper(t, "DDraw.dll", Engines.DxWnd)] });
+        Assert.Equal(["DDraw.dll", "DDraw.dll.WiReWrap-backup", "game.exe", "WiReWrap.json"], Names(t["g"]));
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void XidiLoadsTheModItReplaces(bool hasSettings)
+    {
+        using var t = new TempDir();
+        var (exe, ini) = (t.Pe(@"g\game.exe"), t[@"g\Xidi.ini"]);
+        t.Pe(@"g\dinput8.dll", text: "a mod");
+        if (hasSettings) File.WriteAllText(ini, "[Log]\r\nEnabled=yes\r\n");
+        var before = Names(t["g"]);
+        Installer.Apply(new InstallRequest(exe, null, null, null) { Wrappers = [Wrapper(t, "dinput8.dll", Engines.Xidi), Wrapper(t, "dinput.dll", Engines.Xidi)] });
+        Assert.Equal("dinput8.dll.WiReWrap-backup", IniFile.Load(ini, true, IniFile.Ansi).Get("Import", "dinput8.dll"));
+        Assert.Null(IniFile.Load(ini, true, IniFile.Ansi).Get("Import", "dinput.dll"));
+        Installer.Apply(new InstallRequest(exe, null, null, null));
+        Assert.Equal(before, Names(t["g"]));
+        if (hasSettings) Assert.Null(IniFile.Load(ini, true, IniFile.Ansi).Get("Import", "dinput8.dll"));
+    }
+}
+
+public class LogTests
+{
+    [Fact]
+    public void FindsTheLogsOfAGame()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\Game.exe");
+        Directory.CreateDirectory(t["desktop"]);
+        foreach (var f in new[] { @"g\reAL.log", @"g\dxwnd.log", @"g\dxwnd(2).log", @"g\dinput.log", @"g\engine.log", @"g\INSTALL.LOG", @"g\readme.txt",
+                     @"desktop\Xidi.dinput8_Game_12.log", @"desktop\Xidi_Game.exe_7.log", @"desktop\Xidi.dinput8_Other_12.log" }) File.WriteAllText(t[f], "x");
+        var logs = GameLogs.Find(new AppPaths(t.Path, t.Path), exe, t["desktop"]);
+        string[] Of(ComponentKind? k) => [.. logs.Where(l => l.Source == k).Select(l => Path.GetFileName(l.File)).Order(StringComparer.Ordinal)];
+        Assert.Equal(["reAL.log"], Of(ComponentKind.Real));
+        Assert.Equal(["dxwnd(2).log", "dxwnd.log"], Of(ComponentKind.DxWnd));
+        Assert.Equal(["dinput.log"], Of(ComponentKind.DInputTo8));
+        Assert.Equal(["Xidi.dinput8_Game_12.log", "Xidi_Game.exe_7.log"], Of(ComponentKind.Xidi));
+        Assert.Equal(["engine.log"], Of(null));
+    }
+
+    [Fact]
+    public void ALogInUseIsNotDeleted()
+    {
+        using var t = new TempDir();
+        File.WriteAllText(t["reAL.log"], "x");
+        using (new FileStream(t["reAL.log"], FileMode.Open, FileAccess.Write, FileShare.Read))
+            Assert.Throws<UserException>(() => GameLogs.Delete(t["reAL.log"]));
+        Assert.True(File.Exists(t["reAL.log"]));
+    }
+
+    [Fact]
+    public void ReadsEveryEncoding()
+    {
+        using var t = new TempDir();
+        foreach (var e in new[] { Encoding.UTF8, Encoding.Unicode, Encoding.Latin1 })
+        {
+            File.WriteAllText(t["a.log"], "Töne\r\nzwei", e);
+            Assert.Equal(["Töne", "zwei"], GameLogs.Lines(t["a.log"])!);
+        }
+    }
+
+    [Fact]
+    public void TheProgramsOwnLogStaysSmall()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t.Path, t.Path);
+        for (var i = 0; i < 60; i++) ErrorLog.Write(paths, new InvalidOperationException(new string('x', 10_000)), "Test " + i);
+        var text = File.ReadAllText(ErrorLog.FileOf(paths));
+        Assert.InRange(text.Length, 10_000, 220_000);
+        Assert.Contains("Test 59", text);
+    }
+}
+
+public class DownloadTests
+{
+    /// <summary>Sends a little and then nothing more.</summary>
+    private sealed class Stalled : HttpMessageHandler
+    {
+        private sealed class Dry : MemoryStream
+        {
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken stop = default)
+            {
+                await Task.Delay(Timeout.Infinite, stop);
+                return 0;
+            }
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken stop) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new Dry()) });
+    }
+
+    private static Release Di(string? hash) => new("1.0", "dinput.dll", "https://github.com/elishacloud/dinputto8/releases/download/v1/dinput.dll", hash, default, "", "");
+
+    [Fact]
+    public async Task AStalledDownloadIsGivenUpAndACancelledOneEnds()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t.Path, t.Path);
+        await Assert.ThrowsAsync<UserException>(() => new ComponentStore(paths, new Stalled()) { Patience = TimeSpan.FromMilliseconds(100) }.DownloadAsync(ComponentKind.DInputTo8, Di("00")));
+        using var stop = new CancellationTokenSource(100);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new ComponentStore(paths, new Stalled()).DownloadAsync(ComponentKind.DInputTo8, Di("00"), stop: stop.Token));
+    }
+
+    [Fact]
+    public async Task WithoutAChecksumOnlyIfTheUserAgrees()
+    {
+        using var t = new TempDir();
+        var store = new ComponentStore(new AppPaths(t.Path, t.Path), new Fake(_ => [1, 2, 3]));
+        await Assert.ThrowsAsync<UserException>(() => store.DownloadAsync(ComponentKind.DInputTo8, Di(null)));
+        Assert.Null(store.InstalledVersion(ComponentKind.DInputTo8));
+        await store.DownloadAsync(ComponentKind.DInputTo8, Di(null), unverified: true);
+        Assert.Equal("1.0", store.InstalledVersion(ComponentKind.DInputTo8));
+    }
+
+    [Fact]
+    public async Task OldVersionsGo()
+    {
+        using var t = new TempDir();
+        var store = new ComponentStore(new AppPaths(t.Path, t.Path), new Fake(_ => [1, 2, 3]));
+        foreach (var v in new[] { "1.0", "1.10", "1.9" }) await store.DownloadAsync(ComponentKind.DInputTo8, Di(null) with { Version = v }, unverified: true);
+        var root = Path.GetDirectoryName(store.Folder(ComponentKind.DInputTo8))!;
+        store.RemoveOld();
+        Assert.Equal(["1.10"], Directory.GetDirectories(root).Select(Path.GetFileName));
+    }
+}
+
+public class PlaceTests
+{
+    [Fact]
+    public void AdministratorsRightsAreOnlyForGames()
+    {
+        using var t = new TempDir();
+        var (exe, windows) = (t.Pe(@"g\game.exe"), Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+        Directory.CreateDirectory(t["other"]);
+        Elevation.CheckPlaces(new ElevatedJob(new InstallRequest(exe, null, null, null), t[@"g\reAL.ini"], []));
+        Elevation.CheckPlaces(new ElevatedJob(null, t[@"g\reAL.ini"], []));
+        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(new InstallRequest(exe, null, null, null), t[@"other\reAL.ini"], [])));
+        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(null, t[@"other\reAL.ini"], [])));
+        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(null, Path.Combine(windows, "reAL.ini"), [])));
+        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(new InstallRequest(Path.Combine(windows, "SysWOW64", "x.exe"), null, null, null), null, null)));
+    }
+
+    [Fact]
+    public void ASecondStartCallsTheFirst()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t.Path, t.Path);
+        using var called = new ManualResetEventSlim();
+        using (var first = SingleInstance.TryTake(paths, called.Set))
+        {
+            Assert.NotNull(first);
+            Assert.Null(SingleInstance.TryTake(paths, () => { }));
+            Assert.True(called.Wait(5000));
+        }
+        using var next = SingleInstance.TryTake(paths, () => { });
+        Assert.NotNull(next);
+    }
+
+    [Fact]
+    public void AShortcutLeadsToItsProgram()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe("Töne.exe");
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+        var link = shell.CreateShortcut(t["a.lnk"]);
+        link.TargetPath = exe;
+        link.Save();
+        Assert.Equal(exe, Shortcut.TargetOf(t["a.lnk"]), ignoreCase: true);
+        Assert.Equal(exe, Shortcut.TargetOf(exe));
+    }
+}

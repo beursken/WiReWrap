@@ -51,8 +51,8 @@ public sealed class UpdatesViewModel : ObservableObject
 
     public async Task CheckAsync(bool quiet)
     {
-        var due = Components.Where(c => !quiet || c.Installed is not null && _main.Settings.IsDue(c.Name, DateTime.Now)).Select(c => (Func<Task>)c.CheckAsync).ToList();
-        if (App.IsOffered && (!quiet || _main.Settings.IsDue(AppUpdateViewModel.Name, DateTime.Now))) due.Add(App.CheckAsync);
+        var due = Components.Where(c => !quiet || c.Installed is not null && _main.Settings.IsDue(c.Name, DateTime.Now)).Select(c => (Func<Task>)(() => c.CheckAsync(Job.Stop))).ToList();
+        if (App.IsOffered && (!quiet || _main.Settings.IsDue(AppUpdateViewModel.Name, DateTime.Now))) due.Add(() => App.CheckAsync(Job.Stop));
         if (due.Count == 0) return;
         await Job.RunAsync(Texts.T("Checking for updates …"), async () =>
         {
@@ -60,7 +60,7 @@ public sealed class UpdatesViewModel : ObservableObject
             // (offline at the start is no reason to complain)
             catch (UserException) when (quiet) { }
             finally { _main.Settings.Save(_main.Paths); }
-        });
+        }, canCancel: true);
         Refresh();
     }
 
@@ -121,9 +121,9 @@ public sealed class ComponentViewModel : ObservableObject
     private bool _isFresh;
     public Release? Latest { get => _latest; set { _isFresh = value is not null; Set(ref _latest, value); Refresh(); } }
 
-    public async Task CheckAsync()
+    public async Task CheckAsync(CancellationToken stop)
     {
-        Latest = await Task.Run(() => _main.Store.GetLatestAsync(Kind));
+        Latest = await Task.Run(() => _main.Store.GetLatestAsync(Kind, stop), stop);
         _main.Settings.Remember(Name, Latest);
     }
 
@@ -133,7 +133,7 @@ public sealed class ComponentViewModel : ObservableObject
         if (_isFresh) return Latest!;
         try
         {
-            await CheckAsync();
+            await CheckAsync(Job.Stop);
             _main.Settings.Save(_main.Paths);
         }
         catch (UserException) when (Latest is not null) { }
@@ -162,21 +162,27 @@ public sealed class ComponentViewModel : ObservableObject
     /// <summary>Downloads the newest version. Whoever asks while that is under way gets the same download.</summary>
     public Task FetchAsync() => _fetch is { IsCompleted: false } running ? running : _fetch = Job.RunOrThrowAsync(Texts.F("Downloading {0} …", Name), async () =>
     {
-        var (store, progress) = (_main.Store, Job.Reporter);
+        var (store, progress, stop) = (_main.Store, Job.Reporter, Job.Stop);
         var release = await FindAsync();
         if (!MayFetch(release.Version)) throw new DeclinedException(Texts.F("{0} was not downloaded.", Name));
-        await Task.Run(() => store.DownloadAsync(Kind, release, progress));
+        // (GitHub names one for every file uploaded since mid-2025)
+        var unverified = release.Sha256 is null;
+        if (unverified && !_main.Ask(Texts.F("GitHub names no checksum for {0}. WiReWrap can therefore not verify that the file arrives unchanged.\n\nDownload it all the same? If you are not sure, wait for the next version.", release.AssetName),
+                Name, MessageBoxImage.Warning, false)) throw new DeclinedException(Texts.F("{0} was not downloaded.", Name));
+        await Task.Run(() => store.DownloadAsync(Kind, release, progress, unverified, stop), stop);
+        Job.CanCancel = false;
         Refresh();
         if (Kind == ComponentKind.Real) await _main.Real.RefreshSystemCopiesAsync();
-    });
+        _ = _main.WriteAsync(store.RemoveOld);
+    }, canCancel: true);
 
     private async Task DownloadAsync()
     {
         try { await FetchAsync(); }
-        catch (DeclinedException) { return; }
+        catch (Exception e) when (Job.IsUsersWish(e)) { return; }
         catch (Exception e)
         {
-            _main.Tell(e.Message, true);
+            _main.Fail(e, "Download of " + Name);
             return;
         }
         finally { _main.Updates.Refresh(); }
@@ -223,9 +229,10 @@ public sealed class RuntimeViewModel : ObservableObject
         {
             foreach (var bits in wanted)
             {
-                var (store, progress) = (_main.Store, Job.Reporter);
-                (Job.Text, Job.Progress) = (JobText, 0);
-                var setup = await Task.Run(() => store.FetchRuntimeAsync(bits, progress));
+                var (store, progress, stop) = (_main.Store, Job.Reporter, Job.Stop);
+                (Job.Text, Job.Progress, Job.CanCancel) = (JobText, 0, true);
+                var setup = await Task.Run(() => store.FetchRuntimeAsync(bits, progress, stop), stop);
+                Job.CanCancel = false;
                 (Job.Text, Job.Progress) = (Texts.T("Microsoft’s setup is running …"), 0);
                 restart |= await Task.Run(() => VcRuntime.InstallAsync(bits, setup));
             }
@@ -239,7 +246,8 @@ public sealed class RuntimeViewModel : ObservableObject
         // (what is there is brought up to date only if nothing is missing)
         var missing = Both.Where(b => !VcRuntime.IsInstalled(b)).ToList();
         try { await FetchAsync(missing.Count > 0 ? missing : Both); }
-        catch (Exception e) { _main.Tell(e.Message, true); }
+        catch (Exception e) when (Job.IsUsersWish(e)) { }
+        catch (Exception e) { _main.Fail(e, JobText); }
     }
 
     public void Refresh()
@@ -284,9 +292,9 @@ public sealed class AppUpdateViewModel : ObservableObject
     public string VersionText => Texts.F("Version {0}", _build.Version);
     public string LatestText => ComponentViewModel.Describe(_latest, HasUpdate);
 
-    public async Task CheckAsync()
+    public async Task CheckAsync(CancellationToken stop)
     {
-        _latest = await Task.Run(() => _main.Store.GetLatestAsync(_build));
+        _latest = await Task.Run(() => _main.Store.GetLatestAsync(_build, stop), stop);
         _main.Settings.Remember(Name, _latest);
         Refresh();
     }
@@ -296,11 +304,14 @@ public sealed class AppUpdateViewModel : ObservableObject
         if (_latest is not { } release) return;
         if (!await Job.RunAsync(Texts.F("Downloading {0} …", Name), async () =>
         {
-            var (store, progress) = (_main.Store, Job.Reporter);
-            var program = await Task.Run(() => store.FetchAppAsync(release, progress));
+            var (store, progress, stop) = (_main.Store, Job.Reporter, Job.Stop);
+            var program = await Task.Run(() => store.FetchAppAsync(release, progress, stop), stop);
+            Job.CanCancel = false;
             await _main.WriteAsync(() => SelfUpdate.Replace(_build.Exe, program));
+            // (the new one would otherwise find this one still running, and end)
+            WiReWrap.App.Release();
             Process.Start(new ProcessStartInfo(_build.Exe) { UseShellExecute = true })?.Dispose();
-        })) return;
+        }, canCancel: true)) return;
         Application.Current.MainWindow?.Close();
     }
 

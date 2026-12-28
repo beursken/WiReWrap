@@ -1,3 +1,5 @@
+using System.Windows.Input;
+
 namespace WiReWrap.ViewModels;
 
 /// <summary>The user has said no: the work ends, and there is nothing to complain about.</summary>
@@ -21,6 +23,26 @@ public sealed class Job(MainViewModel main) : ObservableObject
     public bool IsRunning => _done is not null;
     public bool IsIdle => _done is null;
 
+    // ---------------------------------------------------------------- cancelling
+
+    private CancellationTokenSource? _stop;
+    private Job? _followed;
+    /// <summary>Set when the user no longer wants the work.</summary>
+    public CancellationToken Stop => _stop?.Token ?? CancellationToken.None;
+
+    private bool _canCancel;
+    /// <summary>Only while nothing is being changed: that is always brought to its end.</summary>
+    public bool CanCancel { get => _canCancel; set => Set(ref _canCancel, value); }
+    public ICommand CancelCommand => field ??= new Command(Cancel);
+
+    public void Cancel()
+    {
+        if (!CanCancel) return;
+        CanCancel = false;
+        _stop?.Cancel();
+        _followed?.Cancel();
+    }
+
     /// <summary>For work on another thread. Reports that arrive after the end are dropped.</summary>
     public IProgress<double> Reporter
     {
@@ -32,50 +54,59 @@ public sealed class Job(MainViewModel main) : ObservableObject
     }
 
     /// <summary>Runs the work, after what is running here already; trouble goes to the caller.</summary>
-    public async Task RunOrThrowAsync(string text, Func<Task> work)
+    public async Task RunOrThrowAsync(string text, Func<Task> work, bool canCancel = false)
     {
         while (_done is { } running) await running.Task;
         var done = _done = new TaskCompletionSource();
         Text = text;
         Progress = 0;
+        _stop = new CancellationTokenSource();
+        CanCancel = canCancel;
         Changed();
         try { await work(); }
         finally
         {
             _done = null;
+            CanCancel = false;
             Changed();
             done.SetResult();
         }
     }
 
     /// <summary>Runs the work unless some is running here; trouble ends in the message line. True if it went through.</summary>
-    public async Task<bool> RunAsync(string text, Func<Task> work)
+    public async Task<bool> RunAsync(string text, Func<Task> work, bool canCancel = false)
     {
         if (IsRunning) return false;
         try
         {
-            await RunOrThrowAsync(text, work);
+            await RunOrThrowAsync(text, work, canCancel);
             return true;
         }
-        catch (DeclinedException) { return false; }
+        catch (Exception e) when (IsUsersWish(e)) { return false; }
         catch (Exception e)
         {
-            main.Tell(e.Message, true);
+            main.Fail(e, text);
             return false;
         }
     }
 
+    /// <summary>The user has said no or has cancelled.</summary>
+    public static bool IsUsersWish(Exception e) => e is DeclinedException or OperationCanceledException;
+
     /// <summary>Shows another job's text and progress here until the task, which is part of it, is done.</summary>
     public async Task FollowAsync(Job other, Task task)
     {
-        var text = Text;
-        void Copy(object? s, EventArgs e) => (Text, Progress) = (other.Text, other.Progress);
+        var (text, canCancel) = (Text, CanCancel);
+        void Copy(object? s, EventArgs e) => (Text, Progress, CanCancel) = (other.Text, other.Progress, other.CanCancel && !Stop.IsCancellationRequested);
         other.PropertyChanged += Copy;
+        _followed = other;
+        Copy(null, EventArgs.Empty);
         try { await task; }
         finally
         {
             other.PropertyChanged -= Copy;
-            (Text, Progress) = (text, 0);
+            _followed = null;
+            (Text, Progress, CanCancel) = (text, 0, canCancel && !Stop.IsCancellationRequested);
         }
     }
 
@@ -83,6 +114,6 @@ public sealed class Job(MainViewModel main) : ObservableObject
     {
         Raise(nameof(IsRunning));
         Raise(nameof(IsIdle));
-        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+        CommandManager.InvalidateRequerySuggested();
     }
 }

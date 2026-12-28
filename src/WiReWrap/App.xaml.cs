@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Threading;
 using WiReWrap.Core;
 using WiReWrap.ViewModels;
 
@@ -23,17 +22,48 @@ public partial class App : Application
             Shutdown(code);
             return;
         }
-        DispatcherUnhandledException += OnUnhandled;
-        var main = new MainViewModel(AppPaths.Default());
+        var paths = AppPaths.Default();
+        _instance = SingleInstance.TryTake(paths, () => Dispatcher.BeginInvoke(ShowWindow));
+        if (_instance is null)
+        {
+            Shutdown();
+            return;
+        }
+        DispatcherUnhandledException += (_, x) =>
+        {
+            x.Handled = true;
+            ErrorLog.Write(paths, x.Exception, "Unexpected");
+            MessageBox.Show(x.Exception.Message, Texts.T("Unexpected error"), MessageBoxButton.OK, MessageBoxImage.Error);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, x) => { if (x.ExceptionObject is Exception fatal) ErrorLog.Write(paths, fatal, "Unexpected, the program ended"); };
+        TaskScheduler.UnobservedTaskException += (_, x) => ErrorLog.Write(paths, x.Exception, "Unexpected, in the background");
+        var main = new MainViewModel(paths);
         MainWindow = new MainWindow { DataContext = main };
         MainWindow.Show();
         _ = main.StartAsync();
         if (AppInfo.Build.CanUpdate) _ = SelfUpdate.CleanUpAsync(AppInfo.Build.Exe);
     }
 
-    private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+    private static SingleInstance? _instance;
+
+    /// <summary>Lets another start of the program through, before this one has ended.</summary>
+    internal static void Release()
     {
-        e.Handled = true;
-        MessageBox.Show(e.Exception.Message, Texts.T("Unexpected error"), MessageBoxButton.OK, MessageBoxImage.Error);
+        _instance?.Dispose();
+        _instance = null;
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        Release();
+        base.OnExit(e);
+    }
+
+    /// <summary>The program was started a second time.</summary>
+    private void ShowWindow()
+    {
+        if (MainWindow is not { } w) return;
+        if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+        w.Activate();
     }
 }

@@ -74,7 +74,21 @@ public static class Elevation
         if (Installer.Hash(data) != hash) throw new UserException(Texts.T("The job was tampered with and is not carried out."));
         var job = JsonSerializer.Deserialize<ElevatedJob>(data)!;
         Texts.Current.Use(job.Language);
+        CheckPlaces(job);
         Execute(job);
+    }
+
+    /// <summary>Administrator's rights are for the folders of games: not for Windows' own, and settings only beside a program.</summary>
+    internal static void CheckPlaces(ElevatedJob job)
+    {
+        static string FolderOf(string file) => Path.GetDirectoryName(Path.GetFullPath(file)) ?? "";
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
+        var game = job.Install is { } i ? FolderOf(i.Exe) : null;
+        var settings = job.IniPath is { } ini ? FolderOf(ini) : null;
+        var folders = new[] { game, settings, job.Config is { } c ? FolderOf(c.File) : null }.OfType<string>();
+        if (folders.Any(f => (f + "\\").StartsWith(windows, StringComparison.OrdinalIgnoreCase))
+            || settings is not null && !(game is not null ? settings.Equals(game, StringComparison.OrdinalIgnoreCase) : Directory.EnumerateFiles(settings, "*.exe").Any()))
+            throw new UserException(Texts.T("Administrator rights are used only in the folder of a game. Nothing was changed."));
     }
 
     private static void Execute(ElevatedJob job)

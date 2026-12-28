@@ -5,7 +5,7 @@
         xmlns:vm="clr-namespace:WiReWrap.ViewModels"
         xmlns:v="clr-namespace:WiReWrap.Views"
         Title="WiReWrap" Icon="app.ico" Width="1120" Height="740" MinWidth="860" MinHeight="540"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" AllowDrop="True">
     <Window.Resources>
         <DataTemplate DataType="{x:Type vm:GamesViewModel}"><v:GamesPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ProfilesViewModel}"><v:ProfilesPage /></DataTemplate>
@@ -25,8 +25,8 @@
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition />
             <RowDefinition Height="Auto" />
+            <RowDefinition />
         </Grid.RowDefinitions>
 
         <DockPanel Grid.RowSpan="2">
@@ -69,11 +69,11 @@
             </ListBox>
         </DockPanel>
 
-        <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" Focusable="False" Margin="16,18,24,12" />
+        <ContentControl Grid.Column="1" Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False" Margin="16,18,24,26" />
 
-        <!-- (the panel keeps its distance to the edge also without a message) -->
-        <StackPanel Grid.Column="1" Grid.Row="1" Margin="16,0,24,14">
-            <ContentControl Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
+        <!-- (at the top, where reading begins; a long list of trouble must not push the page out of the window) -->
+        <ScrollViewer Grid.Column="1" MaxHeight="220" Margin="16,18,24,0" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
+            <ContentControl>
                 <ContentControl.Style>
                     <Style TargetType="ContentControl" BasedOn="{StaticResource Hint}">
                         <Setter Property="Tag" Value="&#xE73E;" />
@@ -91,6 +91,6 @@
                     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
                 </DockPanel>
             </ContentControl>
-        </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Window>

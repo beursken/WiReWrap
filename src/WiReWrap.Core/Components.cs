@@ -39,6 +39,9 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
 {
     private readonly HttpClient _http = CreateClient(handler);
 
+    /// <summary>How long a download may stand still before it is given up.</summary>
+    internal TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(30);
+
     private sealed record Project(string Name, string Repository, string Folder, Func<string, bool> IsAsset, string[] Needed);
 
     private static Project Of(ComponentKind kind) => kind switch
@@ -65,7 +68,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     private static HttpClient CreateClient(HttpMessageHandler? handler)
     {
         var c = handler is null ? new HttpClient() : new HttpClient(handler);
-        c.Timeout = TimeSpan.FromMinutes(3);
+        c.Timeout = TimeSpan.FromMinutes(1);
         c.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("WiReWrap", "1.0"));
         return c;
     }
@@ -101,7 +104,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     {
         if (kind == ComponentKind.DxWnd)
         {
-            using var sf = await SendAsync($"https://sourceforge.net/projects/{Repository(kind)}/best_release.json", stop);
+            using var sf = await SendAsync($"https://sourceforge.net/projects/{Repository(kind)}/best_release.json", stop, whole: true);
             return PickDxWnd(await JsonSerializer.DeserializeAsync<SfAnswer>(await sf.Content.ReadAsStreamAsync(stop), cancellationToken: stop));
         }
         // (GitHub leaves drafts and prereleases out here, so OpenAL Soft's nightly builds are never offered)
@@ -110,7 +113,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
 
     private async Task<GhRelease> AskGitHubAsync(string repository, CancellationToken stop)
     {
-        using var r = await SendAsync($"https://api.github.com/repos/{repository}/releases/latest", stop);
+        using var r = await SendAsync($"https://api.github.com/repos/{repository}/releases/latest", stop, whole: true);
         return await JsonSerializer.DeserializeAsync<GhRelease>(await r.Content.ReadAsStreamAsync(stop), cancellationToken: stop)
                ?? throw new UserException(Texts.T("GitHub gave an empty answer."));
     }
@@ -125,7 +128,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     /// <summary>The program file out of a release of WiReWrap. Without a checksum it is not taken.</summary>
     public async Task<byte[]> FetchAppAsync(Release release, IProgress<double>? progress = null, CancellationToken stop = default)
     {
-        if (release.Sha256 is null) throw new UserException(Texts.F("GitHub names no checksum for {0}, so it is not installed.", release.AssetName));
+        if (release.Sha256 is null) throw Unverified(release);
         using var zip = new ZipArchive(await FetchAsync(release.Url, release.AssetName, release.Sha256, progress, stop), ZipArchiveMode.Read);
         var entry = zip.Entries.FirstOrDefault(e => e.FullName.Equals("WiReWrap.exe", StringComparison.OrdinalIgnoreCase))
                     ?? throw new UserException(Texts.F("The package {0} lacks {1}.", release.AssetName, "WiReWrap.exe"));
@@ -159,9 +162,15 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         return new Release(version, asset.Name, asset.Url, sha, gh.Published, gh.Body ?? "", gh.Page);
     }
 
-    public async Task DownloadAsync(ComponentKind kind, Release release, IProgress<double>? progress = null, CancellationToken stop = default)
+    private static UserException Unverified(Release release) => new(Texts.F("GitHub names no checksum for {0}, so it is not installed.", release.AssetName));
+
+    /// <param name="unverified">The user has agreed to take a package for which there is no checksum.</param>
+    public async Task DownloadAsync(ComponentKind kind, Release release, IProgress<double>? progress = null, bool unverified = false, CancellationToken stop = default)
     {
+        if (release.Sha256 is null && !unverified) throw Unverified(release);
         var data = await FetchAsync(release.Url, release.AssetName, release.Sha256, progress, stop);
+        // (what is fetched from the same package later on must at least be the same package)
+        release = release with { Sha256 = release.Sha256 ?? Convert.ToHexString(SHA256.HashData(data.GetBuffer().AsSpan(0, (int)data.Length))) };
         var target = Path.Combine(Root(kind), release.Version);
         // (a folder of its own: WiReWrap may be open twice, and both fetch the same)
         var temp = Path.Combine(paths.ComponentsDir, ".new", Guid.NewGuid().ToString("N"));
@@ -176,6 +185,21 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
             try { if (Directory.Exists(temp)) Directory.Delete(temp, true); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>
+    /// Deletes all versions but the newest, and what an interrupted download has left. What is in use stays for the
+    /// next time. Not to be run while files are copied from here.
+    /// </summary>
+    public void RemoveOld()
+    {
+        var temp = new DirectoryInfo(Path.Combine(paths.ComponentsDir, ".new"));
+        var old = temp.Exists ? temp.EnumerateDirectories().Where(d => d.CreationTimeUtc < DateTime.UtcNow.AddDays(-1)).ToList() : [];
+        foreach (var kind in Enum.GetValues<ComponentKind>())
+            if (InstalledVersion(kind) is { } newest) old.AddRange(new DirectoryInfo(Root(kind)).EnumerateDirectories().Where(d => d.Name != newest));
+        foreach (var d in old)
+            try { d.Delete(true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>
@@ -248,6 +272,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         var file = Path.Combine(dir, "winmm.dll");
         if (File.Exists(file) && FileMarks.RealVersion(file) is not null) return;
         var release = JsonSerializer.Deserialize<Release>(await File.ReadAllTextAsync(Path.Combine(dir, "release.json"), stop))!;
+        if (release.Sha256 is null) throw Unverified(release);
         using var zip = new ZipArchive(await FetchAsync(release.Url, release.AssetName, release.Sha256, null, stop), ZipArchiveMode.Read);
         var entry = zip.Entries.FirstOrDefault(e => e.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase))
                     ?? throw new UserException(Texts.T("This reAL package contains no winmm.dll."));
@@ -316,16 +341,23 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         using var r = await SendAsync(url, stop);
         var size = r.Content.Headers.ContentLength ?? 0;
         var data = new MemoryStream();
-        await using (var s = await r.Content.ReadAsStreamAsync(stop))
+        // (the client's own time limit ends with the first answer)
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        try
         {
+            await using var s = await r.Content.ReadAsStreamAsync(stop);
             var buffer = new byte[81920];
-            int n;
-            while ((n = await s.ReadAsync(buffer, stop)) > 0)
+            while (true)
             {
+                limit.CancelAfter(Patience);
+                var n = await s.ReadAsync(buffer, limit.Token);
+                if (n == 0) break;
                 data.Write(buffer, 0, n);
                 if (size > 0) progress?.Report((double)data.Length / size);
             }
         }
+        catch (OperationCanceledException e) when (!stop.IsCancellationRequested) { throw NoAnswer(HostOf(url), e); }
+        catch (Exception e) when (e is HttpRequestException or IOException) { throw NotReached(HostOf(url), e); }
         data.Position = 0;
         if (sha256 is { } want && !Convert.ToHexString(SHA256.HashData(data)).Equals(want, StringComparison.OrdinalIgnoreCase))
             throw new UserException(Texts.F("The checksum of {0} is wrong. The download was thrown away.", name));
@@ -333,13 +365,18 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         return data;
     }
 
-    private async Task<HttpResponseMessage> SendAsync(string url, CancellationToken stop)
+    private static string HostOf(string url) => new Uri(url).Host is var h && h.EndsWith("github.com", StringComparison.OrdinalIgnoreCase) ? "GitHub" : h;
+    private static UserException NotReached(string host, Exception e) => new(Texts.F("{0} cannot be reached. Please check the internet connection.", host), e);
+    private static UserException NoAnswer(string host, Exception e) => new(Texts.F("{0} does not answer.", host), e);
+
+    /// <param name="whole">Waits for the whole answer, not only for its beginning.</param>
+    private async Task<HttpResponseMessage> SendAsync(string url, CancellationToken stop, bool whole = false)
     {
         HttpResponseMessage r;
-        var host = new Uri(url).Host is var h && h.EndsWith("github.com", StringComparison.OrdinalIgnoreCase) ? "GitHub" : h;
-        try { r = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stop); }
-        catch (HttpRequestException e) { throw new UserException(Texts.F("{0} cannot be reached. Please check the internet connection.", host), e); }
-        catch (TaskCanceledException e) when (!stop.IsCancellationRequested) { throw new UserException(Texts.F("{0} does not answer.", host), e); }
+        var host = HostOf(url);
+        try { r = await _http.GetAsync(url, whole ? HttpCompletionOption.ResponseContentRead : HttpCompletionOption.ResponseHeadersRead, stop); }
+        catch (HttpRequestException e) { throw NotReached(host, e); }
+        catch (TaskCanceledException e) when (!stop.IsCancellationRequested) { throw NoAnswer(host, e); }
         if (r.IsSuccessStatusCode) return r;
         r.Dispose();
         throw new UserException(host == "GitHub" && r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests

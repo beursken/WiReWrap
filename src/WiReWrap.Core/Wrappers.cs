@@ -86,6 +86,12 @@ public static class Wrappers
     /// <summary>The files a choice would put into the game's folder.</summary>
     public static IEnumerable<string> Names(Engines engines, GameAnalysis a) => Plan(engines, a).Select(p => p.Name);
 
+    /// <summary>Of these, the ones that can work behind a mod loader.</summary>
+    public static IEnumerable<string> NamesBehindLoader(Engines engines, GameAnalysis a) => Plan(engines, a).Where(p => MayFollow(p.Engine) && ModLoader.CanCarry(p.Name)).Select(p => p.Name);
+
+    /// <summary>DxWnd's loaders have to be loaded by the game itself.</summary>
+    internal static bool MayFollow(Engines engine) => engine != Engines.DxWnd;
+
     /// <summary>The projects a choice needs.</summary>
     public static IEnumerable<ComponentKind> Needed(Engines engines, GameAnalysis a) => Plan(engines, a).Where(p => p.Kind is not null).Select(p => p.Kind!.Value).Distinct();
     public static IEnumerable<ExtraKind> NeededExtras(Engines engines, GameAnalysis a) => Plan(engines, a).Where(p => p.Extra is not null).Select(p => p.Extra!.Value).Distinct();

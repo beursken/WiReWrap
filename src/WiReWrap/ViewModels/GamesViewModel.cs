@@ -24,6 +24,7 @@ public sealed class GamesViewModel : ObservableObject
     public ICommand Add { get; }
     public ICommand AddFolder { get; }
     public ICommand InstallAll { get; }
+    public ICommand RemoveAll { get; }
 
     public GamesViewModel(MainViewModel main)
     {
@@ -38,6 +39,7 @@ public sealed class GamesViewModel : ObservableObject
         Add = new Command(() => _ = AddGameAsync(), () => Job.IsIdle);
         AddFolder = new Command(AddSearchFolder, () => Job.IsIdle);
         InstallAll = new Command(() => _ = InstallAllAsync(), () => Job.IsIdle && Pending.Any());
+        RemoveAll = new Command(() => _ = RemoveAllAsync(), () => Job.IsIdle);
         // (a running game writes its log while this window is open)
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         timer.Tick += (_, _) => { if (main.PageIndex == (int)Page.Games && Selected is { IsLooking: false } g) _ = g.LookAsync(); };
@@ -52,6 +54,7 @@ public sealed class GamesViewModel : ObservableObject
     public bool HasSelection => Selected is not null;
 
     public string Summary => Games.Count == 0 ? "" : Texts.N(Games.Count, "{0} game found, {1} set up", "{0} games found, {1} set up", Games.Count(g => g.IsInstalled));
+    public bool HasInstalled => Games.Any(g => g.IsInstalled);
     private bool _isEmpty;
     public bool IsEmpty { get => _isEmpty; private set => Set(ref _isEmpty, value); }
 
@@ -65,15 +68,16 @@ public sealed class GamesViewModel : ObservableObject
         string[] extra = [.. s.ExtraFolders], manual = [.. s.ManualGames];
         var chosen = new Dictionary<string, string>(s.ChosenExe, s.ChosenExe.Comparer);
         var known = Games.ToList();
-        var progress = Job.Reporter;
+        var (progress, stop) = (Job.Reporter, Job.Stop);
         var found = await Task.Run(() =>
         {
-            var list = _scanner.Value.Scan(extra, progress).ToList();
+            var list = _scanner.Value.Scan(extra, progress, stop).ToList();
             foreach (var exe in manual.Where(File.Exists))
                 if (!list.Any(g => g.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase))) list.Add(_scanner.Value.FromExe(exe));
-            return list.AsParallel().AsOrdered()
+            return list.AsParallel().AsOrdered().WithCancellation(stop)
                 .Select(g => known.FirstOrDefault(k => k.IsFor(g)) ?? new GameViewModel(_main, g, chosen.GetValueOrDefault(g.Folder))).ToList();
-        });
+        }, stop);
+        Job.CanCancel = false;
         // (meanwhile a game may have been taken off the list)
         found.RemoveAll(g => g.IsManual && !IsManual(g.Exe));
         foreach (var g in Games.Where(g => !found.Contains(g) && g.Job.IsIdle).ToList()) Games.Remove(g);
@@ -82,7 +86,7 @@ public sealed class GamesViewModel : ObservableObject
         await Task.WhenAll(kept.Where(g => g.Job.IsIdle).Select(g => g.RefreshAsync()));
         if (Selected is null || !Games.Contains(Selected)) Selected = View.Cast<GameViewModel>().FirstOrDefault();
         Update();
-    });
+    }, canCancel: true);
 
     private bool IsManual(string exe) => _main.Settings.ManualGames.Contains(exe, StringComparer.OrdinalIgnoreCase);
 
@@ -94,6 +98,7 @@ public sealed class GamesViewModel : ObservableObject
         Selected = selected;
         IsEmpty = Games.Count == 0;
         Raise(nameof(Summary));
+        Raise(nameof(HasInstalled));
         foreach (var p in _main.OptionPages) p.RefreshScopes();
         _main.Updates.Refresh();
     }
@@ -127,13 +132,32 @@ public sealed class GamesViewModel : ObservableObject
     private void AddSearchFolder()
     {
         var d = new OpenFolderDialog { Title = Texts.T("Choose a folder with games") };
-        if (d.ShowDialog() != true) return;
-        if (!_main.Settings.ExtraFolders.Contains(d.FolderName, StringComparer.OrdinalIgnoreCase))
+        if (d.ShowDialog() == true) _ = SearchFoldersAsync([d.FolderName]);
+    }
+
+    private Task SearchFoldersAsync(IEnumerable<string> folders)
+    {
+        var known = _main.Settings.ExtraFolders;
+        known.AddRange(folders.Except(known, StringComparer.OrdinalIgnoreCase).ToList());
+        _main.Settings.Save(_main.Paths);
+        return ScanAsync();
+    }
+
+    /// <summary>Takes programs, shortcuts to them and folders that were dragged into the window.</summary>
+    public async Task DropAsync(IReadOnlyList<string> files)
+    {
+        if (Job.IsRunning) return;
+        _main.PageIndex = (int)Page.Games;
+        var (programs, folders, others) = await Task.Run(() =>
         {
-            _main.Settings.ExtraFolders.Add(d.FolderName);
-            _main.Settings.Save(_main.Paths);
-        }
-        _ = ScanAsync();
+            var targets = files.Select(f => (File: f, Target: Shortcut.TargetOf(f) ?? f)).ToList();
+            return (targets.Where(t => File.Exists(t.Target) && Path.GetExtension(t.Target).Equals(".exe", StringComparison.OrdinalIgnoreCase)).Select(t => t.Target).ToList(),
+                targets.Where(t => Directory.Exists(t.Target)).Select(t => t.Target).ToList(),
+                targets.Where(t => !Directory.Exists(t.Target) && !(File.Exists(t.Target) && Path.GetExtension(t.Target).Equals(".exe", StringComparison.OrdinalIgnoreCase))).Select(t => Path.GetFileName(t.File)).ToList());
+        });
+        if (others.Count > 0) _main.Tell(Texts.F("Neither a program nor a folder: {0}. Please drag the program file of the game, a shortcut to it or its folder here.", string.Join(", ", others)), true);
+        foreach (var exe in programs) await AddAsync(exe);
+        if (folders.Count > 0) await SearchFoldersAsync(folders);
     }
 
     public void Forget(GameViewModel g)
@@ -154,26 +178,45 @@ public sealed class GamesViewModel : ObservableObject
         await ApplyManyAsync(games.Select(g => (g, g.Analysis.Recommended)).ToList(), Job, n => Texts.N(n, "{0} game set up.", "{0} games set up."));
     }
 
+    private async Task RemoveAllAsync()
+    {
+        var games = Games.Where(g => g.IsInstalled).ToList();
+        var list = string.Join("\n", games.Take(15).Select(g => "• " + g.Title)) + (games.Count > 15 ? "\n…" : "");
+        if (!_main.Ask(Texts.F("Bring back the original files in these games ({0})?\n\n{1}\n\nAfterwards no DLL of WiReWrap is left in their folders. Logs stay, and settings files as well if you keep them.", games.Count, list),
+                "WiReWrap", MessageBoxImage.Question, false)) return;
+        var own = games.Sum(g => g.OwnFiles().Count);
+        var delete = own > 0 && _main.Ask(Texts.N(own, "Also delete the {0} settings file that WiReWrap has made for these games?", "Also delete the {0} settings files that WiReWrap has made for these games?"),
+            "WiReWrap", MessageBoxImage.Question, false);
+        await ApplyManyAsync(games.Select(g => (g, Engines.None)).ToList(), Job, n => Texts.N(n, "{0} game: the original files are back in place.", "{0} games: the original files are back in place."), delete);
+    }
+
     /// <summary>Several games one after the other: one that fails does not stop the rest.</summary>
-    public async Task ApplyManyAsync(IReadOnlyList<(GameViewModel Game, Engines Engines)> games, Job job, Func<int, string> done)
+    /// <param name="delete">Also deletes the settings files WiReWrap has made for them.</param>
+    public async Task ApplyManyAsync(IReadOnlyList<(GameViewModel Game, Engines Engines)> games, Job job, Func<int, string> done, bool delete = false)
     {
         var failed = new List<string>();
         var ok = 0;
         if (!await job.RunAsync(Texts.T("Setting up games …"), async () =>
         {
-            for (var i = 0; i < games.Count; i++)
+            for (var i = 0; i < games.Count && !job.Stop.IsCancellationRequested; i++)
             {
                 var (g, engines) = games[i];
-                job.Text = Texts.F("Setting up {0} …", g.Title) + $" ({i + 1}/{games.Count})";
+                job.Text = g.JobText(engines) + $" ({i + 1}/{games.Count})";
                 job.Progress = (double)i / games.Count;
                 try
                 {
-                    await g.ApplyAsync(engines);
+                    // (a download for the game ends with it; what is being changed is brought to its end)
+                    using (job.Stop.Register(g.Job.Cancel)) await g.ApplyAsync(engines, delete);
                     ok++;
                 }
-                catch (Exception e) { failed.Add($"{g.Title}: {e.Message}"); }
+                catch (OperationCanceledException) when (job.Stop.IsCancellationRequested) { }
+                catch (Exception e)
+                {
+                    if (!Job.IsUsersWish(e)) ErrorLog.Write(_main.Paths, e, job.Text);
+                    failed.Add($"{g.Title}: {e.Message}");
+                }
             }
-        })) return;
+        }, canCancel: true)) return;
         Update();
         if (failed.Count > 0) _main.Tell(Texts.F("Done: {0}. Failed: {1}.", ok, failed.Count) + "\n" + string.Join("\n", failed), true);
         else _main.Tell(done(ok));
@@ -182,6 +225,13 @@ public sealed class GamesViewModel : ObservableObject
 
 /// <summary>One line on the last run of a game.</summary>
 public sealed record CheckLine(string Text, bool IsGood = false, bool IsWarning = false);
+
+/// <summary>A log in the list of a game.</summary>
+public sealed record LogLine(GameLog Log)
+{
+    public string Name => Path.GetFileName(Log.File);
+    public string Details => $"{(Log.Source is { } s ? ComponentStore.NameOf(s) : Texts.T("by the game itself"))} · {Math.Max(1, Log.Size / 1024):n0} KB · {Log.When:g}";
+}
 
 public sealed class GameViewModel : ObservableObject
 {
@@ -212,6 +262,10 @@ public sealed class GameViewModel : ObservableObject
         XidiSettings = Settings(() => main.Xidi, Page.Xidi);
         DxWndSettings = Settings(() => main.DxWnd, Page.DxWnd);
         Forget = new Command(() => main.Games.Forget(this), () => Job.IsIdle);
+        ShowLog = new Command(p => _ = ShowLogAsync(((LogLine)p!).Log.File == ShownLog ? null : ((LogLine)p).Log.File));
+        OpenLog = new Command(() => main.Open(ShownLog!), () => ShownLog is not null);
+        DeleteLog = new Command(p => _ = DeleteLogsAsync([((LogLine)p!).Log]));
+        DeleteLogs = new Command(() => _ = DeleteLogsAsync([.. Logs.Select(l => l.Log).Where(l => l.Source is not null)]));
     }
 
     // ---------------------------------------------------------------- EAX in the game's own settings
@@ -257,12 +311,13 @@ public sealed class GameViewModel : ObservableObject
         _looking++;
         try
         {
-            var (eax, checks, canWrite) = await Task.Run(() =>
+            var (eax, checks, canWrite, logs) = await Task.Run(() =>
             {
                 var lines = new List<CheckLine>();
                 if (engines.HasFlag(Engines.Real)) lines.Add(Describe(ComponentKind.Real, SoundLog.RealFile(exe), started));
                 if (engines.HasFlag(Engines.OpenAlSoft)) lines.Add(Describe(ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe), started));
-                return (EaxSwitch.Find(exe, info), lines, probe ? Installer.CanWrite(Path.GetDirectoryName(exe)!) : (bool?)null);
+                return (EaxSwitch.Find(exe, info), lines, probe ? Installer.CanWrite(Path.GetDirectoryName(exe)!) : (bool?)null,
+                    GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).Select(l => new LogLine(l)).ToList());
             });
             if (id != _look) return;
             if (canWrite is not null)
@@ -274,8 +329,51 @@ public sealed class GameViewModel : ObservableObject
             _eax = eax;
             if (changed) RaiseAll(nameof(HasEaxSwitch), nameof(EaxSwitchText), nameof(EaxFile), nameof(EaxOn));
             Checks = checks;
+            if (logs.SequenceEqual(Logs)) return;
+            Logs = logs;
+            RaiseAll(nameof(Logs), nameof(HasLogs), nameof(LogsText), nameof(HasOwnLogs));
+            await ShowLogAsync(logs.Any(l => l.Log.File == ShownLog) ? ShownLog : null);
         }
         finally { _looking--; }
+    }
+
+    // ---------------------------------------------------------------- its logs
+
+    private const int ShownLines = 300;
+    public IReadOnlyList<LogLine> Logs { get; private set; } = [];
+    public bool HasLogs => Logs.Count > 0;
+    /// <summary>Whether there are logs of what was set up here: only those go all at once.</summary>
+    public bool HasOwnLogs => Logs.Count(l => l.Log.Source is not null) > 1;
+    public string LogsText => Texts.F("Logs ({0})", Logs.Count);
+    public string? ShownLog { get; private set; }
+    public string? ShownLogName => Path.GetFileName(ShownLog);
+    public string LogText { get; private set; } = "";
+    public bool HasShownLog => ShownLog is not null;
+    public ICommand ShowLog { get; }
+    public ICommand OpenLog { get; }
+    public ICommand DeleteLog { get; }
+    public ICommand DeleteLogs { get; }
+
+    private async Task ShowLogAsync(string? file)
+    {
+        ShownLog = file;
+        var text = file is null ? "" : await Task.Run(() => GameLogs.Lines(file) switch
+        {
+            null => Texts.T("This file cannot be shown here."),
+            { Length: > ShownLines } l => Texts.F("… the last {0} of {1} lines:", ShownLines, l.Length) + "\n" + string.Join("\n", l[^ShownLines..]),
+            var l => string.Join("\n", l),
+        });
+        if (file != ShownLog) return;
+        LogText = text;
+        RaiseAll(nameof(ShownLogName), nameof(HasShownLog), nameof(LogText));
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    private async Task DeleteLogsAsync(IReadOnlyList<GameLog> logs)
+    {
+        if (await Job.RunAsync(Texts.T("Deleting logs …"), () => _main.WriteAsync(() => { foreach (var l in logs) GameLogs.Delete(l.File); })))
+            _main.Tell(Texts.N(logs.Count, "{0} log is in the recycle bin.", "{0} logs are in the recycle bin."));
+        await LookAsync();
     }
 
     private (string File, SoundCheck? Check)? _read;
@@ -368,8 +466,8 @@ public sealed class GameViewModel : ObservableObject
         }
     }
 
-    public string Foreign => State.ForeignDsound is { } f ? Texts.F("The folder already contains another dsound.dll ({0}). It is backed up when reAL is set up and put back when reAL is removed.", Texts.T(f)) : "";
-    public bool HasForeign => State.ForeignDsound is not null;
+    public string Foreign => State.ForeignDsound is { } f && UseReal ? Texts.F("The folder already contains another dsound.dll ({0}). It does not work as long as reAL is set up: it is backed up and put back when reAL is removed.", Texts.T(f)) : "";
+    public bool HasForeign => Foreign.Length > 0;
 
     private static string RealName(string version) => "reAL " + (version.Length > 0 ? version : Texts.T("(old)"));
     private static string Name(Engines e) => e.HasFlag(Engines.Real) && e.HasFlag(Engines.OpenAlSoft) ? Texts.T("reAL and OpenAL Soft") : e.HasFlag(Engines.OpenAlSoft) ? "OpenAL Soft" : "reAL";
@@ -418,7 +516,7 @@ public sealed class GameViewModel : ObservableObject
             _choice = value;
             if (UseDxWnd && _canWrite is null) _ = LookAsync();
             RaiseAll(nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
-                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseLargeAddress), nameof(Replaced), nameof(HasReplaced));
+                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseLargeAddress), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -476,12 +574,26 @@ public sealed class GameViewModel : ObservableObject
     {
         get
         {
-            var there = State.ForeignWrappers.Split('|', StringSplitOptions.RemoveEmptyEntries);
-            var hit = Wrappers.Names(Choice, Analysis).Intersect(there, StringComparer.OrdinalIgnoreCase).ToList();
-            return hit.Count == 0 ? "" : Texts.F("Already in the folder and not from WiReWrap: {0}. It may belong to a mod. It is backed up and put back on removal.", string.Join(", ", hit));
+            var hit = Wrappers.Names(Choice, Analysis).Intersect(Parts(State.ForeignWrappers), StringComparer.OrdinalIgnoreCase).Except(BehindLoader, StringComparer.OrdinalIgnoreCase).ToList();
+            if (hit.Count == 0) return "";
+            // (only this way round: the mod gets what is left over by Xidi)
+            var xidi = UseXidi ? hit.Where(n => n.StartsWith("dinput", StringComparison.OrdinalIgnoreCase)).ToList() : [];
+            var idle = hit.Except(xidi).ToList();
+            var texts = new List<string>();
+            if (idle.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. It may belong to a mod, which then does not work as long as the wrapper is set up. It is backed up and put back on removal.", string.Join(", ", idle)));
+            if (xidi.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. Xidi takes its place and loads it itself, so that a mod can go on working. It is put back on removal.", string.Join(", ", xidi)));
+            if (State.ReShade && UseDgVoodoo) texts.Add(Texts.T("ReShade works together with dgVoodoo 2 if you install it for “Direct3D 10/11/12” instead: that is what dgVoodoo 2 draws with."));
+            return string.Join("\n\n", texts);
         }
     }
     public bool HasReplaced => Replaced.Length > 0;
+
+    private static string[] Parts(string names) => names.Split('|', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>What of the choice goes behind a mod loader, so that both work.</summary>
+    private List<string> BehindLoader => [.. Wrappers.NamesBehindLoader(Choice, Analysis).Concat(UseReal && !UseWinmm ? ["dsound.dll"] : []).Intersect(Parts(State.Loaders), StringComparer.OrdinalIgnoreCase)];
+    public string Together => BehindLoader is { Count: > 0 } names ? Texts.F("A mod loader (Ultimate ASI Loader) is in the folder as {0}. It stays: WiReWrap puts its file behind it, so the mods go on working.", string.Join(", ", names)) : "";
+    public bool HasTogether => Together.Length > 0;
 
     private bool _showWrappers;
     public bool ShowWrappers { get => _showWrappers; set => Set(ref _showWrappers, value); }
@@ -505,13 +617,13 @@ public sealed class GameViewModel : ObservableObject
             if (!_main.Ask(Texts.T("Xidi needs the Visual C++ runtime by Microsoft, which is missing on this computer.\n\nDownload it from Microsoft now? Microsoft’s own setup then opens, shows the terms and asks for administrator rights."),
                     Texts.T("Visual C++ runtime"), MessageBoxImage.Question, true)) return;
             var runtime = _main.Updates.Runtime;
-            if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])))) return;
+            if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])), canCancel: true)) return;
         }
         await RunAsync(Choice);
     }
 
     /// <summary>Settings files beside the game that would not be there without WiReWrap.</summary>
-    private List<string> OwnFiles() =>
+    internal List<string> OwnFiles() =>
         [.. OptionFile.Kinds.Select(k => OptionFile.PathOf(k, Exe)).Where(f => _main.Settings.IsOwn(f) && File.Exists(f))];
 
     private async Task RunAsync(Engines engines, bool undo = false)
@@ -520,7 +632,7 @@ public sealed class GameViewModel : ObservableObject
         List<string> delete = engines == Engines.None ? OwnFiles() : [];
         if (delete.Count > 0 && !_main.Ask(Texts.F("Also delete the settings that WiReWrap has made for this game?\n\n{0}\n\nIf you keep them, they apply again as soon as you set up the game anew.", string.Join("\n", delete.Select(f => "• " + Path.GetFileName(f)))),
                 Title, MessageBoxImage.Question, false)) delete = [];
-        var ok = await Job.RunAsync(JobText(engines), () => ApplyCoreAsync(engines, delete, undo));
+        var ok = await Job.RunAsync(JobText(engines), () => ApplyCoreAsync(engines, delete, undo), canCancel: true);
         _main.Games.Update();
         if (ok) _main.Tell(DoneText(engines));
     }
@@ -534,10 +646,10 @@ public sealed class GameViewModel : ObservableObject
             : Texts.F("{0} is set up ({1}). EAX often still has to be turned on in the audio options of the game.", Title, Status);
     }
 
-    private string JobText(Engines engines) => engines == Engines.None ? Texts.F("Restoring {0} …", Title) : Texts.F("Setting up {0} …", Title);
+    internal string JobText(Engines engines) => engines == Engines.None ? Texts.F("Restoring {0} …", Title) : Texts.F("Setting up {0} …", Title);
 
     /// <summary>Brings the game's folder to the given state, after what is under way for this game.</summary>
-    public Task ApplyAsync(Engines engines) => Job.RunOrThrowAsync(JobText(engines), () => ApplyCoreAsync(engines));
+    public Task ApplyAsync(Engines engines, bool delete = false) => Job.RunOrThrowAsync(JobText(engines), () => ApplyCoreAsync(engines, delete ? OwnFiles() : []), canCancel: true);
 
     /// <summary>Uses the components kept here and fetches what is missing.</summary>
     private async Task ApplyCoreAsync(Engines engines, IReadOnlyList<string>? delete = null, bool undo = false)
@@ -545,7 +657,7 @@ public sealed class GameViewModel : ObservableObject
         delete ??= [];
         if (engines.HasFlag(Engines.Real)) await _main.EnsureAsync(ComponentKind.Real, Job);
         if (engines.HasFlag(Engines.OpenAlSoft)) await _main.EnsureAsync(ComponentKind.OpenAlSoft, Job);
-        if (engines.HasFlag(Engines.RealWinmm)) await _main.EnsureWinmmAsync();
+        if (engines.HasFlag(Engines.RealWinmm)) await _main.EnsureWinmmAsync(Job.Stop);
         var (store, bits, exe, info, analysis, old) = (_main.Store, Analysis.Bits, Exe, _game.Info, Analysis, State.Engines);
         engines &= Engines.Sound | Wrappers.Possible(bits);
         var (sound, hadSound) = ((engines & Engines.Sound) != 0, (old & Engines.Sound) != 0);
@@ -553,9 +665,11 @@ public sealed class GameViewModel : ObservableObject
         foreach (var kind in Wrappers.Needed(engines, analysis)) await _main.EnsureAsync(kind, Job);
         foreach (var extra in Wrappers.NeededExtras(engines, analysis))
         {
-            var progress = Job.Reporter;
-            await Task.Run(() => store.EnsureExtraAsync(extra, progress));
+            var (progress, stop) = (Job.Reporter, Job.Stop);
+            await Task.Run(() => store.EnsureExtraAsync(extra, progress, stop), stop);
         }
+        Job.Stop.ThrowIfCancellationRequested();
+        Job.CanCancel = false;
         var before = _main.Settings.EaxBefore.ToDictionary(e => e.Key, e => e.Value);
         (string File, Dictionary<string, string>? Before)? eax = null;
         string? made = null;
@@ -604,6 +718,7 @@ public sealed class GameViewModel : ObservableObject
 
     public void RefreshTexts()
     {
+        Logs = [];
         Raise("");
         _ = LookAsync();
     }
@@ -619,7 +734,7 @@ public sealed class GameViewModel : ObservableObject
         _canWrite = null;
         if (resetChoice) ResetChoice();
         RaiseAll(nameof(Analysis), nameof(Reason), nameof(State), nameof(IsInstalled), nameof(Group), nameof(GroupOrder), nameof(BitsText), nameof(Status), nameof(Foreign), nameof(HasForeign), nameof(Folder), nameof(CanUseOpenAl), nameof(HasLastRun), nameof(Is32Bit), nameof(CanUseWrappers), nameof(CanUseLargeAddress), nameof(LargeAddressHelp), nameof(Seen),
-            nameof(Replaced), nameof(HasReplaced), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd));
+            nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd));
         await LookAsync();
     }
 

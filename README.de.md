@@ -50,7 +50,26 @@ Academy, Knights of the Old Republic 1 und 2, Schlacht um Mittelerde, S.T.A.L.K.
 WiReWrap für das Spiel angelegt hat. Eigene DLLs des Spiels bleiben als
 `*.reAL-backup` oder `*.WiReWrap-backup` daneben liegen, solange etwas eingerichtet ist.
 
+„Alle zurücksetzen“ macht das für alle eingerichteten Spiele auf einmal, zum Beispiel bevor du WiReWrap löschst.
+Programmdateien, Verknüpfungen und Ordner lassen sich auch ins Fenster ziehen.
+
+## Zusammen mit Mods
+
+Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper braucht. WiReWrap sagt vorher, was damit geschieht:
+
+| Schon im Ordner | Was WiReWrap macht |
+|---|---|
+| [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), der Lader vieler Mods | Er bleibt. Der Wrapper kommt als `<Name>Hooked.dll` dahinter, beides wirkt. Ausnahmen: DxWnd, und reAL mit seiner `winmm.dll` |
+| Andere `dinput.dll` oder `dinput8.dll`, wenn du Xidi einrichtest | Xidi tritt an die Stelle und lädt sie nach (`[Import]` in `Xidi.ini`) |
+| `dinput8.dll`, wenn du dinputto8 einrichtest | Sie bleibt, dinputto8 lädt sie von selbst |
+| ReShade, wenn du dgVoodoo 2 einrichtest | Es wird gesichert und ruht. ReShade für „Direct3D 10/11/12“ installieren, dann wirkt beides |
+| Alles andere | Es wird gesichert und ruht, bis du den Wrapper entfernst |
+
 ## Wenn etwas nicht klappt
+
+„Protokolle“ beim Spiel zeigt, was reAL, OpenAL Soft, dinputto8, Xidi, DxWnd und das Spiel selbst aufgeschrieben haben,
+und verschiebt sie auf Wunsch in den Papierkorb. Die Protokolle von Xidi liegen sonst auf dem Desktop.
+
 
 Beendet sich ein Spiel gleich nach dem Start, bietet WiReWrap an, die letzte Änderung zurückzunehmen. „Bericht für eine
 Fehlermeldung erstellen“ schreibt Versionen, Einstellungen und Protokolle in eine Textdatei, ohne Ordner, Benutzer- und
@@ -62,7 +81,7 @@ Nach Updates der verwendeten Projekte und von WiReWrap selbst sieht das Programm
 
 | | |
 |---|---|
-| Komponenten, Protokolle von OpenAL Soft, der letzte Bericht und Einstellungen des Programms | `%LOCALAPPDATA%\WiReWrap` |
+| Komponenten, Protokolle von OpenAL Soft, eigene Fehler (`WiReWrap.log`), der letzte Bericht und Einstellungen des Programms | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, alle Spiele | `%APPDATA%\reAL\reAL.ini` (dieselbe Datei wie bei `reALcfg.exe`) |
 | OpenAL Soft, alle Spiele | `%APPDATA%\alsoft.ini` |
 | Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini` und `dxwnd.dxw` neben der Programmdatei |

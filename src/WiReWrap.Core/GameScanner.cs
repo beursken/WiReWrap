@@ -25,7 +25,11 @@ public sealed partial class GameScanner(GameDatabase database)
         var candidates = sources.AsParallel().AsOrdered().WithCancellation(stop)
             .SelectMany(s =>
             {
-                var hits = Safe(s()).Where(c => Info(c) is not null).ToList();
+                var hits = Safe(s()).Where(c =>
+                {
+                    stop.ThrowIfCancellationRequested();
+                    return Info(c) is not null;
+                }).ToList();
                 progress?.Report(Interlocked.Increment(ref read) / 2.0 / sources.Length);
                 return hits;
             })

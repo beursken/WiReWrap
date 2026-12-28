@@ -4,6 +4,8 @@
              xmlns:l="clr-namespace:WiReWrap">
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Command="{Binding RemoveAll}" Margin="8,0,0,0" Visibility="{Binding HasInstalled, Converter={StaticResource Visible}}"
+                    Content="{l:T 'Reset all'}" ToolTip="{l:T 'Brings back the original files in every game that is set up'}" />
             <Button DockPanel.Dock="Right" VerticalAlignment="Center" Style="{DynamicResource AccentButtonStyle}" Command="{Binding InstallAll}"
                     Content="{l:T 'Set up all'}" ToolTip="{l:T 'Sets up every game found as recommended'}" />
             <StackPanel>
@@ -22,7 +24,7 @@
             <DockPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                     <Button Command="{Binding Scan}" Content="{l:T 'Search again'}" />
-                    <Button Command="{Binding Add}" Content="{l:T 'Add game'}" Margin="8,0,0,0" />
+                    <Button Command="{Binding Add}" Content="{l:T 'Add game'}" ToolTip="{l:T 'You can also drag a program file, a shortcut or a folder into the window'}" Margin="8,0,0,0" />
                     <Button Command="{Binding AddFolder}" Content="{l:T 'Search a folder'}" Margin="8,0,0,0" HorizontalAlignment="Left" />
                 </DockPanel>
                 <ContentControl DockPanel.Dock="Bottom" Content="{Binding Job}" Focusable="False" />
@@ -74,26 +76,44 @@
             </DockPanel>
 
             <Border Grid.Column="2" Style="{StaticResource Card}" Padding="0" VerticalAlignment="Top" Visibility="{Binding HasSelection, Converter={StaticResource Visible}}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Selected}">
-                    <StackPanel Margin="18,16">
+                <DockPanel DataContext="{Binding Selected}">
+                    <StackPanel DockPanel.Dock="Top" Margin="18,16,18,0">
                         <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <TextBlock Style="{StaticResource Subtle}" Margin="0,2,0,0">
                             <Run Text="{Binding Eax, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding BitsText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Source, Mode=OneWay}" />
                         </TextBlock>
-
-                        <ContentControl Style="{StaticResource Warning}" Margin="0,14,0,0" Visibility="{Binding HasFailed, Converter={StaticResource Visible}}">
+                        <!-- (what is to be noticed stays in view, whatever is scrolled below) -->
+                        <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto" Focusable="False">
                             <StackPanel>
-                                <TextBlock Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
-                                <Button Command="{Binding Undo}" Content="{l:T 'Undo the last change'}" Margin="0,8,0,0" Visibility="{Binding CanUndo, Converter={StaticResource Visible}}" />
+                                <ContentControl Style="{StaticResource Warning}" Margin="0,10,0,0" Visibility="{Binding HasFailed, Converter={StaticResource Visible}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                                        <Button Command="{Binding Undo}" Content="{l:T 'Undo the last change'}" Margin="0,8,0,0" Visibility="{Binding CanUndo, Converter={StaticResource Visible}}" />
+                                    </StackPanel>
+                                </ContentControl>
+                                <ContentControl Style="{StaticResource Warning}" Margin="0,10,0,0" Visibility="{Binding IsLocked, Converter={StaticResource Visible}}">
+                                    <TextBlock TextWrapping="Wrap" Text="{l:T 'The folder of this game is write-protected. DxWnd has to create a file there first and probably stays without effect. It helps to install the game outside “Program Files”.'}" />
+                                </ContentControl>
+                                <ContentControl Style="{StaticResource Warning}" Margin="0,10,0,0" Visibility="{Binding HasForeign, Converter={StaticResource Visible}}">
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding Foreign}" />
+                                </ContentControl>
+                                <ContentControl Style="{StaticResource Warning}" Margin="0,10,0,0" Visibility="{Binding HasReplaced, Converter={StaticResource Visible}}">
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding Replaced}" />
+                                </ContentControl>
+                                <ContentControl Style="{StaticResource Hint}" Margin="0,10,0,0" Visibility="{Binding HasTogether, Converter={StaticResource Visible}}">
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding Together}" />
+                                </ContentControl>
                             </StackPanel>
-                        </ContentControl>
-
-                        <StackPanel Margin="0,14,0,0" Visibility="{Binding HasSeveralExecutables, Converter={StaticResource Visible}}">
+                        </ScrollViewer>
+                    </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+                    <StackPanel Margin="18,0,18,16">
+                        <StackPanel Margin="0,0,0,14" Visibility="{Binding HasSeveralExecutables, Converter={StaticResource Visible}}">
                             <TextBlock Text="{l:T 'Program file'}" Margin="0,0,0,4" />
                             <ComboBox ItemsSource="{Binding Executables}" SelectedItem="{Binding Exe}" IsEnabled="{Binding Job.IsIdle}" AutomationProperties.Name="{l:T 'Program file'}" />
                         </StackPanel>
 
-                        <TextBlock Text="{l:T 'Install'}" FontWeight="SemiBold" Margin="0,18,0,0" />
+                        <TextBlock Text="{l:T 'Install'}" FontWeight="SemiBold" Margin="0,2,0,0" />
                         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Reason}" Margin="0,2,0,6" />
                         <StackPanel IsEnabled="{Binding Job.IsIdle}">
                         <CheckBox IsChecked="{Binding UseReal}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'reAL for DirectSound3D and EAX 1 to 4'}" />
@@ -113,9 +133,6 @@
                                 </StackPanel>
                                 <CheckBox IsChecked="{Binding UseDxWnd}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'DxWnd to run the game in a window'}"
                                           ToolTip="{l:T 'For games that only know fullscreen, or run too fast. Not together with dgVoodoo 2, which has a window mode of its own.'}" />
-                                <ContentControl Style="{StaticResource Warning}" Margin="28,0,0,8" Visibility="{Binding IsLocked, Converter={StaticResource Visible}}">
-                                    <TextBlock TextWrapping="Wrap" Text="{l:T 'The folder of this game is write-protected. DxWnd has to create a file there first and probably stays without effect. It helps to install the game outside “Program Files”.'}" />
-                                </ContentControl>
                                 <CheckBox IsChecked="{Binding UseD3drm}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'D3DRM.dll for Direct3D Retained Mode'}"
                                           ToolTip="{l:T 'Some old games and demos need this file by Microsoft, which Windows no longer has since Vista.'}" />
                                 <CheckBox IsChecked="{Binding UseDInputTo8}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'dinputto8 for DirectInput 1 to 7'}"
@@ -124,16 +141,9 @@
                                           ToolTip="{l:T 'For games that swap buttons, treat both triggers as one or do not see the controller. Not together with dinputto8.'}" />
                                 <CheckBox IsChecked="{Binding UseLargeAddress}" IsEnabled="{Binding CanUseLargeAddress}" Content="{l:T 'Let the game use 4 GB of memory'}" />
                                 <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="28,0,0,0" Text="{Binding LargeAddressHelp}" />
-                                <ContentControl Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="{Binding HasReplaced, Converter={StaticResource Visible}}">
-                                    <TextBlock TextWrapping="Wrap" Text="{Binding Replaced}" />
-                                </ContentControl>
                             </StackPanel>
                         </Expander>
                         </StackPanel>
-
-                        <ContentControl Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="{Binding HasForeign, Converter={StaticResource Visible}}">
-                            <TextBlock TextWrapping="Wrap" Text="{Binding Foreign}" />
-                        </ContentControl>
 
                         <WrapPanel Margin="0,14,0,0">
                             <Button Command="{Binding Apply}" Content="{Binding ApplyText}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" />
@@ -162,6 +172,34 @@
                             </ItemsControl>
                         </StackPanel>
 
+                        <Expander Header="{Binding LogsText}" Margin="0,14,0,0" Visibility="{Binding HasLogs, Converter={StaticResource Visible}}">
+                            <StackPanel Margin="4,8,4,4">
+                                <ItemsControl ItemsSource="{Binding Logs}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <Button DockPanel.Dock="Right" Command="{Binding DataContext.DeleteLog, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                        Content="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                        ToolTip="{l:T 'Move this log to the recycle bin'}" AutomationProperties.Name="{l:T 'Move this log to the recycle bin'}" />
+                                                <StackPanel>
+                                                    <Button Style="{StaticResource LinkButton}" Command="{Binding DataContext.ShowLog, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                            Content="{Binding Name}" ToolTip="{Binding Log.File}" />
+                                                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding Details}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Visibility="{Binding HasShownLog, Converter={StaticResource Visible}}">
+                                    <TextBlock Text="{Binding ShownLogName}" FontWeight="SemiBold" Margin="0,6,0,4" />
+                                    <TextBox Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Cascadia Mono, Consolas" FontSize="12" MaxHeight="240"
+                                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="{l:T 'Content of the log'}" />
+                                    <Button Style="{StaticResource LinkButton}" Command="{Binding OpenLog}" Content="{l:T 'Open in the editor'}" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <Button Style="{StaticResource LinkButton}" Command="{Binding DeleteLogs}" Content="{l:T 'Delete all logs of the wrappers'}" Visibility="{Binding HasOwnLogs, Converter={StaticResource Visible}}" />
+                            </StackPanel>
+                        </Expander>
+
                         <StackPanel Margin="0,16,0,0" Visibility="{Binding HasNote, Converter={StaticResource Visible}}">
                             <TextBlock Text="{l:T 'Note from the game list'}" FontWeight="SemiBold" />
                             <TextBlock Style="{StaticResource Subtle}" Text="{Binding Note}" Margin="0,2,0,0" />
@@ -180,6 +218,7 @@
                         <Button Style="{StaticResource LinkButton}" Command="{Binding Forget}" Content="{l:T 'Take off the list'}" Visibility="{Binding IsManual, Converter={StaticResource Visible}}" />
                     </StackPanel>
                 </ScrollViewer>
+                </DockPanel>
             </Border>
         </Grid>
     </DockPanel>

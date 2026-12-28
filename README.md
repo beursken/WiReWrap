@@ -37,7 +37,9 @@ game that runs well worse:
 - Looks for updates of the projects you use, and of itself, once a day, and verifies downloads by checksum
 - Offers to undo the last change if a game ends right after its start
 - Writes a report for bug reports, without folders, user name or computer name; it sends nothing
-- Backs up the game's own files and puts them back
+- Backs up the game's own files and puts them back, in one game or in all at once
+- Works together with many mods, see below
+- Shows the logs of a game and of its wrappers beside the game
 - English, German, French and Spanish
 
 ## Getting started
@@ -57,13 +59,27 @@ Old Republic 1 and 2, Battle for Middle-earth, S.T.A.L.K.E.R., Spider-Man 2 and 
 “Last run” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft then write a log, for that start
 only. A launcher that starts the game anew can prevent it.
 
+You can also drag program files, shortcuts and folders into the window.
+
 The program is not signed, so Windows SmartScreen may warn at the first start.
+
+## Together with mods
+
+Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says beforehand what will happen to it:
+
+| Already in the folder | What WiReWrap does |
+|---|---|
+| [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), which loads many mods | It stays. The wrapper goes behind it as `<name>Hooked.dll`, and both work. Exceptions: DxWnd, and reAL with its `winmm.dll` |
+| Another `dinput.dll` or `dinput8.dll`, when you set up Xidi | Xidi takes its place and loads it (`[Import]` in `Xidi.ini`) |
+| `dinput8.dll`, when you set up dinputto8 | It stays; dinputto8 loads it by itself |
+| ReShade, when you set up dgVoodoo 2 | It is backed up and rests. Install ReShade for “Direct3D 10/11/12”, then both work |
+| Anything else | It is backed up and rests until you remove the wrapper |
 
 ## Where things are
 
 | | |
 |---|---|
-| Downloaded components, logs of OpenAL Soft, the last report and the program's settings | `%LOCALAPPDATA%\WiReWrap` |
+| Downloaded components, logs of OpenAL Soft, errors of WiReWrap (`WiReWrap.log`), the last report and the program's settings | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, all games | `%APPDATA%\reAL\reAL.ini` (the same file `reALcfg.exe` uses) |
 | OpenAL Soft, all games | `%APPDATA%\alsoft.ini` |
 | A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini` and `dxwnd.dxw` next to its program file |

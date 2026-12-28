@@ -57,9 +57,11 @@ public static partial class Report
             foreach (var k in OptionFile.Kinds.Where(k => File.Exists(OptionFile.PathOf(k, exe))))
                 Options(OptionFile.ForGame(k, exe), $"{ComponentStore.NameOf(k)}, this game");
 
-            Log("reAL.log", SoundLog.RealFile(exe));
-            Log("Log of OpenAL Soft", SoundLog.AlsoftFile(paths, exe));
+            // (of each project the newest; the game's own logs are its own business)
+            foreach (var l in GameLogs.Find(paths, exe).Where(l => l.Source is not null).GroupBy(l => l.Source).Select(g => g.MaxBy(l => l.When)!))
+                Log("Log of " + ComponentStore.NameOf(l.Source!.Value), l.File);
         }
+        Log("Errors of WiReWrap", ErrorLog.FileOf(paths), first: 0);
         return Anonymize(t.ToString());
 
         void Options(OptionFile file, string title)
@@ -69,11 +71,11 @@ public static partial class Report
                 if (file.Get(o) is { } v) Line(o.Key, v);
         }
 
-        void Log(string title, string? file)
+        void Log(string title, string? file, int first = 200)
         {
-            if (file is null || Lines(file) is not { } lines) return;
+            if (file is null || GameLogs.Lines(file) is not { } lines) return;
             Head($"{title} ({File.GetLastWriteTime(file):yyyy-MM-dd HH:mm})");
-            foreach (var l in lines.Length <= 250 ? lines : [.. lines[..200], $"… {lines.Length - 250} lines left out …", .. lines[^50..]]) t.AppendLine(l);
+            foreach (var l in lines.Length <= first + 50 ? lines : [.. lines[..first], $"… {lines.Length - first - 50} lines left out …", .. lines[^50..]]) t.AppendLine(l);
         }
     }
 
@@ -85,16 +87,6 @@ public static partial class Report
             return $"{v.ProductName} {v.FileVersion}".Trim() is { Length: > 0 } s ? s : "no version";
         }
         catch (IOException) { return "no version"; }
-    }
-
-    private static string[]? Lines(string file)
-    {
-        if (FileMarks.ReadAll(file) is not { } b) return null;
-        string text;
-        // (names with umlauts are only found again if they are read correctly)
-        try { text = new UTF8Encoding(false, true).GetString(b); }
-        catch (DecoderFallbackException) { text = Encoding.Latin1.GetString(b); }
-        return text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
     }
 
     private static List<string> GraphicsCards()

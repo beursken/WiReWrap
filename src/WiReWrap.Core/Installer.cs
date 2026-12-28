@@ -27,6 +27,10 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     public string? DxWndVersion { get; init; }
     /// <summary>Files under a wrapper's name that are not ours, separated by "|".</summary>
     public string ForeignWrappers { get; init; } = "";
+    /// <summary>Names under which a mod loader is there that lets a wrapper work behind it, separated by "|".</summary>
+    public string Loaders { get; init; } = "";
+    /// <summary>Whether ReShade is there as one of the old graphics DLLs.</summary>
+    public bool ReShade { get; init; }
 
     /// <summary>The version of a project in the folder, or null.</summary>
     public string? VersionOf(ComponentKind kind) => kind switch
@@ -73,19 +77,26 @@ public static class Installer
     {
         var dir = Path.GetDirectoryName(exe)!;
         string ds = Path.Combine(dir, "dsound.dll"), mm = Path.Combine(dir, "winmm.dll");
-        var real = FileMarks.RealVersion(ds);
+        var inPlace = FileMarks.RealVersion(ds);
+        var real = inPlace ?? FileMarks.RealVersion(Path.Combine(dir, ModLoader.HookedName(ds)));
+        var loaders = ModLoader.Names.Where(n => HasLoader(Path.Combine(dir, n), n == "dsound.dll" ? RealBackup : AlBackup)).ToList();
         var ours = (ReadManifest(dir) ?? []).Where(e => IsHash(Path.Combine(dir, e.Key), e.Value.Sha256)).ToList();
         string? Version(Engines engine) => ours.Where(e => (e.Value.Engine & engine) != 0).Select(e => e.Value.Version).Order(VersionComparer.Instance).FirstOrDefault();
         return new InstallState(real, FileMarks.RealVersion(mm) is not null, Version(Engines.OpenAlSoft),
-            real is null && File.Exists(ds) ? FileMarks.Describe(ds) : null)
+            inPlace is null && File.Exists(ds) && !loaders.Contains("dsound.dll") ? FileMarks.Describe(ds) : null)
         {
             Wrappers = ours.Where(e => e.Value.Engine != Engines.LargeAddress || e.Key.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase))
                 .Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
             DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
                 && !(n == "winmm.dll" && FileMarks.RealVersion(mm) is not null))),
+            Loaders = string.Join('|', loaders),
+            ReShade = new[] { "D3D8.dll", "D3D9.dll", "opengl32.dll" }.Select(n => Path.Combine(dir, n)).Any(f => File.Exists(f) && FileMarks.Describe(f).Contains("ReShade", StringComparison.OrdinalIgnoreCase)),
         };
     }
+
+    /// <summary>Whether the DLL of the game under this name, in its place or set aside, is a mod loader.</summary>
+    private static bool HasLoader(string path, string backup) => ModLoader.Is(path) || ModLoader.Is(path + backup);
 
     public static void Apply(InstallRequest request)
     {
@@ -103,12 +114,19 @@ public static class Installer
         var manifest = ReadManifest(dir) ?? throw new UserException(Texts.F("{0} in the folder of the game cannot be read. Without it, WiReWrap cannot tell its own files from those of the game, so nothing was changed.", ManifestName));
         bool OursByHash(string p) => manifest.TryGetValue(Path.GetFileName(p), out var e) && IsHash(p, e.Sha256);
         bool OursByMark(string p) => FileMarks.RealVersion(p) is not null;
-        var slots = new List<Slot>
+        var slots = new List<Slot>();
+        // (behind a mod loader where there is one; the place that is not used is cleared)
+        void Add(string name, string backup, SourceFile? source, Func<string, bool> isOurs, WrapperFile? wrapper = null, bool mayFollow = true)
         {
-            new(Path.Combine(dir, "dsound.dll"), RealBackup, request.Dsound, OursByMark),
-            new(Path.Combine(dir, "winmm.dll"), RealBackup, request.Winmm, OursByMark),
-            new(Path.Combine(dir, "OpenAL32.dll"), AlBackup, request.OpenAl, OursByHash),
-        };
+            var path = Path.Combine(dir, name);
+            var follow = mayFollow && source is not null && ModLoader.CanCarry(name) && HasLoader(path, backup);
+            slots.Add(new Slot(path, backup, follow ? null : source, isOurs, wrapper));
+            if (ModLoader.CanCarry(name)) slots.Add(new Slot(Path.Combine(dir, ModLoader.HookedName(name)), backup, follow ? source : null, isOurs, wrapper));
+        }
+        // (reAL's winmm.dll looks for reAL under its own name)
+        Add("dsound.dll", RealBackup, request.Dsound, OursByMark, mayFollow: request.Winmm is null);
+        slots.Add(new Slot(Path.Combine(dir, "winmm.dll"), RealBackup, request.Winmm, OursByMark));
+        slots.Add(new Slot(Path.Combine(dir, "OpenAL32.dll"), AlBackup, request.OpenAl, OursByHash));
         // Unreal Engine 2 games carry their own OpenAL under this name and prefer it
         var def = Path.Combine(dir, "DefOpenAL32.dll");
         if (File.Exists(def) || File.Exists(def + AlBackup)) slots.Add(new Slot(def, AlBackup, request.OpenAl, OursByHash));
@@ -119,7 +137,7 @@ public static class Installer
         foreach (var name in Core.Wrappers.FileNames)
         {
             var w = request.Wrappers.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-            slots.Add(new Slot(Path.Combine(dir, name), AlBackup, w?.Source, OursByHash, w));
+            Add(name, AlBackup, w?.Source, OursByHash, w, mayFollow: w is not null && Core.Wrappers.MayFollow(w.Engine));
         }
 
         // everything is looked at before anything is touched
@@ -154,7 +172,33 @@ public static class Installer
                 WriteManifest(dir, manifest);
             }
         }
+        LetXidiLoadMods(dir, slots);
         Mark(request, dir, manifest);
+    }
+
+    /// <summary>
+    /// Xidi can load another DLL in place of Windows' own. Where it has taken the place of a mod's DLL, that is the one
+    /// set aside; a value of the user's own stays.
+    /// </summary>
+    private static void LetXidiLoadMods(string dir, List<Slot> slots)
+    {
+        var path = Path.Combine(dir, "Xidi.ini");
+        var ini = IniFile.Load(path, true, IniFile.Ansi);
+        var changed = false;
+        foreach (var name in new[] { "dinput.dll", "dinput8.dll" })
+        {
+            var (aside, now) = (name + AlBackup, ini.Get("Import", name));
+            var isWanted = slots.Any(s => s.Data is not null && s.Wrapper?.Engine == Engines.Xidi && s.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                && FileMarks.ReadAll(Path.Combine(dir, aside)) is { } mod && mod.AsSpan().IndexOf("Xidi"u8) < 0 && mod.AsSpan().IndexOf("X\0i\0d\0i\0"u8) < 0;
+            if (isWanted ? now is not null : now != aside) continue;
+            ini.Set("Import", name, isWanted ? aside : null);
+            changed = true;
+        }
+        if (!changed) return;
+        if (File.Exists(path)) Unlock(path);
+        var data = ini.ToBytes();
+        if (IniFile.Ansi.GetString(data).Trim() is "" or "[Import]") File.Delete(path);
+        else File.WriteAllBytes(path, data);
     }
 
     /// <summary>Lets the game use 4 GB, or brings its program file back to what it was.</summary>

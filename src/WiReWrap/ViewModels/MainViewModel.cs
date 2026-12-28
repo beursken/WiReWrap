@@ -52,6 +52,7 @@ public sealed class MainViewModel : ObservableObject
     public async Task StartAsync()
     {
         await Task.WhenAll(Games.ScanAsync(), Updates.StartAsync());
+        await WriteAsync(Store.RemoveOld);
     }
 
     public IReadOnlyList<Language> Languages => Texts.Languages;
@@ -109,6 +110,13 @@ public sealed class MainViewModel : ObservableObject
             IsError = error;
             Message = text;
         }
+    }
+
+    /// <summary>Shows what went wrong and notes it down for a report.</summary>
+    public void Fail(Exception e, string during)
+    {
+        ErrorLog.Write(Paths, e, during);
+        Tell(e.Message, true);
     }
 
     private void DropMessage()
@@ -169,10 +177,10 @@ public sealed class MainViewModel : ObservableObject
         return file;
     }
 
-    public async Task EnsureWinmmAsync()
+    public async Task EnsureWinmmAsync(CancellationToken stop)
     {
-        await _winmm.WaitAsync();
-        try { await Task.Run(() => Store.EnsureWinmmAsync()); }
+        await _winmm.WaitAsync(stop);
+        try { await Task.Run(() => Store.EnsureWinmmAsync(stop), stop); }
         finally { _winmm.Release(); }
     }
 }
