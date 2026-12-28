@@ -247,7 +247,8 @@ public sealed class GameViewModel : ObservableObject
         State = Installer.GetState(_exe);
         ResetChoice();
         Job = new Job(main);
-        Apply = new Command(() => _ = ApplyClickedAsync(), () => Job.IsIdle && Choice != State.Engines && (Choice != Engines.None || IsInstalled));
+        Recommended = new RecommendationViewModel(main, this, game.Info);
+        Apply = new Command(() => _ = ApplyClickedAsync(), () => Job.IsIdle && (Choice != State.Engines || Recommended.IsPlanned) && (Choice != Engines.None || IsInstalled));
         Remove = new Command(() => _ = RunAsync(Engines.None), () => Job.IsIdle);
         Undo = new Command(() => _ = UndoAsync(), () => Job.IsIdle && CanUndo);
         MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
@@ -330,6 +331,8 @@ public sealed class GameViewModel : ObservableObject
             _eax = eax;
             if (changed) RaiseAll(nameof(HasEaxSwitch), nameof(EaxSwitchText), nameof(EaxFile), nameof(EaxOn));
             Checks = checks;
+            await Recommended.LookAsync();
+            if (id != _look) return;
             if (logs.SequenceEqual(Logs)) return;
             Logs = logs;
             RaiseAll(nameof(Logs), nameof(HasLogs), nameof(LogsText), nameof(HasOwnLogs));
@@ -466,6 +469,7 @@ public sealed class GameViewModel : ObservableObject
             if (State.DxWrapperVersion is { } p) parts.Add($"dxwrapper {p}");
             if (State.Engines.HasFlag(Engines.D3drm)) parts.Add("D3DRM");
             if (State.Engines.HasFlag(Engines.LargeAddress)) parts.Add("4 GB");
+            if (State.Engines.HasFlag(Engines.OneCore)) parts.Add(Texts.T("one core"));
             return parts.Count > 0 ? string.Join(" + ", parts) : Analysis.Supported ? Texts.F("{0} recommended", Name(Analysis.Recommended)) : BitsText;
         }
     }
@@ -509,18 +513,20 @@ public sealed class GameViewModel : ObservableObject
     /// <summary>Whether this is the same find of an earlier search.</summary>
     internal bool IsFor(FoundGame g) => g.Exe == _game.Exe && g.Title == _game.Title && g.Source == _game.Source && g.Info?.Name == _game.Info?.Name && g.Executables.SequenceEqual(_game.Executables);
 
+    public RecommendationViewModel Recommended { get; }
+
     // ---------------------------------------------------------------- what is to be there
 
     private Engines _choice;
     public Engines Choice
     {
         get => _choice;
-        private set
+        internal set
         {
             _choice = value;
             if (UseDxWnd && _canWrite is null) _ = LookAsync();
             RaiseAll(nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
-                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseLargeAddress), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
+                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -551,13 +557,15 @@ public sealed class GameViewModel : ObservableObject
     public bool UseDxDirect3D8 { get => Has(Engines.DxDirect3D8); set { if (value) Take(Engines.DxDirect3D8, true); } }
     public bool UseDxDirect3D9 { get => Has(Engines.DxDirect3D9); set { if (value) Take(Engines.DxDirect3D9, true); } }
     public bool UseLargeAddress { get => Has(Engines.LargeAddress); set => Take(Engines.LargeAddress, value); }
+    public bool UseOneCore { get => Has(Engines.OneCore); set => Take(Engines.OneCore, value); }
 
     /// <summary>What only 32-bit games have: all but OpenAL Soft, Direct3D 9 and Xidi.</summary>
     public bool Is32Bit => Analysis.Bits == Bits.X86;
     public bool CanUseWrappers => Wrappers.Possible(Analysis.Bits) != Engines.None;
     public bool CanUseLargeAddress => Is32Bit && (!Analysis.LargeAddress || State.Engines.HasFlag(Engines.LargeAddress));
-    public string LargeAddressHelp => Is32Bit && !CanUseLargeAddress ? Texts.T("This game may already use 4 GB.")
-        : Texts.T("For demanding 32-bit games, above all late ones with Direct3D 9, that crash or draw wrongly. This changes a mark in the program file, so a digital signature in it no longer holds; “Remove” brings the file back exactly as it was. Not for games with copy protection or anti-cheat software, which may refuse to start.");
+    /// <summary>The game came with the mark.</summary>
+    public bool HasLargeAddress => Is32Bit && !CanUseLargeAddress;
+    public bool CanUseOneCore => Is32Bit && (!Analysis.OneCore || State.Engines.HasFlag(Engines.OneCore));
 
     public string Seen
     {
@@ -615,7 +623,7 @@ public sealed class GameViewModel : ObservableObject
     private void ResetChoice()
     {
         Choice = IsInstalled ? State.Engines : Analysis.Recommended;
-        if ((Choice & ~Engines.Sound) != 0) ShowWrappers = true;
+        if ((Choice & ~(Engines.Sound | Engines.Marks)) != 0) ShowWrappers = true;
     }
 
     private async Task ApplyClickedAsync()
@@ -631,20 +639,20 @@ public sealed class GameViewModel : ObservableObject
             var runtime = _main.Updates.Runtime;
             if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])), canCancel: true)) return;
         }
-        await RunAsync(Choice);
+        await RunAsync(Choice, wanted: await Recommended.AskAsync(Choice));
     }
 
     /// <summary>Settings files beside the game that would not be there without WiReWrap.</summary>
     internal List<string> OwnFiles() =>
         [.. OptionFile.Kinds.Select(k => OptionFile.PathOf(k, Exe)).Where(f => _main.Settings.IsOwn(f) && File.Exists(f))];
 
-    private async Task RunAsync(Engines engines, bool undo = false)
+    private async Task RunAsync(Engines engines, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
     {
         if (Job.IsRunning) return;
         List<string> delete = engines == Engines.None ? OwnFiles() : [];
         if (delete.Count > 0 && !_main.Ask(Texts.F("Also delete the settings that WiReWrap has made for this game?\n\n{0}\n\nIf you keep them, they apply again as soon as you set up the game anew.", string.Join("\n", delete.Select(f => "• " + Path.GetFileName(f)))),
                 Title, MessageBoxImage.Question, false)) delete = [];
-        var ok = await Job.RunAsync(JobText(engines), () => ApplyCoreAsync(engines, delete, undo), canCancel: true);
+        var ok = await Job.RunAsync(JobText(engines), () => ApplyCoreAsync(engines, delete, undo, wanted), canCancel: true);
         _main.Games.Update();
         if (ok) _main.Tell(DoneText(engines));
     }
@@ -664,7 +672,7 @@ public sealed class GameViewModel : ObservableObject
     public Task ApplyAsync(Engines engines, bool delete = false) => Job.RunOrThrowAsync(JobText(engines), () => ApplyCoreAsync(engines, delete ? OwnFiles() : []), canCancel: true);
 
     /// <summary>Uses the components kept here and fetches what is missing.</summary>
-    private async Task ApplyCoreAsync(Engines engines, IReadOnlyList<string>? delete = null, bool undo = false)
+    private async Task ApplyCoreAsync(Engines engines, IReadOnlyList<string>? delete = null, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
     {
         delete ??= [];
         if (engines.HasFlag(Engines.Real)) await _main.EnsureAsync(ComponentKind.Real, Job);
@@ -684,22 +692,26 @@ public sealed class GameViewModel : ObservableObject
         Job.CanCancel = false;
         var before = _main.Settings.EaxBefore.ToDictionary(e => e.Key, e => e.Value);
         (string File, Dictionary<string, string>? Before)? eax = null;
-        string? made = null;
+        var made = new List<string>();
         try
         {
             await _main.WriteAsync(() =>
             {
-                var settings = Wrappers.Settings(exe, old, engines, store);
-                var isNew = settings is not null && !File.Exists(settings.Path);
+                var files = Wrappers.Settings(exe, old, engines, store, wanted ?? []);
+                var isNew = files.Where(f => !File.Exists(f.Path)).ToHashSet();
                 Elevation.Install(new InstallRequest(exe,
                     engines.HasFlag(Engines.Real) ? SourceFile.Of(store.RealDsound) : null,
                     engines.HasFlag(Engines.RealWinmm) ? SourceFile.Of(store.RealWinmm) : null,
                     engines.HasFlag(Engines.OpenAlSoft) ? SourceFile.Of(store.OpenAlSoft(bits)) : null)
                 {
                     Wrappers = Wrappers.Files(engines, analysis, store),
-                    LargeAddress = engines.HasFlag(Engines.LargeAddress),
-                }, settings, [.. delete.Select(f => Path.GetFileName(f))]);
-                if (isNew) made = settings!.Path;
+                    Marks = engines & Engines.Marks,
+                }, files.FirstOrDefault(), [.. delete.Select(f => Path.GetFileName(f))]);
+                foreach (var f in files)
+                {
+                    if (f != files[0]) f.Save();
+                    if (isNew.Contains(f)) made.Add(f.Path);
+                }
                 if (EaxSwitch.Find(exe, info) is not { } s) return;
                 if (!sound)
                 {
@@ -717,7 +729,7 @@ public sealed class GameViewModel : ObservableObject
         }
         finally
         {
-            if (made is not null) _main.Settings.SetOwn(made, true);
+            foreach (var f in made) _main.Settings.SetOwn(f, true);
             if (eax is { } e)
             {
                 if (e.Before is null) _main.Settings.EaxBefore.Remove(e.File);
@@ -732,6 +744,7 @@ public sealed class GameViewModel : ObservableObject
     {
         Logs = [];
         Raise("");
+        Recommended.Refresh();
         _ = LookAsync();
     }
 
@@ -744,9 +757,14 @@ public sealed class GameViewModel : ObservableObject
         resetChoice |= state != State;
         State = state;
         _canWrite = null;
-        if (resetChoice) ResetChoice();
-        RaiseAll(nameof(Analysis), nameof(Reason), nameof(State), nameof(IsInstalled), nameof(Group), nameof(GroupOrder), nameof(BitsText), nameof(Status), nameof(Foreign), nameof(HasForeign), nameof(Folder), nameof(CanUseOpenAl), nameof(HasLastRun), nameof(Is32Bit), nameof(CanUseWrappers), nameof(CanUseLargeAddress), nameof(LargeAddressHelp), nameof(Seen),
+        if (resetChoice)
+        {
+            Recommended.Drop();
+            ResetChoice();
+        }
+        RaiseAll(nameof(Analysis), nameof(Reason), nameof(State), nameof(IsInstalled), nameof(Group), nameof(GroupOrder), nameof(BitsText), nameof(Status), nameof(Foreign), nameof(HasForeign), nameof(Folder), nameof(CanUseOpenAl), nameof(HasLastRun), nameof(Is32Bit), nameof(CanUseWrappers), nameof(CanUseLargeAddress), nameof(HasLargeAddress), nameof(CanUseOneCore), nameof(Seen),
             nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd), nameof(HasDxWrapper));
+        Recommended.Refresh();
         await LookAsync();
     }
 

@@ -85,9 +85,12 @@ public sealed class MainViewModel : ObservableObject
             if (value < 0 || !Set(ref _pageIndex, value)) return;
             DropMessage();
             if (CurrentPage == Profiles) Profiles.Refresh();
-            Raise(nameof(CurrentPage));
+            RaiseAll(nameof(CurrentPage), nameof(ShownPage));
         }
     }
+
+    /// <summary>The same for the side bar.</summary>
+    public Page ShownPage { get => (Page)PageIndex; set => PageIndex = (int)value; }
 
     public object CurrentPage => (Page)PageIndex switch
     {

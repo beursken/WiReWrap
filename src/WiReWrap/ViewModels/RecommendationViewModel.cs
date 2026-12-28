@@ -1,0 +1,151 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using Microsoft.Win32;
+using WiReWrap.Core;
+
+namespace WiReWrap.ViewModels;
+
+/// <summary>What is recommended for a game, or what a file somebody has passed on contains, shown on the page of the game.</summary>
+public sealed class RecommendationViewModel : ObservableObject
+{
+    private readonly MainViewModel _main;
+    private readonly GameViewModel _game;
+    private readonly GameInfo? _info;
+    private Recommendation? _loaded;
+
+    public ICommand Take { get; }
+    public ICommand OpenSource { get; }
+    public ICommand Save { get; }
+    public ICommand Load { get; }
+
+    public RecommendationViewModel(MainViewModel main, GameViewModel game, GameInfo? info)
+    {
+        (_main, _game, _info) = (main, game, info);
+        Take = new Command(TakeOver, () => _game.Job.IsIdle && CanTake);
+        OpenSource = new Command(() => _main.Open(Shown!.Source), () => HasSource);
+        Save = new Command(() => _ = SaveClickedAsync(), () => _game.Job.IsIdle && _game.IsInstalled);
+        Load = new Command(() => _ = LoadClickedAsync(), () => _game.Job.IsIdle);
+    }
+
+    private Recommendation? Shown => _loaded ?? Recommendation.For(_game.Title, _info);
+    private Engines Engines => Shown?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
+
+    /// <summary>A game that has the 4 GB of its own, say, needs no such advice.</summary>
+    public bool IsVisible => Shown is { } r && (r.Engines == Engines.None || Engines != Engines.None);
+    public string Heading => _loaded is not null ? Texts.F("Loaded configuration: {0}", _loaded.Name) : Engines == Engines.None ? Texts.T("Hint for this game") : Texts.T("Recommended for this game");
+    public string What => string.Join("\n", new[] { string.Join(" + ", NamesOf(Engines)) }.Concat(Shown?.SettingsFor(Engines).Select(Describe) ?? []).Where(l => l.Length > 0));
+    public bool HasWhat => What.Length > 0;
+    public string Why => Shown is null ? "" : _loaded is null ? Texts.T(Shown.Why) : Shown.Why;
+    public bool HasWhy => Why.Length > 0;
+    public bool HasSource => Shown?.Source.Length > 0;
+    public string Origin => Shown is not { } r ? "" : _loaded is not null ? (r.Tested.Length > 0 ? Texts.F("Saved with: {0}", r.Tested) : "")
+        : r.Tested.Length > 0 ? Texts.F("Tested: {0}", r.Tested) : Texts.F("According to {0}, not tested by WiReWrap", new Uri(r.Source).Host.Replace("www.", ""));
+    public bool HasOrigin => Origin.Length > 0;
+
+    private bool _isFollowed;
+    public bool CanTake => Engines != Engines.None && !_isFollowed && !IsPlanned;
+    public string State => IsPlanned ? Texts.T("Ticked below. Nothing is changed until you set up the game.") : _isFollowed ? Texts.T("The game is set up this way.") : "";
+    public bool HasState => State.Length > 0;
+
+    /// <summary>Taken over into the choice, but not carried out yet.</summary>
+    public bool IsPlanned { get; private set; }
+    public IReadOnlyList<RecommendedSetting> SettingsFor(Engines engines) => IsPlanned ? Shown!.SettingsFor(engines) : [];
+
+    private void TakeOver()
+    {
+        _game.Choice = Recommendation.Merge(_game.Choice, Engines);
+        if ((_game.Choice & ~(Engines.Sound | Engines.Marks)) != 0) _game.ShowWrappers = true;
+        IsPlanned = true;
+        Refresh();
+    }
+
+    public void Drop() => IsPlanned = false;
+
+    public void Refresh()
+    {
+        Raise("");
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    /// <summary>Compares with what is set up.</summary>
+    public async Task LookAsync()
+    {
+        if (Shown is not { } r) return;
+        var (exe, analysis, engines) = (_game.Exe, _game.Analysis, _game.State.Engines);
+        var followed = await Task.Run(() => r.IsFollowed(exe, analysis, engines));
+        if (followed == _isFollowed || r != Shown || exe != _game.Exe) return;
+        _isFollowed = followed;
+        Refresh();
+    }
+
+    /// <summary>Asks before settings that are already there are replaced.</summary>
+    public async Task<IReadOnlyList<RecommendedSetting>> AskAsync(Engines engines)
+    {
+        var (exe, wanted) = (_game.Exe, SettingsFor(engines));
+        if (wanted.Count == 0) return wanted;
+        var other = await Task.Run(() => Recommendation.Differences(exe, wanted));
+        if (other.Count == 0) return wanted;
+        var lines = string.Join("\n", other.Select(d => $"• {Describe(d.Setting)} ({Texts.F("now {0}", LabelOf(d.Setting with { Value = d.Now }))})"));
+        return _main.Ask(Texts.F("This game already has settings of its own. Replace these with the recommended ones?\n\n{0}", lines), _game.Title, MessageBoxImage.Question, false)
+            ? wanted : [.. wanted.Except(other.Select(d => d.Setting))];
+    }
+
+    // ---------------------------------------------------------------- as a file
+
+    private static string Filter => Texts.T("Configurations|*.wirewrap.json");
+
+    private async Task SaveClickedAsync()
+    {
+        var name = string.Concat(_game.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? ' ' : c)).Trim();
+        var d = new SaveFileDialog { Title = Texts.T("Save this configuration"), Filter = Filter, FileName = name + ".wirewrap.json" };
+        if (d.ShowDialog() == true) await SaveAsync(d.FileName);
+    }
+
+    public async Task SaveAsync(string file)
+    {
+        var (title, exe, engines, tested) = (_game.Title, _game.Exe, _game.State.Engines, $"{DateTime.Now:yyyy-MM-dd}, {_game.Status}");
+        if (await _game.Job.RunAsync(Texts.T("Saving …"), () => Task.Run(() => File.WriteAllBytes(file, Recommendation.Of(title, exe, engines, tested).ToBytes()))))
+            _main.Tell(Texts.F("Saved to {0}. The file contains only the title, the wrappers and their settings, no paths.", file));
+    }
+
+    private async Task LoadClickedAsync()
+    {
+        var d = new OpenFileDialog { Title = Texts.T("Load a configuration"), Filter = Filter };
+        if (d.ShowDialog() == true) await LoadAsync(d.FileName);
+    }
+
+    public async Task LoadAsync(string file)
+    {
+        Recommendation? r = null;
+        if (!await _game.Job.RunAsync(Texts.T("Loading …"), async () => r = await Task.Run(() => Recommendation.Load(file)))) return;
+        if (!r!.IsFor(_game.Title) && !_main.Ask(Texts.F("This configuration was saved for “{0}”. Use it for “{1}” all the same?", r.Name, _game.Title), Texts.T("Load a configuration"), MessageBoxImage.Question, false)) return;
+        (_loaded, IsPlanned, _isFollowed) = (r, false, false);
+        Refresh();
+        await LookAsync();
+    }
+
+    // ---------------------------------------------------------------- in words
+
+    private static string Describe(RecommendedSetting s) => $"{Texts.T(s.Option.Title)}: {LabelOf(s)}";
+
+    private static string LabelOf(RecommendedSetting s) =>
+        s.Option.Type == OptionType.Bool ? (s.Value == "true" ? Texts.T("On") : Texts.T("Off")) : Texts.T(s.Option.Choices.FirstOrDefault(c => c.Value == s.Value)?.Label ?? s.Value);
+
+    private static IEnumerable<string> NamesOf(Engines e)
+    {
+        if (e.HasFlag(Engines.Real)) yield return e.HasFlag(Engines.RealWinmm) ? Texts.F("{0} with winmm", "reAL") : "reAL";
+        if (e.HasFlag(Engines.OpenAlSoft)) yield return "OpenAL Soft";
+        if ((e & Engines.DgVoodoo) != 0) yield return $"dgVoodoo 2 ({Interfaces(e, Engines.DgDirectDraw, Engines.DgDirect3D8, Engines.DgDirect3D9)}{(e.HasFlag(Engines.DgGlide) ? ((e & Engines.DgVoodoo) == Engines.DgGlide ? "" : ", ") + "Glide" : "")})";
+        if ((e & Engines.DxWrapper) != 0) yield return e.HasFlag(Engines.DxDDrawCompat) ? "dxwrapper (DDrawCompat)" : $"dxwrapper ({Interfaces(e, Engines.DxDirectDraw, Engines.DxDirect3D8, Engines.DxDirect3D9)})";
+        if (e.HasFlag(Engines.DxWnd)) yield return "DxWnd";
+        if (e.HasFlag(Engines.D3drm)) yield return "D3DRM";
+        if (e.HasFlag(Engines.DInputTo8)) yield return "dinputto8";
+        if (e.HasFlag(Engines.Xidi)) yield return "Xidi";
+        if (e.HasFlag(Engines.LargeAddress)) yield return Texts.T("4 GB of memory");
+        if (e.HasFlag(Engines.OneCore)) yield return Texts.T("one core");
+    }
+
+    private static string Interfaces(Engines e, Engines old, Engines d3d8, Engines d3d9) =>
+        string.Join(", ", new[] { (old, Texts.T("DirectDraw and Direct3D 1 to 7")), (d3d8, "Direct3D 8"), (d3d9, "Direct3D 9") }.Where(x => e.HasFlag(x.Item1)).Select(x => x.Item2));
+}

@@ -14,7 +14,8 @@ public sealed record InstallRequest(string Exe, SourceFile? Dsound, SourceFile? 
 {
     /// <summary>The wrappers' files; what is not here is taken out of the folder.</summary>
     public IReadOnlyList<WrapperFile> Wrappers { get; init; } = [];
-    public bool LargeAddress { get; init; }
+    /// <summary>What of <see cref="Engines.Marks"/> the program file is to have; what is not here is undone.</summary>
+    public Engines Marks { get; init; }
 }
 
 public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenAlSoftVersion, string? ForeignDsound)
@@ -87,7 +88,7 @@ public static class Installer
         return new InstallState(real, FileMarks.RealVersion(mm) is not null, Version(Engines.OpenAlSoft),
             inPlace is null && File.Exists(ds) && !loaders.Contains("dsound.dll") ? FileMarks.Describe(ds) : null)
         {
-            Wrappers = ours.Where(e => e.Value.Engine != Engines.LargeAddress || e.Key.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase))
+            Wrappers = ours.Where(e => (e.Value.Engine & Engines.Marks) == 0 || e.Key.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase))
                 .Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
             DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
@@ -106,7 +107,7 @@ public static class Installer
         if (!Directory.Exists(dir)) throw new UserException(Texts.F("The folder {0} does not exist.", dir));
         if (request.Winmm is not null && request.Dsound is null) throw new UserException(Texts.T("winmm.dll needs reAL’s dsound.dll."));
         // (a program file that is locked would pass for one of an unknown architecture; to take things out it is not needed)
-        if (request.Dsound is not null || request.OpenAl is not null || request.Wrappers.Count > 0 || request.LargeAddress)
+        if (request.Dsound is not null || request.OpenAl is not null || request.Wrappers.Count > 0 || request.Marks != 0)
             using (new FileStream(request.Exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { }
         var bits = PeFile.Read(request.Exe).Bits;
         if (request.Dsound is not null && bits != Bits.X86)
@@ -153,9 +154,9 @@ public static class Installer
                 throw new UserException(Texts.F("{0} and {1} both belong to the game. Please remove one of them; WiReWrap does not choose here.", s.Name, s.Name + s.Backup));
         }
 
-        if (request.LargeAddress && bits != Bits.X86) throw new UserException(Texts.F("{0} is not a 32-bit program. It has no need for the 4 GB mark.", Path.GetFileName(request.Exe)));
+        if (request.Marks != 0 && bits != Bits.X86) throw new UserException(Texts.F("{0} is not a 32-bit program and cannot be marked.", Path.GetFileName(request.Exe)));
         // (a running game keeps its program file from being changed)
-        if (request.LargeAddress != (manifest.TryGetValue(Path.GetFileName(request.Exe), out var m) && m.Engine == Engines.LargeAddress))
+        if (request.Marks != (manifest.TryGetValue(Path.GetFileName(request.Exe), out var m) ? m.Engine & Engines.Marks : 0))
         {
             Unlock(request.Exe);
             using (new FileStream(request.Exe, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) { }
@@ -203,35 +204,40 @@ public static class Installer
         else File.WriteAllBytes(path, data);
     }
 
-    /// <summary>Lets the game use 4 GB, or brings its program file back to what it was.</summary>
+    /// <summary>Marks the program file as wanted, or brings it back to what it was.</summary>
     private static void Mark(InstallRequest request, string dir, Dictionary<string, Entry> manifest)
     {
         var name = Path.GetFileName(request.Exe);
-        var known = manifest.TryGetValue(name, out var entry) && entry.Engine == Engines.LargeAddress;
-        if (!known && !request.LargeAddress) return;
+        var known = manifest.TryGetValue(name, out var entry) && (entry.Engine & Engines.Marks) != 0;
+        if (!known && request.Marks == 0) return;
         var file = File.ReadAllBytes(request.Exe);
-        var hash = Hash(file);
-        if (known && hash == entry!.Sha256)
+        var now = Hash(file);
+        // (else an update has replaced the program file: there is nothing left to undo)
+        if (known && now == entry!.Sha256)
         {
-            if (request.LargeAddress) return;
-            Core.LargeAddress.Set(file, false, entry.Checksum);
+            if (request.Marks == entry.Engine) return;
+            ProgramMarks.Set(file, entry.Engine, false, entry.Checksum);
             if (Hash(file) != entry.Original) throw new UserException(Texts.F("{0} cannot be brought back to its original state.", name));
-            Overwrite(request.Exe, file);
-            manifest.Remove(name);
         }
-        else
+        var original = Hash(file);
+        var pe = PeFile.Read(request.Exe);
+        var own = now != original ? Engines.None : (pe.LargeAddress ? Engines.LargeAddress : 0) | (pe.OneCore ? Engines.OneCore : 0);
+        var marks = request.Marks & ~own;
+        Entry? marked = null;
+        if (marks != 0)
         {
-            // (an update has replaced the program file: there is nothing left to undo)
-            manifest.Remove(name);
-            if (request.LargeAddress && !PeFile.Read(request.Exe).LargeAddress)
-            {
-                if (Core.LargeAddress.Set(file, true) is not { } checksum) throw new UserException(Texts.F("{0} is not a 32-bit program. It has no need for the 4 GB mark.", name));
-                manifest[name] = new Entry(Hash(file), "4 GB") { Engine = Engines.LargeAddress, Original = hash, Checksum = checksum };
-                // (noted first: cut short in between, the note names a file that is not there, and nothing is lost)
-                WriteManifest(dir, manifest);
-                Overwrite(request.Exe, file);
-            }
+            if (ProgramMarks.Set(file, marks, true) is not { } checksum) throw new UserException(Texts.F("{0} is not a 32-bit program and cannot be marked.", name));
+            marked = new Entry(Hash(file), "") { Engine = marks, Original = original, Checksum = checksum };
         }
+        // (noted first when a mark is added: cut short in between, the note names a file that is not there, and nothing is lost)
+        if (marked is not null && !known)
+        {
+            manifest[name] = marked;
+            WriteManifest(dir, manifest);
+        }
+        if (Hash(file) != now) Overwrite(request.Exe, file);
+        if (marked is null) manifest.Remove(name);
+        else manifest[name] = marked;
         WriteManifest(dir, manifest);
     }
 

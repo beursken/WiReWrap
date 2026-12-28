@@ -27,6 +27,21 @@ French and Spanish have not been read by native speakers yet, so corrections are
 `games.json` is generated; please do not edit it. Other titles of a game belong in `tools/aliases.json`, short hints in
 your own words in `tools/notes.json` (and in the language files). Then run `python tools/build_gamedb.py`.
 
+### Recommended configurations
+
+`src/WiReWrap.Core/Data/recommendations.json` says what helps which game. To suggest an entry, set up the game, choose
+“Save this configuration” on its page and attach the file to an issue. An entry has
+
+- `name`, and other `titles` of the game;
+- `install`: names from `Engines` (`DgVoodoo` stands for the interfaces that the game itself knows);
+- `options`: by project, as `section/key`; only what the options pages offer;
+- `why`: in your own words, in English, with translations in the language files. Do not copy from PCGamingWiki: its
+  licence (CC BY-NC-SA) does not fit this project;
+- `source`: the page that says so;
+- `tested`: date and versions, only if you have played the game this way.
+
+Leave out sound settings and anything that merely suits one computer.
+
 ## Releases
 
 1. Set the version in `Directory.Build.props` and the date in `CHANGELOG.md`.

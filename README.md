@@ -29,6 +29,7 @@ game that runs well worse:
 | Direct3D Retained Mode missing | Microsoft's `D3DRM.dll`, from dgVoodoo's author |
 | Glide without the 3dfx start screen | the 3dfx files, from dgVoodoo's author |
 | Crashes for lack of memory in late 32-bit games | a mark in the program file that allows 4 GB, undone to the byte by “Remove” |
+| Old games that crash or run too fast on several processor cores | a second mark, by which Windows runs the game on one core, however it is started |
 
 - Contains none of these projects: each is downloaded from the project itself, in its current version, only once you set it up for a game
 - Knows 517 games with EAX and looks for them in Steam, GOG, Epic, Ubisoft Connect, the registry and usual game folders

@@ -27,6 +27,7 @@ denn ein Wrapper kann ein gut laufendes Spiel auch verschlechtern:
 | Fehlender Direct3D Retained Mode | `D3DRM.dll` von Microsoft, geladen beim Autor von dgVoodoo |
 | Glide ohne 3dfx-Startbild | die 3dfx-Dateien, geladen beim Autor von dgVoodoo |
 | Abstürze aus Speichermangel bei späten 32-Bit-Spielen | eine Markierung in der Programmdatei, die 4 GB erlaubt; „Entfernen“ stellt die Datei bytegenau wieder her |
+| Alte Spiele, die auf mehreren Prozessorkernen abstürzen oder zu schnell laufen | eine zweite Markierung, mit der Windows das Spiel auf einem Kern ausführt, egal wie es gestartet wird |
 
 WiReWrap enthält keines dieser Projekte. Es lädt eines erst, wenn du es für ein Spiel einrichtest, und zwar die aktuelle Version direkt beim Projekt.
 

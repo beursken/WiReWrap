@@ -113,18 +113,39 @@
                             <ComboBox ItemsSource="{Binding Executables}" SelectedItem="{Binding Exe}" IsEnabled="{Binding Job.IsIdle}" AutomationProperties.Name="{l:T 'Program file'}" />
                         </StackPanel>
 
+                        <ContentControl Style="{StaticResource Hint}" DataContext="{Binding Recommended}" Margin="0,2,0,16" Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding What}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasWhat, Converter={StaticResource Visible}}" />
+                                <TextBlock Text="{Binding Why}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasWhy, Converter={StaticResource Visible}}" />
+                                <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding Origin}" Margin="0,4,0,0" Visibility="{Binding HasOrigin, Converter={StaticResource Visible}}" />
+                                <TextBlock Text="{Binding State}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding HasState, Converter={StaticResource Visible}}" />
+                                <WrapPanel Margin="0,6,0,0">
+                                    <Button Command="{Binding Take}" Content="{l:T 'Take over recommendation'}" Margin="0,0,12,0" Visibility="{Binding CanTake, Converter={StaticResource Visible}}" />
+                                    <Button Style="{StaticResource LinkButton}" Command="{Binding OpenSource}" Content="{l:T 'Open source'}" VerticalAlignment="Center" Visibility="{Binding HasSource, Converter={StaticResource Visible}}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </ContentControl>
+
                         <TextBlock Text="{l:T 'Install'}" FontWeight="SemiBold" Margin="0,2,0,0" />
-                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Reason}" Margin="0,2,0,6" />
                         <StackPanel IsEnabled="{Binding Job.IsIdle}">
+                        <StackPanel Visibility="{Binding Is32Bit, Converter={StaticResource Visible}}" Margin="0,2,0,14">
+                            <CheckBox IsChecked="{Binding UseLargeAddress}" IsEnabled="{Binding CanUseLargeAddress}" Content="{l:T 'Let the game use 4 GB of memory'}"
+                                      ToolTip="{l:T 'For demanding games, above all late ones with Direct3D 9, that crash or draw wrongly.'}" />
+                            <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="28,0,0,0" Text="{l:T 'This game may already use 4 GB.'}" Visibility="{Binding HasLargeAddress, Converter={StaticResource Visible}}" />
+                            <CheckBox IsChecked="{Binding UseOneCore}" IsEnabled="{Binding CanUseOneCore}" Content="{l:T 'Run the game on one processor core'}"
+                                      ToolTip="{l:T 'For games from before about 2005 that crash, stutter or run too fast on several cores. Newer games become slower.'}" />
+                            <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="28,0,0,0"
+                                       Text="{l:T 'Both are marks in the program file and need no wrapper; “Remove” undoes them exactly. Not for games with copy protection or anti-cheat: they may then not start.'}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Reason}" Margin="0,0,0,6" />
                         <CheckBox IsChecked="{Binding UseReal}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'reAL for DirectSound3D and EAX 1 to 4'}" />
                         <CheckBox IsChecked="{Binding UseWinmm}" IsEnabled="{Binding Is32Bit}" Margin="24,0,0,0" Content="{l:T 'with winmm.dll for waveOut and A3D'}"
                                   ToolTip="{l:T 'Only a few games need this. Antivirus software may block this file.'}" />
                         <CheckBox IsChecked="{Binding UseOpenAl}" IsEnabled="{Binding CanUseOpenAl}" Content="{l:T 'OpenAL Soft for OpenAL and EAX up to 5'}" />
-                        <Expander Header="{l:T 'Memory, graphics and controllers'}" IsExpanded="{Binding ShowWrappers}" IsEnabled="{Binding CanUseWrappers}" Margin="0,10,0,0">
+                        <Expander Header="{l:T 'Graphics and controllers'}" IsExpanded="{Binding ShowWrappers}" IsEnabled="{Binding CanUseWrappers}" Margin="0,10,0,0">
                             <StackPanel Margin="4,8,4,4">
-                                <CheckBox IsChecked="{Binding UseLargeAddress}" IsEnabled="{Binding CanUseLargeAddress}" Content="{l:T 'Let the game use 4 GB of memory'}" />
-                                <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="28,0,0,0" Text="{Binding LargeAddressHelp}" />
-                                <TextBlock Style="{StaticResource Subtle}" Text="{Binding Seen}" Margin="0,14,0,6" />
+                                <TextBlock Style="{StaticResource Subtle}" Text="{Binding Seen}" Margin="0,0,0,6" />
                                 <CheckBox IsChecked="{Binding UseDgVoodoo}" Content="{l:T 'dgVoodoo 2 for old graphics'}" ToolTip="{l:T 'Against rendering errors, wrong colours, missing resolutions and slow drawing'}" />
                                 <StackPanel Margin="24,0,0,0" Visibility="{Binding UseDgVoodoo, Converter={StaticResource Visible}}">
                                     <CheckBox IsChecked="{Binding UseDirectDraw}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'DirectDraw and Direct3D 1 to 7'}" />
@@ -223,6 +244,8 @@
                         <Button Style="{StaticResource LinkButton}" Command="{Binding Start}" Content="{l:T 'Start game'}" />
                         <Button Style="{StaticResource LinkButton}" Command="{Binding OpenFolder}" Content="{l:T 'Open folder'}" />
                         <Button Style="{StaticResource LinkButton}" Command="{Binding OpenWiki}" Content="{l:T 'Look up on PCGamingWiki'}" />
+                        <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Save}" Content="{l:T 'Save this configuration'}" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}" />
+                        <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Load}" Content="{l:T 'Load a configuration'}" />
                         <Button Style="{StaticResource LinkButton}" Command="{Binding MakeReport}" Content="{l:T 'Create a report for a bug report'}" />
                         <Button Style="{StaticResource LinkButton}" Command="{Binding Forget}" Content="{l:T 'Take off the list'}" Visibility="{Binding IsManual, Converter={StaticResource Visible}}" />
                     </StackPanel>

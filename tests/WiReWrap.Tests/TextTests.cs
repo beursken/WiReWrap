@@ -38,6 +38,7 @@ public partial class TextTests
         foreach (var p in Profile.All) used.UnionWith([p.Title, p.Help]);
         used.UnionWith([GameScanner.PlainFolder, GameScanner.OwnFolder, GameScanner.ByHand, GameScanner.RegistryKeys, GameScanner.InstalledPrograms]);
         used.UnionWith(GameDatabase.LoadEmbedded().Games.Select(g => g.Note));
+        used.UnionWith(Recommendation.All.Select(r => r.Why));
         used.Remove("");
         used.ExceptWith(Neutral);
         return used;

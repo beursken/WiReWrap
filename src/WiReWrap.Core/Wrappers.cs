@@ -17,7 +17,7 @@ public static class Wrappers
     /// <summary>What a program of this architecture can use.</summary>
     public static Engines Possible(Bits bits) => bits switch
     {
-        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.LargeAddress | Engines.DxWnd | Engines.DxWrapper,
+        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper,
         Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi,
         _ => Engines.None,
     };
@@ -152,5 +152,20 @@ public static class Wrappers
         var file = OptionFile.ForGame(ComponentKind.DgVoodoo, exe, store.DgVoodooConf);
         file.Set(DgVoodooOptions.Splash, splash ? "true" : null);
         return file;
+    }
+
+    /// <summary>The same with settings that somebody recommends.</summary>
+    public static IReadOnlyList<OptionFile> Settings(string exe, Engines before, Engines after, ComponentStore store, IReadOnlyList<RecommendedSetting> wanted)
+    {
+        var files = new List<OptionFile>();
+        if (Settings(exe, before, after, store) is { } first) files.Add(first);
+        foreach (var group in wanted.GroupBy(s => s.Kind))
+        {
+            var file = files.Find(f => f.Kind == group.Key);
+            if (file is null)
+                files.Add(file = OptionFile.ForGame(group.Key, exe, group.Key switch { ComponentKind.DgVoodoo => store.DgVoodooConf, ComponentKind.DxWrapper => store.DxWrapperIni, _ => null }));
+            foreach (var s in group) file.Set(s.Option, s.Value);
+        }
+        return files;
     }
 }

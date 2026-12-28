@@ -44,6 +44,11 @@ merged. The hints on single games (`tools/notes.json`) and further titles (`tool
 project. As far as the list is protected as an adaptation of the Fandom page, `games.json` is available under CC BY-SA
 and not under the MIT License.
 
+## Recommended configurations
+
+`src/WiReWrap.Core/Data/recommendations.json` was written for this project. It takes single facts (which wrapper or setting
+helps which game) from [PCGamingWiki](https://www.pcgamingwiki.com/), whose pages are linked, but none of its text.
+
 ## Self-contained releases
 
 The `win-x64-standalone` download also contains the [.NET](https://github.com/dotnet/runtime) and

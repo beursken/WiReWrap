@@ -10,6 +10,7 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
 {
     /// <summary>Whether the program may use more than 2 GB of memory.</summary>
     public bool LargeAddress { get; init; }
+    public bool OneCore { get; init; }
 
     public static readonly PeFile None = new(Bits.Unknown, new HashSet<string>());
 
@@ -27,7 +28,7 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
                 Machine.Amd64 => Bits.X64,
                 _ => Bits.Other,
             };
-            return new PeFile(bits, ReadImports(pe)) { LargeAddress = h.CoffHeader.Characteristics.HasFlag(Characteristics.LargeAddressAware) };
+            return new PeFile(bits, ReadImports(pe)) { LargeAddress = h.CoffHeader.Characteristics.HasFlag(Characteristics.LargeAddressAware), OneCore = h.CoffHeader.Characteristics.HasFlag(Characteristics.UpSystemOnly) };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException)
         {

@@ -3,16 +3,18 @@ using System.Buffers.Binary;
 namespace WiReWrap.Core;
 
 /// <summary>
-/// The mark in a 32-bit program's header by which 64-bit Windows gives it 4 GB of memory instead of 2. Only that bit
-/// and the header's checksum are changed, so the file can be brought back to exactly what it was.
+/// Marks in a 32-bit program's header: by one, 64-bit Windows gives it 4 GB of memory instead of 2, by the other it
+/// runs the program on one processor core. Only these bits and the header's checksum are changed, so the file can be
+/// brought back to exactly what it was.
 /// </summary>
-internal static class LargeAddress
+internal static class ProgramMarks
 {
-    private const ushort Mark = 0x20;
+    // IMAGE_FILE_LARGE_ADDRESS_AWARE, IMAGE_FILE_UP_SYSTEM_ONLY
+    private static int BitsOf(Engines marks) => (marks.HasFlag(Engines.LargeAddress) ? 0x20 : 0) | (marks.HasFlag(Engines.OneCore) ? 0x4000 : 0);
 
     /// <param name="checksum">The checksum to write; null computes it where the file had one.</param>
     /// <returns>The checksum the file had, or null where this is no 32-bit program.</returns>
-    public static uint? Set(byte[] file, bool on, uint? checksum = null)
+    public static uint? Set(byte[] file, Engines marks, bool on, uint? checksum = null)
     {
         if (file.Length < 0x40 || file[0] != 'M' || file[1] != 'Z') return null;
         var pe = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(0x3c));
@@ -21,7 +23,7 @@ internal static class LargeAddress
             || BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(pe + 4)) != 0x14c || BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(pe + 24)) != 0x10b) return null;
         var flags = file.AsSpan(pe + 22, 2);
         var value = BinaryPrimitives.ReadUInt16LittleEndian(flags);
-        BinaryPrimitives.WriteUInt16LittleEndian(flags, (ushort)(on ? value | Mark : value & ~Mark));
+        BinaryPrimitives.WriteUInt16LittleEndian(flags, (ushort)(on ? value | BitsOf(marks) : value & ~BitsOf(marks)));
         var at = pe + 24 + 64;
         var old = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at));
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(at), checksum ?? (old == 0 ? 0 : Checksum(file, at)));

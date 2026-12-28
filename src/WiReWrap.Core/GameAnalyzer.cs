@@ -37,7 +37,11 @@ public enum Engines
     DxDDrawCompat = 16384,
     DxDirect3D8 = 32768,
     DxDirect3D9 = 65536,
+    /// <summary>The program file is marked so that Windows runs the game on one processor core only.</summary>
+    OneCore = 131072,
 
+    /// <summary>What is changed in the program file itself.</summary>
+    Marks = LargeAddress | OneCore,
     Sound = Real | RealWinmm | OpenAlSoft,
     DgVoodoo = DgDirectDraw | DgDirect3D8 | DgDirect3D9 | DgGlide,
     DxWrapper = DxDirectDraw | DxDDrawCompat | DxDirect3D8 | DxDirect3D9,
@@ -55,6 +59,8 @@ public sealed record GameAnalysis(Bits Bits, bool DirectSound, bool OpenAl, bool
     public bool OpenGl { get; init; }
     /// <summary>The program file has the mark for 4 GB.</summary>
     public bool LargeAddress { get; init; }
+    /// <summary>The same for the mark for one core.</summary>
+    public bool OneCore { get; init; }
 
     public bool Supported => Recommended != Engines.None;
 }
@@ -116,7 +122,7 @@ public static partial class GameAnalyzer
                 | (seen.Overlaps(["glide.dll", "glide2x.dll", "glide3x.dll"]) ? Engines.DgGlide : 0) | (seen.Contains("d3drm.dll") ? Engines.D3drm : 0),
             Input = (seen.Contains("dinput.dll") ? InputApis.DirectInput : 0) | (seen.Contains("dinput8.dll") ? InputApis.DirectInput8 : 0) | (seen.Contains(Joy) ? InputApis.WinMm : 0),
             OpenGl = seen.Contains("opengl32.dll"),
-            LargeAddress = pe.LargeAddress,
+            LargeAddress = pe.LargeAddress, OneCore = pe.OneCore,
         };
     }
 

@@ -52,7 +52,7 @@ public class WrapperTests
         Assert.Throws<UserException>(() => Installer.Apply(Request(exe, File_(t, "evil.dll", Engines.Xidi))));
         Assert.Throws<UserException>(() => Installer.Apply(Request(exe, File_(t, @"..\DDraw.dll", Engines.DgDirectDraw))));
         Assert.Throws<UserException>(() => Installer.Apply(Request(exe, File_(t, "D3D9.dll", Engines.DgDirect3D9, x64: true))));
-        Assert.Throws<UserException>(() => Installer.Apply(Request(t.Pe(@"g64\game.exe", x64: true)) with { LargeAddress = true }));
+        Assert.Throws<UserException>(() => Installer.Apply(Request(t.Pe(@"g64\game.exe", x64: true)) with { Marks = Engines.LargeAddress }));
         Assert.Equal(["game.exe"], Directory.GetFiles(t["game"]).Select(Path.GetFileName));
     }
 
@@ -72,11 +72,11 @@ public class WrapperTests
         var before = File.ReadAllBytes(exe);
         File.SetAttributes(exe, FileAttributes.ReadOnly);
 
-        Installer.Apply(Request(exe) with { LargeAddress = true });
+        Installer.Apply(Request(exe) with { Marks = Engines.LargeAddress });
         Assert.True(PeFile.Read(exe).LargeAddress);
         Assert.Equal(Engines.LargeAddress, Installer.GetState(exe).Engines);
-        Assert.Equal(checksum ? LargeAddress.Checksum(File.ReadAllBytes(exe), 0x80 + 88) : 0, BitConverter.ToUInt32(File.ReadAllBytes(exe), 0x80 + 88));
-        Installer.Apply(Request(exe) with { LargeAddress = true });
+        Assert.Equal(checksum ? ProgramMarks.Checksum(File.ReadAllBytes(exe), 0x80 + 88) : 0, BitConverter.ToUInt32(File.ReadAllBytes(exe), 0x80 + 88));
+        Installer.Apply(Request(exe) with { Marks = Engines.LargeAddress });
 
         Installer.Apply(Request(exe));
         Assert.Equal(before, File.ReadAllBytes(exe));
@@ -84,11 +84,35 @@ public class WrapperTests
     }
 
     [Fact]
+    public void MarksForOneCoreAndChangesMarksInAnyOrder()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"game\game.exe", text: "x");
+        var before = File.ReadAllBytes(exe);
+        foreach (var marks in new[] { Engines.OneCore, Engines.Marks, Engines.LargeAddress, Engines.OneCore, Engines.None, Engines.Marks, Engines.None })
+        {
+            Installer.Apply(Request(exe) with { Marks = marks });
+            var pe = PeFile.Read(exe);
+            Assert.Equal((marks.HasFlag(Engines.LargeAddress), marks.HasFlag(Engines.OneCore)), (pe.LargeAddress, pe.OneCore));
+            Assert.Equal(marks, Installer.GetState(exe).Engines);
+        }
+        Assert.Equal(before, File.ReadAllBytes(exe));
+
+        // a game that came with one of the marks keeps it
+        ProgramMarks.Set(before, Engines.LargeAddress, true);
+        File.WriteAllBytes(exe, before);
+        Installer.Apply(Request(exe) with { Marks = Engines.Marks });
+        Assert.Equal(Engines.OneCore, Installer.GetState(exe).Engines);
+        Installer.Apply(Request(exe));
+        Assert.Equal(before, File.ReadAllBytes(exe));
+    }
+
+    [Fact]
     public void LeavesAnUpdatedProgramAlone()
     {
         using var t = new TempDir();
         var exe = t.Pe(@"game\game.exe");
-        Installer.Apply(Request(exe) with { LargeAddress = true });
+        Installer.Apply(Request(exe) with { Marks = Engines.LargeAddress });
         t.Pe(@"game\game.exe", text: "patch 1.1");
         var updated = File.ReadAllBytes(exe);
         Assert.Equal(Engines.None, Installer.GetState(exe).Engines);
@@ -103,7 +127,7 @@ public class WrapperTests
         using var t = new TempDir();
         var exe = t.Pe(@"game\game.exe");
         using (new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.Read))
-            Assert.Throws<IOException>(() => Installer.Apply(Request(exe, File_(t, "DDraw.dll", Engines.DgDirectDraw)) with { LargeAddress = true }));
+            Assert.Throws<IOException>(() => Installer.Apply(Request(exe, File_(t, "DDraw.dll", Engines.DgDirectDraw)) with { Marks = Engines.LargeAddress }));
         Assert.False(File.Exists(t[@"game\DDraw.dll"]));
     }
 

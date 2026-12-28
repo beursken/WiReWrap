@@ -44,7 +44,7 @@ public static partial class Report
             Line("Title", game.Title);
             Line("Program", Path.GetFileName(exe));
             Line("Architecture", a.Bits);
-            Line("Recognised", $"graphics {a.Graphics}, input {a.Input}, OpenGL {a.OpenGl}, 4 GB {a.LargeAddress}");
+            Line("Recognised", $"graphics {a.Graphics}, input {a.Input}, OpenGL {a.OpenGl}, 4 GB {a.LargeAddress}, one core {a.OneCore}");
             Line("Recommended", a.Recommended);
             Line("Set up", s.Engines);
             Line("Folder can be written to", Installer.CanWrite(dir));
