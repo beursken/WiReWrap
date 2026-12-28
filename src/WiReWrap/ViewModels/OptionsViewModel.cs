@@ -31,6 +31,7 @@ public sealed class OptionsViewModel : ObservableObject
         ComponentKind.DgVoodoo => Texts.T("For old games with Glide, DirectDraw or Direct3D up to 9. On rendering errors, first try the GeForce 9800 GT as virtual graphics card, with suitable video memory."),
         ComponentKind.Xidi => Texts.T("For Xbox controllers in games with DirectInput or WinMM. The usual settings suit most games."),
         ComponentKind.DxWnd => Texts.T("Runs old fullscreen games in a window and works around quirks. DxWnd has far more settings than these: they stand in the file, which its own program can also write."),
+        ComponentKind.DxWrapper => Texts.T("For old games with DirectDraw or Direct3D up to 9, if dgVoodoo 2 does not help. With DDrawCompat, only the settings under “Compatibility” and “Log” take effect."),
         ComponentKind.Real => Texts.T("For games with DirectSound3D: EAX 1 to 4, HRTF, surround and DirectMusic."),
         _ => Texts.T("For games with OpenAL: EAX 1 to 5 and HRTF. The values for all games also apply to other programs that use OpenAL Soft."),
     };
@@ -118,6 +119,7 @@ public sealed class OptionsViewModel : ObservableObject
         ComponentKind.OpenAlSoft => g.CanUseOpenAl,
         ComponentKind.DgVoodoo => g.HasDgVoodoo,
         ComponentKind.DxWnd => g.HasDxWnd,
+        ComponentKind.DxWrapper => g.HasDxWrapper,
         _ => g.HasXidi,
     };
 
@@ -177,7 +179,7 @@ public sealed class OptionsViewModel : ObservableObject
         if (!await Job.RunAsync(Texts.T("Saving …"), () => _main.WriteAsync(() =>
         {
             // (read anew: a profile may have been written into it meanwhile)
-            var file = new OptionFile(kind, path, kind == ComponentKind.DgVoodoo ? store.DgVoodooConf : null);
+            var file = new OptionFile(kind, path, kind switch { ComponentKind.DgVoodoo => store.DgVoodooConf, ComponentKind.DxWrapper => store.DxWrapperIni, _ => null });
             foreach (var (option, value) in changes) file.Set(option, value);
             isNew = !File.Exists(path);
             file.Save();

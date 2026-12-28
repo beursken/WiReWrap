@@ -160,3 +160,44 @@ public static class DxWndOptions
         winver0=0
         """;
 }
+
+/// <summary>The settings of dxwrapper that players need, from its documentation. Its file holds many more.</summary>
+public static class DxWrapperOptions
+{
+    private const string Window = "Screen and window", Picture = "Picture", Compat = "Compatibility", Log = "Log";
+
+    private static Option Flag(string section, string key, string group, string title, string help, bool advanced = false) =>
+        Pick(section, key, group, title, help, "0", ("1", "On"), ("0", "Off")) with { Advanced = advanced };
+
+    private static Option Way(string key) => new("Compatibility", key, "", "", "", OptionType.Text, "0");
+
+    /// <summary>What dxwrapper takes over; chosen on the page of the game.</summary>
+    internal static IReadOnlyList<(Engines Engine, Option Option)> Ways { get; } =
+        [(Engines.DxDirectDraw, Way("Dd7to9")), (Engines.DxDDrawCompat, Way("DDrawCompat")), (Engines.DxDirect3D8, Way("D3d8to9")), (Engines.DxDirect3D9, Way("EnableD3d9Wrapper"))];
+
+    internal static Option Mods { get; } = Flag("Plugins", "LoadPlugins", Compat, "Load mods (.asi files)",
+        "From the folder of the game and its subfolders “scripts” and “plugins”. Only where no mod loader does this already.");
+
+    public static IReadOnlyList<Option> All { get; } =
+    [
+        Flag("d3d9", "EnableWindowMode", Window, "Run in a window", ""),
+        Flag("d3d9", "WindowModeBorder", Window, "Window with a frame", "Only together with “Run in a window”."),
+        Flag("d3d9", "FullscreenWindowMode", Window, "Full screen as a window without a frame", "Makes switching to other programs easier."),
+        Flag("Dd7to9", "DdrawUseNativeResolution", Window, "Enlarge to the resolution of the screen", "Only for DirectDraw and Direct3D 1 to 7."),
+        Flag("Dd7to9", "DdrawMaintainAspectRatio", Window, "Keep the proportions when enlarging", "Only for DirectDraw and Direct3D 1 to 7."),
+        Pick("d3d9", "AntiAliasing", Picture, "Edge smoothing (MSAA)", "Some games draw wrongly with it.", "0", ("0", "As the game asks"), ("2", "2x"), ("4", "4x"), ("8", "8x"), ("16", "16x")),
+        Flag("d3d9", "EnableVSync", Picture, "Always wait for the screen (VSync)", ""),
+        new("d3d9", "LimitPerFrameFPS", Picture, "Highest frame rate", "For games that run too fast on new computers. 0 means no limit.", OptionType.Number, "0") { Max = 1000 },
+        Pick("d3d9", "ShowFPSCounter", Picture, "Show frames per second", "", "0", ("0", "Off"), ("1", "Top left"), ("2", "Top right"), ("4", "Bottom left"), ("3", "Bottom right")),
+        Flag("Dd7to9", "DdrawRemoveScanlines", Picture, "Fill the blank lines in videos", "Only for DirectDraw and Direct3D 1 to 7."),
+        Pick("Compatibility", "WinVersionLie", Compat, "Windows version the game sees", "", "off",
+            ("off", "The real one"), ("95", "Windows 95"), ("nt4", "Windows NT 4"), ("98", "Windows 98"), ("2000", "Windows 2000"), ("xp", "Windows XP")),
+        Flag("Compatibility", "SingleProcAffinity", Compat, "Use only one processor core", "Against crashes and stuttering in games from before 2005."),
+        Flag("Compatibility", "FixPerfCounterUptime", Compat, "Hide how long the computer has been running", "Against stuttering in games that cannot cope with more than a day."),
+        Flag("Compatibility", "HandleExceptions", Compat, "Catch certain crashes", "For example when an old game measures the speed of the processor."),
+        Mods,
+        Flag("Dd7to9", "DdrawLimitDisplayModeCount", Compat, "Offer fewer resolutions", "Some games crash when there are too many. Only for DirectDraw and Direct3D 1 to 7.", true),
+        Pick("ddraw", "DdrawOverrideBitMode", Compat, "Colour depth", "Only for DirectDraw and Direct3D 1 to 7.", "0", ("0", "As the game asks"), ("16", "16 bits"), ("32", "32 bits")) with { Advanced = true },
+        Pick("General", "DisableLogging", Log, "Write a log", "", "0", ("0", "On"), ("1", "Off")),
+    ];
+}

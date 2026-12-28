@@ -11,13 +11,13 @@ public static class Wrappers
     [
         "DDraw.dll", "D3DImm.dll", "D3D8.dll", "D3D9.dll", "Glide.dll", "Glide2x.dll", "Glide3x.dll",
         "dinput.dll", "dinput8.dll", "winmm.dll", "Xidi.32.dll", "Xidi.64.dll", "d3drm.dll", "3dfxspl2.dll", "3dfxspl3.dll",
-        "opengl32.dll", "dxwnd.dll",
+        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll",
     ];
 
     /// <summary>What a program of this architecture can use.</summary>
     public static Engines Possible(Bits bits) => bits switch
     {
-        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.LargeAddress | Engines.DxWnd,
+        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.LargeAddress | Engines.DxWnd | Engines.DxWrapper,
         Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi,
         _ => Engines.None,
     };
@@ -29,15 +29,22 @@ public static class Wrappers
         return known != 0 ? known : (Engines.DgDirectDraw | Engines.DgDirect3D8 | Engines.DgDirect3D9) & Possible(a.Bits);
     }
 
+    /// <summary>The one interface dxwrapper takes over to start with. A game that knows several mostly draws with the newest.</summary>
+    public static Engines DxWrapperFor(GameAnalysis a) =>
+        a.Graphics.HasFlag(Engines.DgDirect3D9) ? Engines.DxDirect3D9 : a.Graphics.HasFlag(Engines.DgDirect3D8) ? Engines.DxDirect3D8 : Engines.DxDirectDraw;
+
     /// <summary>What a choice drags along or rules out, after <paramref name="changed"/> was ticked or not.</summary>
     public static Engines Adjust(Engines choice, Engines changed)
     {
         // both are the game's dinput.dll
         if (changed == Engines.Xidi && choice.HasFlag(Engines.Xidi)) choice &= ~Engines.DInputTo8;
         if (changed == Engines.DInputTo8 && choice.HasFlag(Engines.DInputTo8)) choice &= ~Engines.Xidi;
-        // both are the game's graphics interface
-        if (changed == Engines.DxWnd && choice.HasFlag(Engines.DxWnd)) choice &= ~Engines.DgVoodoo;
-        if ((changed & Engines.DgVoodoo) != 0 && (choice & Engines.DgVoodoo) != 0) choice &= ~Engines.DxWnd;
+        // only one can be the game's graphics interface
+        const Engines graphics = Engines.DgVoodoo | Engines.DxWnd | Engines.DxWrapper;
+        foreach (var one in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper })
+            if ((changed & one) != 0 && (choice & one) != 0) choice &= ~graphics | one;
+        // (and dxwrapper takes over one interface at a time)
+        if ((changed & Engines.DxWrapper) != 0 && changed != Engines.DxWrapper && (choice & changed) != 0) choice = choice & ~Engines.DxWrapper | changed;
         if (!choice.HasFlag(Engines.DgGlide)) choice &= ~Engines.GlideSplash;
         return choice;
     }
@@ -49,7 +56,7 @@ public static class Wrappers
         var x64 = a.Bits == Bits.X64;
         var can = engines & Possible(a.Bits);
         IEnumerable<Planned> Of(ComponentKind kind, Engines engine, string dir, params string[] names) =>
-            can.HasFlag(engine) ? names.Select(n => new Planned(engine, kind, null, dir, n)) : [];
+            engine != 0 && can.HasFlag(engine) ? names.Select(n => new Planned(engine, kind, null, dir, n)) : [];
         IEnumerable<Planned> OfExtra(ExtraKind kind, Engines engine) =>
             can.HasFlag(engine) ? Extra.Of(kind).Files.Select(n => new Planned(engine, null, kind, "", n)) : [];
 
@@ -78,6 +85,11 @@ public static class Wrappers
             .. Of(ComponentKind.Xidi, Engines.Xidi, x64 ? "x64" : "Win32", [.. xidi]),
             .. Of(ComponentKind.DxWnd, Engines.DxWnd, "proxy", [.. loaders]),
             .. Of(ComponentKind.DxWnd, Engines.DxWnd, "", "dxwnd.dll"),
+            .. Of(ComponentKind.DxWrapper, Engines.DxDirectDraw, "Stub", "DDraw.dll"),
+            .. Of(ComponentKind.DxWrapper, Engines.DxDDrawCompat, "Stub", "DDraw.dll"),
+            .. Of(ComponentKind.DxWrapper, Engines.DxDirect3D8, "Stub", "D3D8.dll"),
+            .. Of(ComponentKind.DxWrapper, Engines.DxDirect3D9, "Stub", "D3D9.dll"),
+            .. Of(ComponentKind.DxWrapper, can & Engines.DxWrapper, "", "dxwrapper.dll"),
             .. OfExtra(ExtraKind.D3drm, Engines.D3drm),
             .. OfExtra(ExtraKind.GlideSplash, Engines.GlideSplash),
         ];
@@ -89,8 +101,10 @@ public static class Wrappers
     /// <summary>Of these, the ones that can work behind a mod loader.</summary>
     public static IEnumerable<string> NamesBehindLoader(Engines engines, GameAnalysis a) => Plan(engines, a).Where(p => MayFollow(p.Engine) && ModLoader.CanCarry(p.Name)).Select(p => p.Name);
 
-    /// <summary>DxWnd's loaders have to be loaded by the game itself.</summary>
-    internal static bool MayFollow(Engines engine) => engine != Engines.DxWnd;
+    /// <summary>DxWnd's loaders have to be loaded by the game itself, and dxwrapper's tell from their own names what they stand for.</summary>
+    internal static bool MayFollow(Engines engine) => (engine & (Engines.DxWnd | Engines.DxWrapper)) == 0;
+
+    private static string PlaceOf(Engines dxWrapper) => dxWrapper switch { Engines.DxDirect3D8 => "D3D8.dll", Engines.DxDirect3D9 => "D3D9.dll", _ => "DDraw.dll" };
 
     /// <summary>The projects a choice needs.</summary>
     public static IEnumerable<ComponentKind> Needed(Engines engines, GameAnalysis a) => Plan(engines, a).Where(p => p.Kind is not null).Select(p => p.Kind!.Value).Distinct();
@@ -105,7 +119,7 @@ public static class Wrappers
 
     /// <summary>
     /// The settings file to write along: dgVoodoo's for a game that has none yet, or whose 3dfx start screen is to come
-    /// or go; DxWnd's where it does not name this program yet. Null where there is nothing to write.
+    /// or go; DxWnd's where it does not name this program yet; dxwrapper's where it is to take over another interface. Null where there is nothing to write.
     /// </summary>
     public static OptionFile? Settings(string exe, Engines before, Engines after, ComponentStore store)
     {
@@ -117,6 +131,19 @@ public static class Wrappers
             if (dxw.Get(DxWndOptions.Target) == target) return null;
             dxw.Set(DxWndOptions.Target, target);
             return dxw;
+        }
+        if ((after & Engines.DxWrapper) is not 0 and var way)
+        {
+            var old = before & Engines.DxWrapper;
+            if (way == old && File.Exists(OptionFile.PathOf(ComponentKind.DxWrapper, exe))) return null;
+            var dx = OptionFile.ForGame(ComponentKind.DxWrapper, exe, store.DxWrapperIni);
+            foreach (var (engine, option) in DxWrapperOptions.Ways) dx.Set(option, way == engine ? "1" : null);
+            // (it has taken the mod loader's place, so it loads the mods; where another loader is left, they would be loaded twice)
+            var loaders = Installer.GetState(exe).Loaders.Split('|', StringSplitOptions.RemoveEmptyEntries);
+            bool Displaces(Engines e) => e != 0 && loaders is [var only] && only == PlaceOf(e);
+            if (Displaces(way)) dx.Set(DxWrapperOptions.Mods, "1");
+            else if (Displaces(old)) dx.Set(DxWrapperOptions.Mods, null);
+            return dx;
         }
         if ((after & Engines.DgVoodoo) == 0) return null;
         var isNew = !File.Exists(OptionFile.PathOf(ComponentKind.DgVoodoo, exe));

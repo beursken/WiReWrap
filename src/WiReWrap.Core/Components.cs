@@ -10,7 +10,7 @@ using System.Text.Json.Serialization;
 
 namespace WiReWrap.Core;
 
-public enum ComponentKind { Real, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd }
+public enum ComponentKind { Real, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper }
 
 public enum ExtraKind { D3drm, GlideSplash }
 
@@ -54,6 +54,8 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         ComponentKind.Xidi => new("Xidi", "samuelgr/Xidi", "Xidi", a => a.StartsWith("Xidi-v", StringComparison.OrdinalIgnoreCase) && a.EndsWith(".zip", StringComparison.OrdinalIgnoreCase), [@"Win32\Xidi.32.dll", @"x64\Xidi.64.dll"]),
         // (without dxwnd.exe, which is not needed here and which some virus scanners report, and without the codecs and tools)
         ComponentKind.DxWnd => new("DxWnd", "dxwnd", "DxWnd", a => DxWndRar().IsMatch(a), ["dxwnd.dll", @"proxy\ddraw.dll", @"proxy\d3d8.dll", @"proxy\d3d9.dll", @"proxy\opengl32.dll", "gpl-3.0.txt"]),
+        // (not the packages for single DirectX versions, Windows XP and debugging)
+        ComponentKind.DxWrapper => new("dxwrapper", "elishacloud/dxwrapper", "dxwrapper", a => a.Equals("dxwrapper.zip", StringComparison.OrdinalIgnoreCase), ["dxwrapper.dll", "dxwrapper.ini", @"Stub\ddraw.dll", @"Stub\d3d8.dll", @"Stub\d3d9.dll", "License.txt"]),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -90,6 +92,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     public string OpenAlSoft(Bits bits) => Path.Combine(Need(ComponentKind.OpenAlSoft), bits == Bits.X64 ? "Win64" : "Win32", "soft_oal.dll");
 
     /// <summary>dgVoodoo's own settings file with its explanations, where a game's begins.</summary>
+    public string? DxWrapperIni => Folder(ComponentKind.DxWrapper) is { } f ? Path.Combine(f, "dxwrapper.ini") : null;
     public string? DgVoodooConf => Folder(ComponentKind.DgVoodoo) is { } f ? Path.Combine(f, "dgVoodoo.conf") : null;
 
     public IEnumerable<string> ExtraFiles(ExtraKind kind) => Extra.Of(kind).Files.Select(f => Path.Combine(ExtraDir(kind), f));
@@ -316,6 +319,8 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         // (the control panel stays out: virus scanners take it for malware time and again, and the settings are shown here)
         if (kind == ComponentKind.DgVoodoo)
             return parts is ["MS", "x86" or "x64", _] or ["3Dfx", "x86", _] or ["dgVoodoo.conf"] ? Path.Combine(parts) : null;
+        if (kind == ComponentKind.DxWrapper)
+            return parts is ["Stub", "ddraw.dll" or "d3d8.dll" or "d3d9.dll"] or ["dxwrapper.dll" or "dxwrapper.ini" or "License.txt"] ? Path.Combine(parts) : null;
         if (parts.Length < 2) return null;
         var rel = string.Join('/', parts.Skip(1));
         if (kind == ComponentKind.Real)

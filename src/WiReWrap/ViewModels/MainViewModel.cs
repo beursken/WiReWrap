@@ -7,7 +7,7 @@ using WiReWrap.Core;
 
 namespace WiReWrap.ViewModels;
 
-public enum Page { Games, Sound, Real, Alsoft, DgVoodoo, Xidi, DxWnd, Updates, About }
+public enum Page { Games, Sound, Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper, Updates, About }
 
 public sealed class MainViewModel : ObservableObject
 {
@@ -22,6 +22,7 @@ public sealed class MainViewModel : ObservableObject
     public OptionsViewModel DgVoodoo { get; }
     public OptionsViewModel Xidi { get; }
     public OptionsViewModel DxWnd { get; }
+    public OptionsViewModel DxWrapper { get; }
     public IReadOnlyList<OptionsViewModel> OptionPages { get; }
     public UpdatesViewModel Updates { get; }
     public AboutViewModel About { get; }
@@ -38,7 +39,8 @@ public sealed class MainViewModel : ObservableObject
         DgVoodoo = new OptionsViewModel(this, ComponentKind.DgVoodoo);
         Xidi = new OptionsViewModel(this, ComponentKind.Xidi);
         DxWnd = new OptionsViewModel(this, ComponentKind.DxWnd);
-        OptionPages = [Real, Alsoft, DgVoodoo, Xidi, DxWnd];
+        DxWrapper = new OptionsViewModel(this, ComponentKind.DxWrapper);
+        OptionPages = [Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper];
         Updates = new UpdatesViewModel(this);
         Profiles = new ProfilesViewModel(this);
         About = new AboutViewModel(this);
@@ -89,7 +91,7 @@ public sealed class MainViewModel : ObservableObject
 
     public object CurrentPage => (Page)PageIndex switch
     {
-        Page.Sound => Profiles, Page.Real => Real, Page.Alsoft => Alsoft, Page.DgVoodoo => DgVoodoo, Page.Xidi => Xidi, Page.DxWnd => DxWnd, Page.Updates => Updates, Page.About => About, _ => Games,
+        Page.Sound => Profiles, Page.Real => Real, Page.Alsoft => Alsoft, Page.DgVoodoo => DgVoodoo, Page.Xidi => Xidi, Page.DxWnd => DxWnd, Page.DxWrapper => DxWrapper, Page.Updates => Updates, Page.About => About, _ => Games,
     };
 
     // ---------------------------------------------------------------- what came of it

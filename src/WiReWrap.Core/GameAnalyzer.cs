@@ -31,9 +31,16 @@ public enum Engines
     LargeAddress = 2048,
     /// <summary>DxWnd: a loader in place of the game's graphics interface, and dxwnd.dll, which it loads.</summary>
     DxWnd = 4096,
+    /// <summary>dxwrapper, which the game loads as one of its graphics DLLs: DirectDraw and Direct3D 1 to 7 on Direct3D 9.</summary>
+    DxDirectDraw = 8192,
+    /// <summary>The same place, but DirectDraw stays and is corrected by DDrawCompat, which is built into dxwrapper.</summary>
+    DxDDrawCompat = 16384,
+    DxDirect3D8 = 32768,
+    DxDirect3D9 = 65536,
 
     Sound = Real | RealWinmm | OpenAlSoft,
     DgVoodoo = DgDirectDraw | DgDirect3D8 | DgDirect3D9 | DgGlide,
+    DxWrapper = DxDirectDraw | DxDDrawCompat | DxDirect3D8 | DxDirect3D9,
 }
 
 /// <summary>How a game asks for controllers.</summary>

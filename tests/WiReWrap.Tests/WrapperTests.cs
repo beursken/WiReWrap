@@ -197,7 +197,7 @@ public class WrapperTests
     }
 
     [Fact]
-    public void WrapperOptionsAreConsistent() => Assert.All(DgVoodooOptions.All.Concat(XidiOptions.All).Concat(DxWndOptions.All), o =>
+    public void WrapperOptionsAreConsistent() => Assert.All(DgVoodooOptions.All.Concat(XidiOptions.All).Concat(DxWndOptions.All).Concat(DxWrapperOptions.All), o =>
     {
         Assert.Null(o.Validate(o.Default));
         if (o.Type == OptionType.Choice) Assert.Contains(o.Default, o.Choices.Select(c => c.Value));

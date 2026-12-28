@@ -27,12 +27,14 @@ public sealed class Texts : INotifyPropertyChanged
     /// <summary>Takes the given language, or that of Windows, or English.</summary>
     public void Use(string? code)
     {
-        code ??= CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-        if (Languages.All(l => l.Code != code)) code = "en";
+        code = Pick(code, CultureInfo.CurrentUICulture);
         _texts = Load(code);
         Code = code;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Code)));
     }
+
+    internal static string Pick(string? chosen, CultureInfo windows) =>
+        (chosen ?? windows.TwoLetterISOLanguageName) is var code && Languages.Any(l => l.Code == code) ? code : "en";
 
     internal static IReadOnlyDictionary<string, string> Load(string code)
     {

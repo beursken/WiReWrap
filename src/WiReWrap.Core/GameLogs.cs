@@ -25,6 +25,7 @@ public static partial class GameLogs
         var xidi = new Regex($@"^Xidi(\.\w+)?_{Regex.Escape(Path.GetFileNameWithoutExtension(exe))}(\.exe)?_\d+\.log$", RegexOptions.IgnoreCase);
         logs.AddRange(Files(desktop, "Xidi*.log").Where(f => xidi.IsMatch(Path.GetFileName(f))).Select(f => ((ComponentKind?)ComponentKind.Xidi, f)));
         logs.AddRange(Files(dir, "dxwnd*.log").Where(f => DxWndLog().IsMatch(Path.GetFileName(f))).Select(f => ((ComponentKind?)ComponentKind.DxWnd, f)));
+        logs.Add((ComponentKind.DxWrapper, Path.Combine(dir, $"dxwrapper-{Path.GetFileNameWithoutExtension(exe)}.log")));
         // (dinputto8 writes under its own DLL's name)
         logs.Add((ComponentKind.DInputTo8, Path.Combine(dir, "dinput.log")));
         // (some uninstallers read what the setup has written down)

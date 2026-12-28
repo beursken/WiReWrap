@@ -55,6 +55,9 @@
                 <ListBoxItem AutomationProperties.Name="DxWnd">
                     <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE737;" /><TextBlock Text="DxWnd" /></DockPanel>
                 </ListBoxItem>
+                <ListBoxItem AutomationProperties.Name="dxwrapper">
+                    <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8B9;" /><TextBlock Text="dxwrapper" /></DockPanel>
+                </ListBoxItem>
                 <ListBoxItem AutomationProperties.Name="{l:T 'Updates'}">
                     <DockPanel>
                         <TextBlock Style="{StaticResource NavIcon}" Text="&#xE895;" />
@@ -69,7 +72,7 @@
             </ListBox>
         </DockPanel>
 
-        <ContentControl Grid.Column="1" Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False" Margin="16,18,24,26" />
+        <ContentControl Grid.Column="1" Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False" Margin="16,18,24,16" />
 
         <!-- (at the top, where reading begins; a long list of trouble must not push the page out of the window) -->
         <ScrollViewer Grid.Column="1" MaxHeight="220" Margin="16,18,24,0" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">

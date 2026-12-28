@@ -25,6 +25,7 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     public string? DInputTo8Version { get; init; }
     public string? XidiVersion { get; init; }
     public string? DxWndVersion { get; init; }
+    public string? DxWrapperVersion { get; init; }
     /// <summary>Files under a wrapper's name that are not ours, separated by "|".</summary>
     public string ForeignWrappers { get; init; } = "";
     /// <summary>Names under which a mod loader is there that lets a wrapper work behind it, separated by "|".</summary>
@@ -41,6 +42,7 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
         ComponentKind.DInputTo8 => DInputTo8Version,
         ComponentKind.Xidi => XidiVersion,
         ComponentKind.DxWnd => DxWndVersion,
+        ComponentKind.DxWrapper => DxWrapperVersion,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -87,7 +89,7 @@ public static class Installer
         {
             Wrappers = ours.Where(e => e.Value.Engine != Engines.LargeAddress || e.Key.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase))
                 .Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
-            DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd),
+            DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
                 && !(n == "winmm.dll" && FileMarks.RealVersion(mm) is not null))),
             Loaders = string.Join('|', loaders),

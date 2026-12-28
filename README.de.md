@@ -20,6 +20,7 @@ denn ein Wrapper kann ein gut laufendes Spiel auch verschlechtern:
 | Problem mit | Einrichten lässt sich |
 |---|---|
 | Grafik: Glide, DirectDraw, Direct3D bis 9 | [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2) mit seinen wichtigsten Optionen. Bei Darstellungsfehlern zuerst die virtuelle GeForce 9800 GT mit passendem Grafikspeicher probieren |
+| Dasselbe bis Direct3D 9, wenn dgVoodoo 2 nicht hilft | [dxwrapper](https://github.com/elishacloud/dxwrapper) mit seinen wichtigsten Optionen und eingebautem DDrawCompat, nur nach Rückfrage |
 | Maus, Tastatur, Controller bei DirectInput 1 bis 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
 | Xbox-Controller bei DirectInput oder WinMM | [Xidi](https://github.com/samuelgr/Xidi) mit seinen wichtigsten Optionen; braucht die Visual-C++-Laufzeit, die WiReWrap bei Microsoft laden kann |
 | Nur Vollbild, oder läuft zu schnell | [DxWnd](https://sourceforge.net/projects/dxwnd/) mit seinen wichtigsten Optionen, nur nach Rückfrage (experimentell) |
@@ -59,7 +60,7 @@ Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper brauch
 
 | Schon im Ordner | Was WiReWrap macht |
 |---|---|
-| [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), der Lader vieler Mods | Er bleibt. Der Wrapper kommt als `<Name>Hooked.dll` dahinter, beides wirkt. Ausnahmen: DxWnd, und reAL mit seiner `winmm.dll` |
+| [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), der Lader vieler Mods | Er bleibt. Der Wrapper kommt als `<Name>Hooked.dll` dahinter, beides wirkt. Ausnahmen: dxwrapper, das seinen Platz einnimmt und `.asi`-Mods selbst lädt, DxWnd, und reAL mit seiner `winmm.dll` |
 | Andere `dinput.dll` oder `dinput8.dll`, wenn du Xidi einrichtest | Xidi tritt an die Stelle und lädt sie nach (`[Import]` in `Xidi.ini`) |
 | `dinput8.dll`, wenn du dinputto8 einrichtest | Sie bleibt, dinputto8 lädt sie von selbst |
 | ReShade, wenn du dgVoodoo 2 einrichtest | Es wird gesichert und ruht. ReShade für „Direct3D 10/11/12“ installieren, dann wirkt beides |
@@ -67,7 +68,7 @@ Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper brauch
 
 ## Wenn etwas nicht klappt
 
-„Protokolle“ beim Spiel zeigt, was reAL, OpenAL Soft, dinputto8, Xidi, DxWnd und das Spiel selbst aufgeschrieben haben,
+„Protokolle“ beim Spiel zeigt, was reAL, OpenAL Soft, dinputto8, Xidi, DxWnd, dxwrapper und das Spiel selbst aufgeschrieben haben,
 und verschiebt sie auf Wunsch in den Papierkorb. Die Protokolle von Xidi liegen sonst auf dem Desktop.
 
 
@@ -84,7 +85,7 @@ Nach Updates der verwendeten Projekte und von WiReWrap selbst sieht das Programm
 | Komponenten, Protokolle von OpenAL Soft, eigene Fehler (`WiReWrap.log`), der letzte Bericht und Einstellungen des Programms | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, alle Spiele | `%APPDATA%\reAL\reAL.ini` (dieselbe Datei wie bei `reALcfg.exe`) |
 | OpenAL Soft, alle Spiele | `%APPDATA%\alsoft.ini` |
-| Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini` und `dxwnd.dxw` neben der Programmdatei |
+| Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw` und `dxwrapper.ini` neben der Programmdatei |
 
 Mit der Umgebungsvariable `WIREWRAP_HOME` liegt alles, was nicht zu einem Spiel gehört, in einem eigenen Ordner.
 
@@ -111,6 +112,18 @@ der Version 2.06.16 „multiple threats“. VirusTotal zeigte im Dezember 2026 f
 WiReWrap nimmt nur die Dateien der ersten beiden Zeilen, also was DxWnd über sein Menü „Proxy“ selbst neben ein Spiel
 legt, und das erst nach Rückfrage. Das Programm, die Video-Codecs und die übrigen Werkzeuge bleiben weg. Kein Scan
 beweist, dass eine Datei harmlos ist. Neuere Versionen sind nicht geprüft; das sagt WiReWrap vor dem Herunterladen dazu.
+
+Auch dxwrapper verändert das laufende Spiel von innen, und sein Lader gibt sich als DLL von Windows aus, wie es auch
+manche Schadsoftware tut. VirusTotal zeigte im Dezember 2026 für Version 1.10.8800.25:
+
+| Datei | Scanner mit Meldung |
+|---|---|
+| `dxwrapper.dll` | 1 von 69 (Cynet) |
+| Lader `ddraw.dll`, `d3d8.dll`, `d3d9.dll`, alle dieselbe Datei | 1 von 69 (Cynet) |
+| Das ganze Paket | 2 von 68 (Skyhigh und Trellix, die den Lader für die Schadsoftware PDFSIDER halten) |
+
+Wahrscheinlich sind das Fehlalarme, bewiesen ist es nicht. WiReWrap nimmt nur die Dateien der ersten beiden Zeilen, und
+das erst nach Rückfrage.
 
 In einem Ordner, in den das Spiel nicht schreiben darf, etwa unter Programme, bleibt DxWnd womöglich ohne Wirkung: Sein
 Lader legt dort zuerst eine temporäre Datei an. WiReWrap weist beim Ankreuzen darauf hin.

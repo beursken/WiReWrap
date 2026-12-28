@@ -217,8 +217,8 @@ public sealed class OptionFile
     // reAL also takes keys above the first section
     private readonly bool _headless;
 
-    // dgVoodoo's file always holds every key, and DxWnd's too: there the default is written instead of nothing
-    private bool Complete => Kind is ComponentKind.DgVoodoo or ComponentKind.DxWnd;
+    // the files of dgVoodoo, DxWnd and dxwrapper always hold every key: there the default is written instead of nothing
+    private bool Complete => Kind is ComponentKind.DgVoodoo or ComponentKind.DxWnd or ComponentKind.DxWrapper;
 
     /// <param name="template">Where a file that is not there yet begins.</param>
     public OptionFile(ComponentKind kind, string path, string? template = null)
@@ -239,6 +239,7 @@ public sealed class OptionFile
         ComponentKind.DgVoodoo => DgVoodooOptions.All,
         ComponentKind.Xidi => XidiOptions.All,
         ComponentKind.DxWnd => DxWndOptions.All,
+        ComponentKind.DxWrapper => DxWrapperOptions.All,
         _ => [],
     };
 
@@ -265,6 +266,7 @@ public sealed class OptionFile
         ComponentKind.DgVoodoo => "dgVoodoo.conf",
         ComponentKind.Xidi => "Xidi.ini",
         ComponentKind.DxWnd => "dxwnd.dxw",
+        ComponentKind.DxWrapper => "dxwrapper.ini",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     });
 

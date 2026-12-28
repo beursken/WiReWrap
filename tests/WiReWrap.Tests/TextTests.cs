@@ -1,3 +1,4 @@
+using System.Globalization;
 using WiReWrap.Core;
 using Xunit;
 using System.Net;
@@ -13,7 +14,7 @@ public partial class TextTests
         ["EAX", "HRTF", "UHJ", "TSME", "CMSS-3D", "Aureal A3D 2.0", "Mono", "Dither", "Spline", "Crossfeed", "FIR 256", "3D7.1", "BSinc 12", "BSinc 24", "BSinc 48", "WAV", "CAF", "AL_SOFT_buffer_sub_data",
          "GeForce 9800 GT", "GeForce FX 5700 Ultra", "GeForce4 Ti 4800", "ATI Radeon 8500", "Matrox Parhelia-512", "Direct3D 11", "Glide (3dfx)",
          "Voodoo Graphics", "Voodoo Rush", "Voodoo2", "Voodoo Banshee",
-         "Windows 95", "Windows 98", "Windows Me", "Windows 2000", "Windows XP", "Windows Vista", "Windows 7"];
+         "Windows 95", "Windows 98", "Windows Me", "Windows 2000", "Windows XP", "Windows Vista", "Windows 7", "Windows NT 4", "2x", "4x", "8x", "16x"];
 
     public static TheoryData<string> Translated => [.. Texts.Languages.Select(l => l.Code).Where(c => c != "en")];
 
@@ -41,6 +42,11 @@ public partial class TextTests
         used.ExceptWith(Neutral);
         return used;
     }
+
+    [Theory]
+    [InlineData(null, "de-AT", "de"), InlineData(null, "fr-CA", "fr"), InlineData(null, "en-GB", "en"), InlineData(null, "it-IT", "en"), InlineData("es", "de-DE", "es"), InlineData("xx", "de-DE", "en")]
+    public void SpeaksTheLanguageOfWindowsOrEnglish(string? chosen, string windows, string expected) =>
+        Assert.Equal(expected, Texts.Pick(chosen, CultureInfo.GetCultureInfo(windows)));
 
     [Theory, MemberData(nameof(Translated))]
     public void EveryTextIsTranslatedAndNoneIsLeftOver(string code)

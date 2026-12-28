@@ -261,6 +261,7 @@ public sealed class GameViewModel : ObservableObject
         DgVoodooSettings = Settings(() => main.DgVoodoo, Page.DgVoodoo);
         XidiSettings = Settings(() => main.Xidi, Page.Xidi);
         DxWndSettings = Settings(() => main.DxWnd, Page.DxWnd);
+        DxWrapperSettings = Settings(() => main.DxWrapper, Page.DxWrapper);
         Forget = new Command(() => main.Games.Forget(this), () => Job.IsIdle);
         ShowLog = new Command(p => _ = ShowLogAsync(((LogLine)p!).Log.File == ShownLog ? null : ((LogLine)p).Log.File));
         OpenLog = new Command(() => main.Open(ShownLog!), () => ShownLog is not null);
@@ -421,6 +422,7 @@ public sealed class GameViewModel : ObservableObject
     public ICommand DgVoodooSettings { get; }
     public ICommand XidiSettings { get; }
     public ICommand DxWndSettings { get; }
+    public ICommand DxWrapperSettings { get; }
     public ICommand Forget { get; }
 
     public string Title => _game.Title;
@@ -442,6 +444,7 @@ public sealed class GameViewModel : ObservableObject
     public bool IsInstalled => State.Engines != Engines.None;
     public bool HasDgVoodoo => (State.Engines & Engines.DgVoodoo) != 0;
     public bool HasXidi => State.Engines.HasFlag(Engines.Xidi);
+    public bool HasDxWrapper => (State.Engines & Engines.DxWrapper) != 0;
     public bool HasDxWnd => State.Engines.HasFlag(Engines.DxWnd);
     /// <summary>What replaces the sound leaves a log to look into; the wrappers do not.</summary>
     public bool HasLastRun => (State.Engines & Engines.Sound) != 0;
@@ -460,6 +463,7 @@ public sealed class GameViewModel : ObservableObject
             if (State.DInputTo8Version is not null) parts.Add("dinputto8");
             if (State.XidiVersion is { } x) parts.Add($"Xidi {x}");
             if (State.DxWndVersion is { } w) parts.Add($"DxWnd {w}");
+            if (State.DxWrapperVersion is { } p) parts.Add($"dxwrapper {p}");
             if (State.Engines.HasFlag(Engines.D3drm)) parts.Add("D3DRM");
             if (State.Engines.HasFlag(Engines.LargeAddress)) parts.Add("4 GB");
             return parts.Count > 0 ? string.Join(" + ", parts) : Analysis.Supported ? Texts.F("{0} recommended", Name(Analysis.Recommended)) : BitsText;
@@ -516,7 +520,7 @@ public sealed class GameViewModel : ObservableObject
             _choice = value;
             if (UseDxWnd && _canWrite is null) _ = LookAsync();
             RaiseAll(nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
-                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseLargeAddress), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
+                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseLargeAddress), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -540,6 +544,12 @@ public sealed class GameViewModel : ObservableObject
     public bool UseDInputTo8 { get => Has(Engines.DInputTo8); set => Take(Engines.DInputTo8, value); }
     public bool UseXidi { get => Has(Engines.Xidi); set => Take(Engines.Xidi, value); }
     public bool UseDxWnd { get => Has(Engines.DxWnd); set => Take(Engines.DxWnd, value); }
+    public bool UseDxWrapper { get => Has(Engines.DxWrapper); set { if (value != UseDxWrapper) Choice = Wrappers.Adjust(value ? Choice | Wrappers.DxWrapperFor(Analysis) : Choice & ~Engines.DxWrapper, Engines.DxWrapper); } }
+    // (one of four: a button that goes out says nothing, the one that comes on does)
+    public bool UseDxDirectDraw { get => Has(Engines.DxDirectDraw); set { if (value) Take(Engines.DxDirectDraw, true); } }
+    public bool UseDxDDrawCompat { get => Has(Engines.DxDDrawCompat); set { if (value) Take(Engines.DxDDrawCompat, true); } }
+    public bool UseDxDirect3D8 { get => Has(Engines.DxDirect3D8); set { if (value) Take(Engines.DxDirect3D8, true); } }
+    public bool UseDxDirect3D9 { get => Has(Engines.DxDirect3D9); set { if (value) Take(Engines.DxDirect3D9, true); } }
     public bool UseLargeAddress { get => Has(Engines.LargeAddress); set => Take(Engines.LargeAddress, value); }
 
     /// <summary>What only 32-bit games have: all but OpenAL Soft, Direct3D 9 and Xidi.</summary>
@@ -578,10 +588,12 @@ public sealed class GameViewModel : ObservableObject
             if (hit.Count == 0) return "";
             // (only this way round: the mod gets what is left over by Xidi)
             var xidi = UseXidi ? hit.Where(n => n.StartsWith("dinput", StringComparison.OrdinalIgnoreCase)).ToList() : [];
-            var idle = hit.Except(xidi).ToList();
+            var loader = UseDxWrapper ? hit.Intersect(Parts(State.Loaders), StringComparer.OrdinalIgnoreCase).ToList() : [];
+            var idle = hit.Except(xidi).Except(loader).ToList();
             var texts = new List<string>();
             if (idle.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. It may belong to a mod, which then does not work as long as the wrapper is set up. It is backed up and put back on removal.", string.Join(", ", idle)));
             if (xidi.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. Xidi takes its place and loads it itself, so that a mod can go on working. It is put back on removal.", string.Join(", ", xidi)));
+            if (loader.Count > 0) texts.Add(Texts.F("A mod loader (Ultimate ASI Loader) is in the folder as {0}. dxwrapper takes its place and loads the mods (.asi files) itself. The loader is put back on removal.", string.Join(", ", loader)));
             if (State.ReShade && UseDgVoodoo) texts.Add(Texts.T("ReShade works together with dgVoodoo 2 if you install it for “Direct3D 10/11/12” instead: that is what dgVoodoo 2 draws with."));
             return string.Join("\n\n", texts);
         }
@@ -734,7 +746,7 @@ public sealed class GameViewModel : ObservableObject
         _canWrite = null;
         if (resetChoice) ResetChoice();
         RaiseAll(nameof(Analysis), nameof(Reason), nameof(State), nameof(IsInstalled), nameof(Group), nameof(GroupOrder), nameof(BitsText), nameof(Status), nameof(Foreign), nameof(HasForeign), nameof(Folder), nameof(CanUseOpenAl), nameof(HasLastRun), nameof(Is32Bit), nameof(CanUseWrappers), nameof(CanUseLargeAddress), nameof(LargeAddressHelp), nameof(Seen),
-            nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd));
+            nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd), nameof(HasDxWrapper));
         await LookAsync();
     }
 

@@ -111,6 +111,7 @@ public sealed class ComponentViewModel : ObservableObject
         ComponentKind.DgVoodoo => Texts.T("Runs old graphics interfaces (Glide, DirectDraw, Direct3D up to 9) on Direct3D 11 and 12. Fetched unchanged from its author Dege, who does not allow passing it on inside other programs."),
         ComponentKind.DInputTo8 => Texts.T("Runs DirectInput 1 to 7 on DirectInput 8, against trouble with mouse, keyboard and controllers"),
         ComponentKind.DxWnd => Texts.T("Runs old fullscreen games in a window. Virus scanners report parts of its package: WiReWrap takes only the files a game needs, which none of them reported in version 2.06.16."),
+        ComponentKind.DxWrapper => Texts.T("Runs DirectDraw and Direct3D up to 8 on Direct3D 9, or corrects DirectDraw with DDrawCompat. Single virus scanners report its files, so it is downloaded only after asking."),
         _ => Texts.T("Makes Xbox controllers work properly in games with DirectInput or WinMM"),
     };
     public string Repository => ComponentStore.Site(Kind);
@@ -140,10 +141,22 @@ public sealed class ComponentViewModel : ObservableObject
         return Latest!;
     }
 
-    private const string CheckedDxWnd = "2.06.16";
+    private const string CheckedDxWnd = "2.06.16", CheckedDxWrapper = "1.10.8800.25";
 
-    /// <summary>Virus scanners report parts of DxWnd's package, so every version is downloaded only after asking.</summary>
-    private bool MayFetch(string version) => Kind != ComponentKind.DxWnd || _main.Ask(version == CheckedDxWnd
+    /// <summary>Virus scanners report parts of these two packages, so every version is downloaded only after asking.</summary>
+    private bool MayFetch(string version) => Kind switch
+    {
+        ComponentKind.DxWnd => MayFetchDxWnd(version),
+        ComponentKind.DxWrapper => MayFetchDxWrapper(version),
+        _ => true,
+    };
+
+    private bool MayFetchDxWrapper(string version) => _main.Ask(version == CheckedDxWrapper
+        ? Texts.T("Single virus scanners report files of dxwrapper. For version 1.10.8800.25, VirusTotal showed in December 2026: 1 of 69 scanners for each of the DLLs that WiReWrap takes, and 2 of 68 for the whole package because of one of them.\n\nThis is probably a false alarm: dxwrapper hooks into the running game and passes for a DLL of Windows, as some malware also does. Its source is public. WiReWrap has not proved that the files are harmless, and it changes nothing about your antivirus software.\n\nDo not use dxwrapper for games with online anti-cheat.\n\nDownload it?")
+        : Texts.F("Single virus scanners have reported files of dxwrapper before, probably by mistake: it hooks into the running game and passes for a DLL of Windows, as some malware also does.\n\nVersion {0} has not been looked at for WiReWrap. You can have the files checked at virustotal.com yourself. WiReWrap changes nothing about your antivirus software.\n\nDo not use dxwrapper for games with online anti-cheat.\n\nDownload this version?", version),
+        "dxwrapper", MessageBoxImage.Warning, false);
+
+    private bool MayFetchDxWnd(string version) => _main.Ask(version == CheckedDxWnd
         ? Texts.T("DxWnd hooks into the running game, as viruses also do. That is probably why SourceForge’s virus scan reports “multiple threats” in the package of version 2.06.16.\n\nWiReWrap takes only the files that a game needs from it: dxwnd.dll and the loaders for DirectDraw, Direct3D and OpenGL. For version 2.06.16, none of the roughly 70 scanners on VirusTotal reported these in December 2026. Two of them reported dxwnd.exe, which WiReWrap leaves out. WiReWrap changes nothing about your antivirus software.\n\nDo not use DxWnd for games with online anti-cheat.\n\nDownload it?")
         : Texts.F("DxWnd hooks into the running game, as viruses also do, and SourceForge’s virus scan has reported its package before.\n\nVersion {0} has not been checked for WiReWrap. Only version 2.06.16 was, and in it no scanner on VirusTotal reported the files that WiReWrap takes. You can have the new files checked at virustotal.com yourself. WiReWrap changes nothing about your antivirus software.\n\nDo not use DxWnd for games with online anti-cheat.\n\nDownload this version anyway?", version),
         "DxWnd", MessageBoxImage.Warning, false);

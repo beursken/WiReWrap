@@ -22,6 +22,7 @@ game that runs well worse:
 | Trouble with | What can be set up |
 |---|---|
 | Graphics: Glide, DirectDraw, Direct3D up to 9 | [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2), with its main options. On rendering errors, first try the virtual GeForce 9800 GT with suitable video memory |
+| The same up to Direct3D 9, if dgVoodoo 2 does not help | [dxwrapper](https://github.com/elishacloud/dxwrapper), with its main options and DDrawCompat built in, only after asking |
 | Mouse, keyboard, controllers in DirectInput 1 to 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
 | Xbox controllers in DirectInput or WinMM | [Xidi](https://github.com/samuelgr/Xidi), with its main options; needs Microsoft's Visual C++ runtime, which WiReWrap can download from Microsoft |
 | Fullscreen only, or running too fast | [DxWnd](https://sourceforge.net/projects/dxwnd/), with its main options, only after asking (experimental) |
@@ -69,7 +70,7 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 
 | Already in the folder | What WiReWrap does |
 |---|---|
-| [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), which loads many mods | It stays. The wrapper goes behind it as `<name>Hooked.dll`, and both work. Exceptions: DxWnd, and reAL with its `winmm.dll` |
+| [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), which loads many mods | It stays. The wrapper goes behind it as `<name>Hooked.dll`, and both work. Exceptions: dxwrapper, which takes its place and loads `.asi` mods itself, DxWnd, and reAL with its `winmm.dll` |
 | Another `dinput.dll` or `dinput8.dll`, when you set up Xidi | Xidi takes its place and loads it (`[Import]` in `Xidi.ini`) |
 | `dinput8.dll`, when you set up dinputto8 | It stays; dinputto8 loads it by itself |
 | ReShade, when you set up dgVoodoo 2 | It is backed up and rests. Install ReShade for “Direct3D 10/11/12”, then both work |
@@ -82,7 +83,7 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 | Downloaded components, logs of OpenAL Soft, errors of WiReWrap (`WiReWrap.log`), the last report and the program's settings | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, all games | `%APPDATA%\reAL\reAL.ini` (the same file `reALcfg.exe` uses) |
 | OpenAL Soft, all games | `%APPDATA%\alsoft.ini` |
-| A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini` and `dxwnd.dxw` next to its program file |
+| A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw` and `dxwrapper.ini` next to its program file |
 | Backups | `*.reAL-backup` and `*.WiReWrap-backup` in the game's folder |
 
 The environment variable `WIREWRAP_HOME` moves everything that does not belong to a game into a folder of its own.
@@ -110,6 +111,18 @@ threats” in the package of version 2.06.16. In December 2026, VirusTotal showe
 WiReWrap takes only the files in the first two rows, which is what DxWnd's own “Proxy” menu puts beside a game, and only
 after asking. The program, the video codecs and the other tools in the package are left out. No scan proves that a file is
 harmless. Newer versions have not been looked at; WiReWrap says so before it downloads one.
+
+dxwrapper also changes the running game from inside, and its loader passes for a DLL of Windows, as some malware does. In
+December 2026, VirusTotal showed for version 1.10.8800.25:
+
+| File | Scanners reporting it |
+|---|---|
+| `dxwrapper.dll` | 1 of 69 (Cynet) |
+| Loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll`, all the same file | 1 of 69 (Cynet) |
+| The whole package | 2 of 68 (Skyhigh and Trellix, which take the loader for the malware PDFSIDER) |
+
+These are probably false alarms, but that is not proved. WiReWrap takes only the files in the first two rows, and only
+after asking.
 
 In a folder where the game may not write, such as Program Files, DxWnd may stay without effect: its loader creates a
 temporary file there first. WiReWrap points this out where you tick DxWnd.
