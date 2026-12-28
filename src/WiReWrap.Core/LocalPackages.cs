@@ -1,0 +1,210 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace WiReWrap.Core;
+
+/// <summary>
+/// Files of a project that the user already has. They lie unpacked in a folder of WiReWrap's own until they are kept or
+/// this is disposed of.
+/// </summary>
+/// <param name="Source">The package, or the folder in which the files were found.</param>
+/// <param name="Sha256">The checksum of the package; a folder has none.</param>
+/// <param name="Version">What the files themselves say, or null.</param>
+public sealed record LocalPackage(ComponentKind Kind, string Source, string? Sha256, string? Version, string Folder) : IDisposable
+{
+    public void Dispose()
+    {
+        if (Directory.Exists(Folder)) ErrorLog.TryDelete(Folder);
+    }
+}
+
+/// <summary>What became of the look for a package in the project's releases.</summary>
+/// <param name="Release">The release it belongs to, unchanged, or null.</param>
+/// <param name="IsChanged">The project names another checksum for this version.</param>
+public sealed record Origin(Release? Release, bool IsChanged = false);
+
+public sealed partial class ComponentStore
+{
+    private const long MaxPackage = 256 << 20;
+
+    [GeneratedRegex(@"\d+([._]\d+)+")] private static partial Regex VersionNumber();
+
+    public static bool IsPackage(string file) => Path.GetExtension(file).ToLowerInvariant() is ".zip" or ".rar";
+
+    /// <summary>
+    /// Finds the projects in a package, or in a folder that holds packages or unpacked files. They are told by what is
+    /// in them, so names do not matter. An addition is known by its checksum and is kept at once.
+    /// </summary>
+    public async Task<(IReadOnlyList<LocalPackage> Packages, IReadOnlyList<ExtraKind> Extras)> OpenAsync(string path, CancellationToken stop = default)
+    {
+        var (packages, extras) = (new List<LocalPackage>(), new List<ExtraKind>());
+        try
+        {
+            if (!Directory.Exists(path)) await OpenFileAsync(path);
+            else
+            {
+                foreach (var file in Directory.EnumerateFiles(path).Where(f => IsPackage(f) && IsKnown(Path.GetFileName(f)))) await OpenFileAsync(file);
+                // (not the whole disk: the unpacked files lie where the user points to, or a little below)
+                var files = Directory.EnumerateFiles(path, "*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 6 })
+                    .Select(f => { stop.ThrowIfCancellationRequested(); return Path.GetRelativePath(path, f).Replace('\\', '/'); }).ToList();
+                foreach (var (kind, top, found) in Find(files))
+                    Add(kind, Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(path, top))), null, temp => CopyAll(found, temp, (from, to) => Guard(Path.GetFileName(to), () => File.Copy(Path.Combine(path, from), to))));
+            }
+            return (packages, extras);
+        }
+        catch
+        {
+            foreach (var p in packages) p.Dispose();
+            throw;
+        }
+
+        async Task OpenFileAsync(string file)
+        {
+            var name = Path.GetFileName(file);
+            if (new FileInfo(file).Length > MaxPackage) return;
+            using var data = new MemoryStream(await File.ReadAllBytesAsync(file, stop));
+            var sha = Convert.ToHexString(SHA256.HashData(data));
+            data.Position = 0;
+            if (Extra.WithChecksum(sha) is { } extra)
+            {
+                Unpack(extra, data);
+                extras.Add(extra);
+            }
+            else if (Path.GetExtension(name).Equals(".rar", StringComparison.OrdinalIgnoreCase)) Add(ComponentKind.DxWnd, file, sha, temp => UnpackRar(ComponentKind.DxWnd, data, temp));
+            else if (Of(ComponentKind.DInputTo8).IsAsset(name)) Add(ComponentKind.DInputTo8, file, sha, temp => Guard(name, () => File.WriteAllBytes(Path.Combine(temp, name), data.ToArray())));
+            else if (IsPackage(name))
+            {
+                try
+                {
+                    using var zip = new ZipArchive(data, ZipArchiveMode.Read);
+                    var entries = zip.Entries.GroupBy(e => e.FullName.Replace('\\', '/')).ToDictionary(g => g.Key, g => g.First());
+                    foreach (var (kind, _, found) in Find([.. entries.Keys]))
+                        if (found.Sum(f => entries[f.From].Length) <= MaxPackage) Add(kind, file, sha, temp => CopyAll(found, temp, (from, to) => Extract(entries[from], to)));
+                }
+                catch (InvalidDataException e) { throw new UserException(Texts.F("{0} is damaged or no ZIP file.", name), e); }
+            }
+        }
+
+        void Add(ComponentKind kind, string source, string? sha, Action<string> unpack)
+        {
+            stop.ThrowIfCancellationRequested();
+            var temp = NewFolder();
+            var isTaken = false;
+            try
+            {
+                unpack(temp);
+                if (!Recognise(kind, temp, Path.GetFileName(source), out var version)) return;
+                packages.Add(new LocalPackage(kind, source, sha, version, temp));
+                isTaken = true;
+            }
+            finally { if (!isTaken) ErrorLog.TryDelete(temp); }
+        }
+    }
+
+    private static bool IsKnown(string name) => Extra.IsPackageName(name) || Enum.GetValues<ComponentKind>().Any(k => Of(k).IsAsset(name));
+
+    private static void CopyAll(IEnumerable<(string From, string To)> files, string folder, Action<string, string> copy)
+    {
+        foreach (var (from, to) in files)
+        {
+            var target = Path.Combine(folder, to);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            copy(from, target);
+        }
+    }
+
+    /// <summary>The projects among these files, with the folder each begins in and where its files go.</summary>
+    internal static IEnumerable<(ComponentKind Kind, string Top, IReadOnlyList<(string From, string To)> Files)> Find(IReadOnlyList<string> entries)
+    {
+        foreach (var kind in Enum.GetValues<ComponentKind>())
+        {
+            var needed = Of(kind).Needed;
+            var tops = new HashSet<string>();
+            foreach (var e in entries.Where(e => e.EndsWith(Path.GetFileName(needed[0]), StringComparison.OrdinalIgnoreCase)))
+            {
+                var at = 0;
+                do
+                {
+                    if (needed[0].Equals(Place(kind, e[at..]), StringComparison.OrdinalIgnoreCase)) tops.Add(e[..at]);
+                    at = e.IndexOf('/', at) + 1;
+                } while (at > 0);
+            }
+            foreach (var top in tops)
+            {
+                var files = entries.Where(e => e.StartsWith(top, StringComparison.Ordinal)).Select(e => (From: e, To: Place(kind, e[top.Length..])!)).Where(f => f.To is not null).DistinctBy(f => f.To, StringComparer.OrdinalIgnoreCase).ToList();
+                if (needed.All(n => files.Any(f => f.To.Equals(n, StringComparison.OrdinalIgnoreCase)))) yield return (kind, top, files);
+            }
+        }
+    }
+
+    /// <summary>The same as <see cref="Wanted"/> for a path that begins inside the folder some packages have around their files.</summary>
+    private static string? Place(ComponentKind kind, string path) =>
+        Wanted(kind, kind is ComponentKind.Real or ComponentKind.OpenAlSoft or ComponentKind.Xidi ? "top/" + path : path);
+
+    /// <summary>Whether the files are the project's by what they say about themselves. Many a DLL has the name of one of Windows.</summary>
+    private static bool Recognise(ComponentKind kind, string folder, string name, out string? version)
+    {
+        var file = Path.Combine(folder, Of(kind).Needed[0]);
+        var info = FileVersionInfo.GetVersionInfo(file);
+        var text = kind switch
+        {
+            ComponentKind.Real => FileMarks.RealVersion(file),
+            ComponentKind.OpenAlSoft => FileMarks.OpenAlSoftVersion(file),
+            // (its version number is that of the DirectX file it replaces)
+            ComponentKind.DgVoodoo when info.ProductName == "dgVoodoo" => info.FileDescription,
+            ComponentKind.DInputTo8 when info.ProductName?.StartsWith("DirectInput1-7 to 8", StringComparison.Ordinal) == true => info.FileVersion,
+            ComponentKind.Xidi when info.ProductName == "Xidi" => info.FileVersion,
+            ComponentKind.DxWrapper when info.FileDescription?.StartsWith("Wraps or hooks DirectX", StringComparison.Ordinal) == true => info.FileVersion,
+            // (says nothing about itself, but nothing else comes with these files)
+            ComponentKind.DxWnd => "",
+            _ => null,
+        };
+        version = VersionIn(text) ?? (DxWndRar().IsMatch(name) ? DxWndVersion(name) : VersionIn(name));
+        return text is not null;
+    }
+
+    private static string? VersionIn(string? text) => VersionNumber().Match(text ?? "") is { Success: true } m ? m.Value.Replace('_', '.') : null;
+
+    /// <summary>Looks for the package in the project's releases, older ones too. GitHub names checksums since mid-2025.</summary>
+    public async Task<Origin> FindOriginAsync(LocalPackage package, CancellationToken stop = default)
+    {
+        if (package.Sha256 is not { } sha) return new(null);
+        List<Release> releases;
+        if (package.Kind == ComponentKind.DxWnd) releases = [await GetLatestAsync(package.Kind, stop)];
+        else
+            releases = [.. (await AskAsync<GhRelease[]>($"https://api.github.com/repos/{Repository(package.Kind)}/releases?per_page=100", stop) ?? [])
+                .Where(r => r is { IsPrerelease: false, Tag: not null, Assets: not null } && r.Assets.Any(a => Of(package.Kind).IsAsset(a.Name))).Select(r => Pick(package.Kind, r))];
+        return releases.Find(r => sha.Equals(r.Sha256, StringComparison.OrdinalIgnoreCase)) is { } own ? new(own)
+            : new(null, IsChanged: releases.Exists(r => r.Sha256 is not null && r.Version == package.Version));
+    }
+
+    /// <summary>Keeps the files as if they had been downloaded.</summary>
+    /// <param name="release">The release they belong to, or null if that is not known.</param>
+    public async Task KeepAsync(LocalPackage package, Release? release, CancellationToken stop = default)
+    {
+        release ??= new Release(package.Version ?? throw new UserException(Texts.F("It cannot be told which version of {0} this is.", NameOf(package.Kind))), Path.GetFileName(package.Source), "", package.Sha256, default, "", "");
+        await File.WriteAllTextAsync(Path.Combine(package.Folder, "release.json"), JsonSerializer.Serialize(release with { Source = package.Source }), stop);
+        await MoveAsync(package.Kind, package.Folder, Path.Combine(Root(package.Kind), release.Version), stop);
+    }
+
+    /// <summary>reAL's winmm.dll from where the user had the package, if it is still there.</summary>
+    private static async Task<bool> TakeWinmmAsync(Release release, string to, CancellationToken stop)
+    {
+        if (release.Source is not { } source) return false;
+        if (Path.Combine(source, "winmm.dll") is var unpacked && File.Exists(unpacked))
+        {
+            if (FileMarks.RealVersion(unpacked) is null) return false;
+            Guard("winmm.dll", () => File.Copy(unpacked, to, true));
+            return true;
+        }
+        if (!File.Exists(source)) return false;
+        using var data = new MemoryStream(await File.ReadAllBytesAsync(source, stop));
+        if (!Convert.ToHexString(SHA256.HashData(data)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase)) return false;
+        data.Position = 0;
+        ExtractWinmm(data, to);
+        return true;
+    }
+}

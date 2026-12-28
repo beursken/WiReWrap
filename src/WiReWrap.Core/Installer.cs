@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace WiReWrap.Core;
@@ -237,7 +238,7 @@ public static class Installer
         var known = manifest.TryGetValue(name, out var entry) && (entry.Engine & Engines.Marks) != 0;
         if (!known && request.Marks == 0) return;
         var file = File.ReadAllBytes(request.Exe);
-        var now = Hash(file);
+        var (before, now) = (file.ToArray(), Hash(file));
         // (else an update has replaced the program file: there is nothing left to undo)
         if (known && now == entry!.Sha256)
         {
@@ -261,28 +262,32 @@ public static class Installer
             manifest[name] = marked;
             WriteManifest(dir, manifest);
         }
-        if (Hash(file) != now) Overwrite(request.Exe, file);
+        if (Hash(file) != now) Overwrite(request.Exe, before, file);
         if (marked is null) manifest.Remove(name);
         else manifest[name] = marked;
         WriteManifest(dir, manifest);
     }
 
-    private static void Overwrite(string path, byte[] data)
+    /// <summary>Writes only the few bytes that differ, in place: the file keeps its rights, and there is no moment in which half of it is missing.</summary>
+    private static void Overwrite(string path, byte[] before, byte[] after)
     {
+        var from = before.AsSpan().CommonPrefixLength(after);
+        var to = after.Length;
+        while (to > from && before[to - 1] == after[to - 1]) to--;
         Unlock(path);
-        // in place, so that the file keeps its rights
         using var s = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
-        s.Write(data);
+        s.Position = from;
+        s.Write(after, from, to - from);
     }
 
     private static void Put(Slot s)
     {
         var backup = s.Path + s.Backup;
         var temp = s.Path + ".WiReWrap-new";
-        File.WriteAllBytes(temp, s.Data!);
         var setAside = false;
         try
         {
+            File.WriteAllBytes(temp, s.Data!);
             if (File.Exists(s.Path))
             {
                 Unlock(s.Path);
@@ -336,7 +341,12 @@ public static class Installer
     internal static void WriteWhole(string file, string text)
     {
         var temp = file + ".new";
-        File.WriteAllText(temp, text);
+        using (var s = new FileStream(temp, FileMode.Create, FileAccess.Write))
+        {
+            s.Write(Encoding.UTF8.GetBytes(text));
+            // (else the new name may reach the disk before what is in the file)
+            s.Flush(true);
+        }
         File.Move(temp, file, true);
     }
 

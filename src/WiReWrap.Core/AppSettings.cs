@@ -54,20 +54,30 @@ public sealed class AppSettings
         {
             if (!File.Exists(paths.StateFile)) return new();
             try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(paths.StateFile)) ?? throw new JsonException(); }
-            catch (JsonException)
+            catch (JsonException e)
             {
+                ErrorLog.Note(e, "Reading the settings");
                 var aside = Path.Combine(paths.DataDir, "settings-damaged.json");
                 File.Move(paths.StateFile, aside, true);
                 return new() { SetAside = aside };
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new() { IsUnreadable = true }; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Note(e, "Reading the settings");
+            return new() { IsUnreadable = true };
+        }
     }
 
-    public void Save(AppPaths paths)
+    public void Save(AppPaths paths) => Write(paths, ToJson());
+
+    /// <summary>What <see cref="Write"/> puts into the file, so that this can be done on another thread.</summary>
+    public string ToJson() => JsonSerializer.Serialize(this, Json);
+
+    public void Write(AppPaths paths, string json)
     {
         if (IsUnreadable) return;
         Directory.CreateDirectory(paths.DataDir);
-        Installer.WriteWhole(paths.StateFile, JsonSerializer.Serialize(this, Json));
+        Installer.WriteWhole(paths.StateFile, json);
     }
 }

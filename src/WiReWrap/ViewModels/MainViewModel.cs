@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Windows;
 using System.Windows.Input;
 using WiReWrap.Core;
 
@@ -66,7 +65,7 @@ public sealed class MainViewModel : ObservableObject
             if (value is null || value.Code == Texts.Current.Code) return;
             Texts.Current.Use(value.Code);
             Settings.Language = value.Code;
-            Settings.Save(Paths);
+            SaveSettings();
             DropMessage();
             foreach (var p in OptionPages) p.RefreshTexts();
             Games.RefreshTexts();
@@ -121,12 +120,24 @@ public sealed class MainViewModel : ObservableObject
     public void Fail(Exception e, string during)
     {
         ErrorLog.Write(Paths, e, during);
-        Tell(e.Message, true);
+        Tell(TextOf(e), true);
     }
+
+    public string TextOf(Exception e) => Trouble.TextOf(e, ErrorLog.FileOf(Paths));
 
     private void DropMessage()
     {
         if (!IsError) Message = null;
+    }
+
+    public bool CanDrop => Games.Job.IsIdle && Updates.Job.IsIdle;
+
+    /// <summary>What was dragged into the window: wrappers on their page, or packages, which are no games anywhere.</summary>
+    public Task DropAsync(IReadOnlyList<string> files)
+    {
+        if (ShownPage != Page.Updates && !files.All(ComponentStore.IsPackage)) return Games.DropAsync(files);
+        ShownPage = Page.Updates;
+        return Updates.TakeAsync(files);
     }
 
     public Func<Question, bool> Ask { get; set; } = QuestionWindow.Ask;
@@ -138,10 +149,8 @@ public sealed class MainViewModel : ObservableObject
     public async void Open(string target)
     {
         try { await Task.Run(() => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose()); }
-        catch (Win32Exception e)
-        {
-            if (e.NativeErrorCode != Elevation.Declined) Tell(Texts.F("{0} could not be opened: {1}", target, ReasonOf(e)), true);
-        }
+        catch (Win32Exception e) when (e.NativeErrorCode == Elevation.Declined) { }
+        catch (Win32Exception e) { Fail(new UserException(Texts.F("{0} could not be opened: {1}", target, ReasonOf(e)), e), "Opening"); }
     }
 
     // ---------------------------------------------------------------- shared by the jobs
@@ -154,6 +163,23 @@ public sealed class MainViewModel : ObservableObject
         await _writing.WaitAsync();
         try { await Task.Run(work); }
         finally { _writing.Release(); }
+    }
+
+    private string? _unsaved;
+
+    /// <summary>Saves what the program remembers, as it is now. The window does not wait for the disk.</summary>
+    public async void SaveSettings()
+    {
+        _unsaved = Settings.ToJson();
+        try
+        {
+            await WriteAsync(() =>
+            {
+                // (of several in a row, the first one writes what is newest)
+                if (Interlocked.Exchange(ref _unsaved, null) is { } json) Settings.Write(Paths, json);
+            });
+        }
+        catch (Exception e) { Fail(new UserException(Texts.F("The settings of WiReWrap could not be saved. {0}", TextOf(e)), e), "Saving the settings"); }
     }
 
     public bool IsWriting => _writing.CurrentCount == 0;

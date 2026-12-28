@@ -32,14 +32,14 @@ public partial class MainWindow
     protected override void OnDragOver(DragEventArgs e)
     {
         base.OnDragOver(e);
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) && DataContext is MainViewModel { Games.Job.IsIdle: true } ? DragDropEffects.Link : DragDropEffects.None;
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) && DataContext is MainViewModel { CanDrop: true } ? DragDropEffects.Link : DragDropEffects.None;
         e.Handled = true;
     }
 
     protected override void OnDrop(DragEventArgs e)
     {
         base.OnDrop(e);
-        if (DataContext is MainViewModel main && e.Data.GetData(DataFormats.FileDrop) is string[] files) _ = main.Games.DropAsync(files);
+        if (DataContext is MainViewModel main && e.Data.GetData(DataFormats.FileDrop) is string[] files) main.DropAsync(files).Go();
     }
 
     /// <summary>Files that are being changed are finished before the program ends.</summary>

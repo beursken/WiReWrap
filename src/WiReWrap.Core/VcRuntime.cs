@@ -57,11 +57,7 @@ public static class VcRuntime
         {
             throw new UserException(Texts.T("The installation of the Visual C++ runtime was cancelled."), e);
         }
-        finally
-        {
-            try { Directory.Delete(dir, true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        }
+        finally { ErrorLog.TryDelete(dir); }
     }
 
     /// <summary>Whether Windows has to be restarted after this exit code, or null if it did not go well.</summary>

@@ -5,8 +5,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
 
@@ -27,9 +27,16 @@ public sealed record Extra(ExtraKind Kind, string Version, string Url, string Sh
     ];
 
     public static Extra Of(ExtraKind kind) => All.First(e => e.Kind == kind);
+    public static ExtraKind? WithChecksum(string sha256) => All.FirstOrDefault(e => e.Sha256.Equals(sha256, StringComparison.OrdinalIgnoreCase))?.Kind;
+    public static bool IsPackageName(string name) => All.Any(e => e.PackageName.Equals(name, StringComparison.OrdinalIgnoreCase));
+    public string PackageName => Path.GetFileName(Url);
 }
 
-public sealed record Release(string Version, string AssetName, string Url, string? Sha256, DateTimeOffset Published, string Notes, string Page);
+public sealed record Release(string Version, string AssetName, string Url, string? Sha256, DateTimeOffset Published, string Notes, string Page)
+{
+    /// <summary>The user's own package or folder that it was taken from instead of being downloaded.</summary>
+    public string? Source { get; init; }
+}
 
 /// <summary>Trouble the user can do something about: the text is shown as it is.</summary>
 public sealed class UserException(string message, Exception? inner = null) : Exception(message, inner);
@@ -91,9 +98,13 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     public string RealWinmm => Path.Combine(Need(ComponentKind.Real), "winmm.dll");
     public string OpenAlSoft(Bits bits) => Path.Combine(Need(ComponentKind.OpenAlSoft), bits == Bits.X64 ? "Win64" : "Win32", "soft_oal.dll");
 
-    /// <summary>dgVoodoo's own settings file with its explanations, where a game's begins.</summary>
-    public string? DxWrapperIni => Folder(ComponentKind.DxWrapper) is { } f ? Path.Combine(f, "dxwrapper.ini") : null;
-    public string? DgVoodooConf => Folder(ComponentKind.DgVoodoo) is { } f ? Path.Combine(f, "dgVoodoo.conf") : null;
+    /// <summary>A project's own settings file with its explanations, where a game's begins. Not every project has one.</summary>
+    public string? Template(ComponentKind kind) => Folder(kind) is not { } folder ? null : kind switch
+    {
+        ComponentKind.DgVoodoo => Path.Combine(folder, "dgVoodoo.conf"),
+        ComponentKind.DxWrapper => Path.Combine(folder, "dxwrapper.ini"),
+        _ => null,
+    };
 
     public IEnumerable<string> ExtraFiles(ExtraKind kind) => Extra.Of(kind).Files.Select(f => Path.Combine(ExtraDir(kind), f));
     private string ExtraDir(ExtraKind kind) => Path.Combine(paths.ComponentsDir, "extras", Extra.Of(kind).Sha256[..12]);
@@ -105,20 +116,21 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
 
     public async Task<Release> GetLatestAsync(ComponentKind kind, CancellationToken stop = default)
     {
-        if (kind == ComponentKind.DxWnd)
-        {
-            using var sf = await SendAsync($"https://sourceforge.net/projects/{Repository(kind)}/best_release.json", stop, whole: true);
-            return PickDxWnd(await JsonSerializer.DeserializeAsync<SfAnswer>(await sf.Content.ReadAsStreamAsync(stop), cancellationToken: stop));
-        }
+        if (kind == ComponentKind.DxWnd) return PickDxWnd(await AskAsync<SfAnswer>($"https://sourceforge.net/projects/{Repository(kind)}/best_release.json", stop));
         // (GitHub leaves drafts and prereleases out here, so OpenAL Soft's nightly builds are never offered)
         return Pick(kind, await AskGitHubAsync(Repository(kind), stop));
     }
 
-    private async Task<GhRelease> AskGitHubAsync(string repository, CancellationToken stop)
+    private async Task<GhRelease> AskGitHubAsync(string repository, CancellationToken stop) =>
+        await AskAsync<GhRelease>($"https://api.github.com/repos/{repository}/releases/latest", stop) is { Tag: not null, Assets: not null } answer
+            ? answer : throw new UserException(Texts.T("GitHub gave an empty answer."));
+
+    private async Task<T?> AskAsync<T>(string url, CancellationToken stop)
     {
-        using var r = await SendAsync($"https://api.github.com/repos/{repository}/releases/latest", stop, whole: true);
-        return await JsonSerializer.DeserializeAsync<GhRelease>(await r.Content.ReadAsStreamAsync(stop), cancellationToken: stop)
-               ?? throw new UserException(Texts.T("GitHub gave an empty answer."));
+        using var r = await SendAsync(url, stop, whole: true);
+        try { return await JsonSerializer.DeserializeAsync<T>(await r.Content.ReadAsStreamAsync(stop), cancellationToken: stop); }
+        // (the sign-in page of a hotel, say, answers for everybody)
+        catch (JsonException e) { throw new UserException(Texts.F("{0} gave an answer that cannot be read. Does this network ask you to sign in first?", HostOf(url)), e); }
     }
 
     /// <summary>The newest version of WiReWrap itself, in the variant that is running.</summary>
@@ -142,12 +154,16 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
 
     internal static Release PickDxWnd(SfAnswer? answer)
     {
-        if (answer?.Release is not { } r || r.File.Split('/')[^1] is var name && !DxWndRar().IsMatch(name) || !(r.Sha256 is { Length: 64 } sha && sha.All(char.IsAsciiHexDigit))
+        if (answer?.Release is not { File: not null, Url: not null } r || r.File.Split('/')[^1] is var name && !DxWndRar().IsMatch(name) || !(r.Sha256 is { Length: 64 } sha && sha.All(char.IsAsciiHexDigit))
             || !r.Url.StartsWith("https://sourceforge.net/projects/dxwnd/files/", StringComparison.Ordinal))
             throw new UserException(Texts.T("SourceForge offers no suitable package of DxWnd at the moment."));
-        var m = DxWndRar().Match(name);
-        var version = $"{m.Groups[1].Value}.{m.Groups[2].Value}.{m.Groups[3].Value}{m.Groups[4].Value.Replace("_fx", ".")}";
-        return new Release(version, name, r.Url, sha, DateTimeOffset.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d) ? d : default, "", "https://" + Site(ComponentKind.DxWnd));
+        return new Release(DxWndVersion(name), name, r.Url, sha, DateTimeOffset.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d) ? d : default, "", "https://" + Site(ComponentKind.DxWnd));
+    }
+
+    private static string DxWndVersion(string package)
+    {
+        var m = DxWndRar().Match(package);
+        return $"{m.Groups[1].Value}.{m.Groups[2].Value}.{m.Groups[3].Value}{m.Groups[4].Value.Replace("_fx", ".")}";
     }
 
     internal static Release Pick(ComponentKind kind, GhRelease gh) => Pick(Repository(kind), Of(kind).IsAsset, gh);
@@ -175,20 +191,17 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         // (what is fetched from the same package later on must at least be the same package)
         release = release with { Sha256 = release.Sha256 ?? Convert.ToHexString(SHA256.HashData(data.GetBuffer().AsSpan(0, (int)data.Length))) };
         var target = Path.Combine(Root(kind), release.Version);
-        // (a folder of its own: WiReWrap may be open twice, and both fetch the same)
-        var temp = Path.Combine(paths.ComponentsDir, ".new", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(temp);
+        var temp = NewFolder();
         try
         {
             await Task.Run(() => Unpack(kind, release, data, temp), stop);
             await MoveAsync(kind, temp, target, stop);
         }
-        finally
-        {
-            try { if (Directory.Exists(temp)) Directory.Delete(temp, true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        }
+        finally { ErrorLog.TryDelete(temp); }
     }
+
+    /// <summary>A folder of its own for what is not complete yet: WiReWrap may be open twice, and both fetch the same.</summary>
+    private string NewFolder() => Directory.CreateDirectory(Path.Combine(paths.ComponentsDir, ".new", Guid.NewGuid().ToString("N"))).FullName;
 
     /// <summary>
     /// Deletes all versions but the newest, and what an interrupted download has left. What is in use stays for the
@@ -200,9 +213,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         var old = temp.Exists ? temp.EnumerateDirectories().Where(d => d.CreationTimeUtc < DateTime.UtcNow.AddDays(-1)).ToList() : [];
         foreach (var kind in Enum.GetValues<ComponentKind>())
             if (InstalledVersion(kind) is { } newest) old.AddRange(new DirectoryInfo(Root(kind)).EnumerateDirectories().Where(d => d.Name != newest));
-        foreach (var d in old)
-            try { d.Delete(true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        foreach (var d in old) ErrorLog.TryDelete(d.FullName);
     }
 
     /// <summary>
@@ -275,19 +286,33 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         var file = Path.Combine(dir, "winmm.dll");
         if (File.Exists(file) && FileMarks.RealVersion(file) is not null) return;
         var release = JsonSerializer.Deserialize<Release>(await File.ReadAllTextAsync(Path.Combine(dir, "release.json"), stop))!;
-        if (release.Sha256 is null) throw Unverified(release);
-        using var zip = new ZipArchive(await FetchAsync(release.Url, release.AssetName, release.Sha256, null, stop), ZipArchiveMode.Read);
-        var entry = zip.Entries.FirstOrDefault(e => e.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase))
-                    ?? throw new UserException(Texts.T("This reAL package contains no winmm.dll."));
-        Extract(entry, file);
+        if (!await TakeWinmmAsync(release, file, stop))
+        {
+            if (release.Url.Length == 0) throw new UserException(Texts.F("reAL was taken from {0}, and its winmm.dll is not there (any more). Please take reAL over again, or download it.", release.Source!));
+            if (release.Sha256 is null) throw Unverified(release);
+            using var data = await FetchAsync(release.Url, release.AssetName, release.Sha256, null, stop);
+            ExtractWinmm(data, file);
+        }
         if (FileMarks.RealVersion(file) is null) throw Blocked("winmm.dll", null);
+    }
+
+    private static void ExtractWinmm(MemoryStream package, string to)
+    {
+        using var zip = new ZipArchive(package, ZipArchiveMode.Read);
+        Extract(zip.Entries.FirstOrDefault(e => e.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase)) ?? throw new UserException(Texts.T("This reAL package contains no winmm.dll.")), to);
     }
 
     public async Task EnsureExtraAsync(ExtraKind kind, IProgress<double>? progress = null, CancellationToken stop = default)
     {
         if (ExtraFiles(kind).All(File.Exists)) return;
         var x = Extra.Of(kind);
-        using var zip = new ZipArchive(await FetchAsync(x.Url, Path.GetFileName(x.Url), x.Sha256, progress, stop), ZipArchiveMode.Read);
+        using var data = await FetchAsync(x.Url, x.PackageName, x.Sha256, progress, stop);
+        Unpack(kind, data);
+    }
+
+    private void Unpack(ExtraKind kind, MemoryStream data)
+    {
+        using var zip = new ZipArchive(data, ZipArchiveMode.Read);
         Directory.CreateDirectory(ExtraDir(kind));
         foreach (var f in ExtraFiles(kind))
             Extract(zip.Entries.First(e => e.Name.Equals(Path.GetFileName(f), StringComparison.OrdinalIgnoreCase)), f);
@@ -315,12 +340,15 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     internal static string? Wanted(ComponentKind kind, string entry)
     {
         var parts = entry.Split('/', '\\');
-        if (parts[^1].Length == 0 || parts.Contains("..")) return null;
+        // (nothing that would lead out of the folder: "..", or a drive)
+        if (parts[^1].Length == 0 || parts.Any(p => p == ".." || p.Contains(':'))) return null;
         // (the control panel stays out: virus scanners take it for malware time and again, and the settings are shown here)
         if (kind == ComponentKind.DgVoodoo)
             return parts is ["MS", "x86" or "x64", _] or ["3Dfx", "x86", _] or ["dgVoodoo.conf"] ? Path.Combine(parts) : null;
         if (kind == ComponentKind.DxWrapper)
             return parts is ["Stub", "ddraw.dll" or "d3d8.dll" or "d3d9.dll"] or ["dxwrapper.dll" or "dxwrapper.ini" or "License.txt"] ? Path.Combine(parts) : null;
+        if (kind is ComponentKind.DxWnd or ComponentKind.DInputTo8)
+            return Of(kind).Needed.FirstOrDefault(n => n.Equals(string.Join('\\', parts), StringComparison.OrdinalIgnoreCase));
         if (parts.Length < 2) return null;
         var rel = string.Join('/', parts.Skip(1));
         if (kind == ComponentKind.Real)
@@ -398,7 +426,10 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     internal sealed record GhRelease(
         [property: JsonPropertyName("tag_name")] string Tag, [property: JsonPropertyName("html_url")] string Page,
         [property: JsonPropertyName("published_at")] DateTimeOffset Published, [property: JsonPropertyName("body")] string? Body,
-        [property: JsonPropertyName("assets")] GhAsset[] Assets);
+        [property: JsonPropertyName("assets")] GhAsset[] Assets)
+    {
+        [JsonPropertyName("prerelease")] public bool IsPrerelease { get; init; }
+    }
 
     internal sealed record GhAsset(
         [property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("browser_download_url")] string Url,

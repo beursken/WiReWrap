@@ -1,10 +1,26 @@
+using System.IO.Compression;
 using System.Net;
 
 namespace WiReWrap.Tests;
 
-/// <summary>Stands in for the net: every address gets the answer the test gives.</summary>
-internal sealed class Fake(Func<string, byte[]> get) : HttpMessageHandler
+/// <summary>Stands in for the net: an address gets the answer the test gives, or is not found.</summary>
+internal sealed class Fake(Func<string, byte[]?> get) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken stop) =>
-        Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(get(r.RequestUri!.ToString())) });
+        Task.FromResult(get(r.RequestUri!.ToString()) is { } answer ? new HttpResponseMessage { Content = new ByteArrayContent(answer) } : new HttpResponseMessage(HttpStatusCode.NotFound));
+
+    /// <summary>A package in which every file has the same content.</summary>
+    public static byte[] Zip(ReadOnlySpan<byte> content, params string[] names)
+    {
+        var package = new MemoryStream();
+        using (var zip = new ZipArchive(package, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var name in names)
+            {
+                using var file = zip.CreateEntry(name).Open();
+                file.Write(content);
+            }
+        }
+        return package.ToArray();
+    }
 }

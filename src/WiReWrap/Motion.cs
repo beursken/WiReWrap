@@ -36,14 +36,15 @@ public static class Motion
         var move = new TranslateTransform();
         element.RenderTransform = move;
         move.BeginAnimation(TranslateTransform.YProperty, FromTo(24, 0, 167, new KeySpline(0, 0, 0, 1)));
-        element.BeginAnimation(UIElement.OpacityProperty, FromTo(0, 1, 83, new KeySpline()));
+        FadeIn(element);
     }
 
     private static void OnFade(DependencyObject o, DependencyPropertyChangedEventArgs e)
     {
-        if (e.NewValue is null || o is not UIElement element || !SystemParameters.ClientAreaAnimation) return;
-        element.BeginAnimation(UIElement.OpacityProperty, FromTo(0, 1, 83, new KeySpline()));
+        if (e.NewValue is not null && o is UIElement element && SystemParameters.ClientAreaAnimation) FadeIn(element);
     }
+
+    private static void FadeIn(UIElement element) => element.BeginAnimation(UIElement.OpacityProperty, FromTo(0, 1, 83, new KeySpline()));
 
     // (stops at the end: the element then has its own value again, and that is the one it ends with)
     private static DoubleAnimationUsingKeyFrames FromTo(double from, double to, int milliseconds, KeySpline curve) => new()

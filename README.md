@@ -32,6 +32,8 @@ game that runs well worse:
 | Old games that crash or run too fast on several processor cores | a second mark, by which Windows runs the game on one core, however it is started |
 
 - Contains none of these projects: each is downloaded from the project itself, in its current version, only once you set it up for a game
+- Uses packages or unpacked folders that you already have instead of downloading them, compares them with the checksums
+  of the project, and asks before it takes anything it cannot verify
 - Knows 517 games with EAX and looks for them in Steam, GOG, Epic, Ubisoft Connect, the registry and usual game folders
 - Shows the options of reAL and OpenAL Soft, for all games or a single one
 - Shows after a start from WiReWrap whether the game really used EAX

@@ -1,9 +1,9 @@
 using System.Globalization;
-using WiReWrap.Core;
-using Xunit;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using WiReWrap.Core;
+using Xunit;
 
 namespace WiReWrap.Tests;
 

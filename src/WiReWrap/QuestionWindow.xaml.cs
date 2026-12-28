@@ -50,7 +50,11 @@ public partial class QuestionWindow
             w.SetDefault(w.Dont);
             w.ShowDialog();
         }
-        catch (Exception) { MessageBox.Show(text, title, MessageBoxButton.OK, MessageBoxImage.Error); }
+        catch (Exception e)
+        {
+            ErrorLog.Note(e, "Showing an error");
+            MessageBox.Show(text, title, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void SetSign(string sign, object brush)

@@ -246,20 +246,11 @@ public class SystemTests
 
 public class ComponentTests
 {
-    private static byte[] Zip(params string[] names)
-    {
-        var s = new MemoryStream();
-        using (var z = new System.IO.Compression.ZipArchive(s, System.IO.Compression.ZipArchiveMode.Create))
-            foreach (var n in names)
-                using (var w = new StreamWriter(z.CreateEntry(n).Open())) w.Write("reAL_winmm_bind reAL-version:9.0\0");
-        return s.ToArray();
-    }
-
     [Fact]
     public async Task DownloadsChecksAndLeavesWinmmOut()
     {
         using var t = new TempDir();
-        var zip = Zip("reAL-9.0/dsound.dll", "reAL-9.0/winmm.dll", "reAL-9.0/LICENSE", "reAL-9.0/../evil.dll");
+        var zip = Fake.Zip("reAL_winmm_bind reAL-version:9.0\0"u8, "reAL-9.0/dsound.dll", "reAL-9.0/winmm.dll", "reAL-9.0/LICENSE", "reAL-9.0/../evil.dll");
         var store = new ComponentStore(new AppPaths(t.Path, t.Path), new Fake(_ => zip));
         var good = new Release("9.0", "a.zip", "https://github.com/x", Installer.Hash(zip).ToLowerInvariant(), default, "", "");
         await Assert.ThrowsAsync<UserException>(() => store.DownloadAsync(ComponentKind.Real, good with { Sha256 = "00" }));

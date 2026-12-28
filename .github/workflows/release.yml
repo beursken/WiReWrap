@@ -33,7 +33,8 @@ jobs:
           $common = 'src/WiReWrap', '-c', 'Release', '-r', 'win-x64', '-p:PublishSingleFile=true', '-p:DebugType=none'
           dotnet publish @common --self-contained false -o out/small
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet publish @common --self-contained true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out/standalone
+          # (not compressed inside: the zip is as small, and the program starts a third faster)
+          dotnet publish @common --self-contained true -p:IncludeNativeLibrariesForSelfExtract=true -o out/standalone
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory release | Out-Null
           $name = "WiReWrap-$($env:TAG.TrimStart('v'))-win-x64"

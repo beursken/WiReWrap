@@ -1,5 +1,4 @@
 using System.IO;
-using System.Windows;
 using System.Windows.Input;
 using Microsoft.Win32;
 using WiReWrap.Core;
@@ -24,8 +23,8 @@ public sealed class RecommendationViewModel : ObservableObject
         (_main, _game, _info) = (main, game, info);
         Take = new Command(TakeOver, () => _game.Job.IsIdle && CanTake);
         OpenSource = new Command(() => _main.Open(Shown!.Source), () => HasSource);
-        Save = new Command(() => _ = SaveClickedAsync(), () => _game.Job.IsIdle && _game.IsInstalled);
-        Load = new Command(() => _ = LoadClickedAsync(), () => _game.Job.IsIdle);
+        Save = new Command(() => SaveClickedAsync().Go(), () => _game.Job.IsIdle && _game.IsInstalled);
+        Load = new Command(() => LoadClickedAsync().Go(), () => _game.Job.IsIdle);
     }
 
     private Recommendation? Shown => _loaded ?? Recommendation.For(_game.Title, _info);
@@ -55,7 +54,7 @@ public sealed class RecommendationViewModel : ObservableObject
     private void TakeOver()
     {
         _game.Choice = Recommendation.Merge(_game.Choice, Engines);
-        if ((_game.Choice & ~(Engines.Sound | Engines.Marks)) != 0) _game.ShowWrappers = true;
+        if (GameViewModel.NeedsWrappers(_game.Choice)) _game.ShowWrappers = true;
         IsPlanned = true;
         Refresh();
     }

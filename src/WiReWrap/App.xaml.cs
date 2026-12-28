@@ -6,7 +6,37 @@ namespace WiReWrap;
 
 public partial class App : Application
 {
-    public App() => Motion.Settle();
+    public App()
+    {
+        var isElevated = Environment.GetCommandLineArgs().Contains(Elevation.Switch);
+        if (!isElevated) ErrorLog.Place = AppPaths.Default();
+        // (before anything else, so that there is no end without a word)
+        AppDomain.CurrentDomain.UnhandledException += (_, x) =>
+        {
+            if (x.ExceptionObject is not Exception fatal) return;
+            ErrorLog.Note(fatal, "Unexpected, the program ended");
+            MessageBox.Show(Trouble.TextOf(fatal, LogFile), Texts.T("Unexpected error"), MessageBoxButton.OK, MessageBoxImage.Error);
+        };
+        TaskScheduler.UnobservedTaskException += (_, x) => ErrorLog.Note(x.Exception, "Unexpected, in the background");
+        if (!isElevated) DispatcherUnhandledException += OnUnexpected;
+        Motion.Settle();
+    }
+
+    private static string? LogFile => ErrorLog.Place is { } paths ? ErrorLog.FileOf(paths) : null;
+
+    /// <summary>Shows it at the top of the window like any other trouble. Without a window there is nothing to go on with.</summary>
+    private void OnUnexpected(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs x)
+    {
+        x.Handled = true;
+        if (MainWindow is { IsLoaded: true, DataContext: MainViewModel main })
+        {
+            main.Fail(x.Exception, "Unexpected");
+            return;
+        }
+        ErrorLog.Note(x.Exception, "Unexpected, at the start");
+        QuestionWindow.Tell(Texts.T("Unexpected error"), Trouble.TextOf(x.Exception, LogFile));
+        Shutdown(1);
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -21,8 +51,8 @@ public partial class App : Application
             try { Elevation.RunJobFile(file, hash); }
             catch (Exception x)
             {
-                code = 1;
-                QuestionWindow.Tell(Texts.T("Change with administrator rights"), x.Message);
+                code = Trouble.ExitCodeOf(x);
+                QuestionWindow.Tell(Texts.T("Change with administrator rights"), Trouble.TextOf(x));
             }
             Shutdown(code);
             return;
@@ -34,19 +64,11 @@ public partial class App : Application
             Shutdown();
             return;
         }
-        DispatcherUnhandledException += (_, x) =>
-        {
-            x.Handled = true;
-            ErrorLog.Write(paths, x.Exception, "Unexpected");
-            QuestionWindow.Tell(Texts.T("Unexpected error"), x.Exception.Message);
-        };
-        AppDomain.CurrentDomain.UnhandledException += (_, x) => { if (x.ExceptionObject is Exception fatal) ErrorLog.Write(paths, fatal, "Unexpected, the program ended"); };
-        TaskScheduler.UnobservedTaskException += (_, x) => ErrorLog.Write(paths, x.Exception, "Unexpected, in the background");
         var main = new MainViewModel(paths);
         MainWindow = new MainWindow { DataContext = main };
         MainWindow.Show();
-        _ = main.StartAsync();
-        if (AppInfo.Build.CanUpdate) _ = SelfUpdate.CleanUpAsync(AppInfo.Build.Exe);
+        main.StartAsync().Go();
+        if (AppInfo.Build.CanUpdate) SelfUpdate.CleanUpAsync(AppInfo.Build.Exe).Go();
     }
 
     private static SingleInstance? _instance;

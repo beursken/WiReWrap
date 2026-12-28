@@ -115,7 +115,7 @@ public static partial class GameAnalyzer
                 if (!Middleware().IsMatch(Path.GetFileName(dll))) seen.UnionWith(more);
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Examining " + exe); }
         return Decide(pe.Bits, ds, al, wave, info) with
         {
             Graphics = (seen.Contains("ddraw.dll") ? Engines.DgDirectDraw : 0) | (seen.Contains("d3d8.dll") ? Engines.DgDirect3D8 : 0) | (seen.Contains("d3d9.dll") ? Engines.DgDirect3D9 : 0)

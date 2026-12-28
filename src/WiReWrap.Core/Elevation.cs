@@ -55,16 +55,14 @@ public static class Elevation
                 UseShellExecute = true, Verb = "runas", Arguments = $"{Switch} \"{file}\" {Installer.Hash(data)}",
             })!;
             p.WaitForExit();
-            if (p.ExitCode != 0) throw new UserException(Texts.T("The change was not carried out completely."));
+            // (the elevated one has told the user why; this is for the log)
+            if (p.ExitCode != 0) throw new UserException(Texts.T("The change was not carried out completely."), Trouble.FromExitCode(p.ExitCode));
         }
         catch (Win32Exception e) when (e.NativeErrorCode == Declined)
         {
             throw new UserException(Texts.T("This folder needs administrator rights. Nothing was changed."), e);
         }
-        finally
-        {
-            File.Delete(file);
-        }
+        finally { ErrorLog.TryDelete(file); }
     }
 
     /// <summary>The elevated side.</summary>

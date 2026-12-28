@@ -45,7 +45,7 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
             s.SetValue(null, Dsound);
             s.SetValue("ThreadingModel", "Both");
         }
-        if (!on) TryDelete(Dsound);
+        if (!on) ErrorLog.TryDelete(Dsound);
     }
 
     public void SetReDm(bool on, string realDsound)
@@ -62,16 +62,16 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
             p.WaitForExit();
             if (p.ExitCode != 0)
             {
-                if (on) TryDelete(ReDm);
+                if (on) ErrorLog.TryDelete(ReDm);
                 throw new UserException(Texts.F("regsvr32 reports error {0}.", p.ExitCode));
             }
         }
         catch (Win32Exception e) when (e.NativeErrorCode == Elevation.Declined)
         {
-            if (on) TryDelete(ReDm);
+            if (on) ErrorLog.TryDelete(ReDm);
             throw new UserException(Texts.T("This is not possible without administrator rights. Nothing was changed."), e);
         }
-        if (!on) TryDelete(ReDm);
+        if (!on) ErrorLog.TryDelete(ReDm);
     }
 
     /// <summary>Brings the registered copies up to a new version; the registrations themselves stay as they are.</summary>
@@ -94,11 +94,5 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         try { File.Copy(from, to, true); }
         catch (IOException e) { throw new UserException(Texts.F("{0} is in use. Please quit running games.", Path.GetFileName(to)), e); }
-    }
-
-    private static void TryDelete(string file)
-    {
-        try { File.Delete(file); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }

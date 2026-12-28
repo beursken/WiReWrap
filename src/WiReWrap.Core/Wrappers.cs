@@ -3,7 +3,7 @@ namespace WiReWrap.Core;
 /// <summary>A wrapper's file for a game's folder.</summary>
 public sealed record WrapperFile(string Name, SourceFile Source, Engines Engine, string Version);
 
-/// <summary>Which files of dgVoodoo 2, dinputto8, Xidi and the additions belong into a game's folder.</summary>
+/// <summary>Which files of the wrappers for graphics and controllers belong into a game's folder, and with which settings.</summary>
 public static class Wrappers
 {
     /// <summary>The only names the installer writes for wrappers.</summary>
@@ -136,7 +136,7 @@ public static class Wrappers
         {
             var old = before & Engines.DxWrapper;
             if (way == old && File.Exists(OptionFile.PathOf(ComponentKind.DxWrapper, exe))) return null;
-            var dx = OptionFile.ForGame(ComponentKind.DxWrapper, exe, store.DxWrapperIni);
+            var dx = OptionFile.ForGame(ComponentKind.DxWrapper, exe, store.Template(ComponentKind.DxWrapper));
             foreach (var (engine, option) in DxWrapperOptions.Ways) dx.Set(option, way == engine ? "1" : null);
             // (it has taken the mod loader's place, so it loads the mods; where another loader is left, they would be loaded twice)
             var loaders = Installer.GetState(exe).Loaders.Split('|', StringSplitOptions.RemoveEmptyEntries);
@@ -149,7 +149,7 @@ public static class Wrappers
         var isNew = !File.Exists(OptionFile.PathOf(ComponentKind.DgVoodoo, exe));
         var splash = after.HasFlag(Engines.GlideSplash);
         if (!isNew && splash == before.HasFlag(Engines.GlideSplash)) return null;
-        var file = OptionFile.ForGame(ComponentKind.DgVoodoo, exe, store.DgVoodooConf);
+        var file = OptionFile.ForGame(ComponentKind.DgVoodoo, exe, store.Template(ComponentKind.DgVoodoo));
         file.Set(DgVoodooOptions.Splash, splash ? "true" : null);
         return file;
     }
@@ -163,7 +163,7 @@ public static class Wrappers
         {
             var file = files.Find(f => f.Kind == group.Key);
             if (file is null)
-                files.Add(file = OptionFile.ForGame(group.Key, exe, group.Key switch { ComponentKind.DgVoodoo => store.DgVoodooConf, ComponentKind.DxWrapper => store.DxWrapperIni, _ => null }));
+                files.Add(file = OptionFile.ForGame(group.Key, exe, store.Template(group.Key)));
             foreach (var s in group) file.Set(s.Option, s.Value);
         }
         return files;

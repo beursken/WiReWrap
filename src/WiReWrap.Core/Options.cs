@@ -7,7 +7,7 @@ public enum OptionType { Bool, Choice, Number, Text, File, Folder }
 
 public sealed record Choice(string Value, string Label);
 
-/// <summary>One setting of reAL or OpenAL Soft: where it stands in the ini file and how it is shown (in English, translated by the view).</summary>
+/// <summary>One setting of a wrapper: where it stands in the ini file and how it is shown (in English, translated by the view).</summary>
 public sealed record Option(string Section, string Key, string Group, string Title, string Help, OptionType Type, string Default)
 {
     public IReadOnlyList<Choice> Choices { get; init; } = [];

@@ -18,10 +18,10 @@ public sealed class TextScale : INotifyPropertyChanged
 
     public double Factor { get; private set; } = Read();
 
-    /// <summary>Takes over what is set in Windows by now, or the value given.</summary>
-    public void Refresh(double? factor = null)
+    /// <summary>Takes over what is set in Windows by now.</summary>
+    public void Refresh()
     {
-        var now = Math.Clamp(factor ?? Read(), 1, 2.25);
+        var now = Read();
         if (now == Factor) return;
         Factor = now;
         PropertyChanged?.Invoke(this, new(nameof(Factor)));

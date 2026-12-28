@@ -13,20 +13,6 @@ public class CareTests
 {
     private static string System32(string name) => Path.Combine(Environment.SystemDirectory, name);
 
-    private sealed class Answers(Dictionary<string, byte[]> known) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken stop) =>
-            Task.FromResult(known.TryGetValue(r.RequestUri!.ToString(), out var b) ? new HttpResponseMessage { Content = new ByteArrayContent(b) } : new HttpResponseMessage(HttpStatusCode.NotFound));
-    }
-
-    private static byte[] Zip(string name, byte[] data)
-    {
-        var m = new MemoryStream();
-        using (var z = new ZipArchive(m, ZipArchiveMode.Create, true))
-        using (var s = z.CreateEntry(name).Open()) s.Write(data);
-        return m.ToArray();
-    }
-
     private static ComponentStore Offering(TempDir t, byte[] zip, string? sha, string url = "https://github.com/me/WiReWrap/releases/download/v1.1.0/WiReWrap-1.1.0-win-x64.zip")
     {
         var release = JsonSerializer.SerializeToUtf8Bytes(new
@@ -38,7 +24,7 @@ public class CareTests
                 new { name = "WiReWrap-1.1.0-win-x64.zip", browser_download_url = url, digest = sha is null ? null! : "sha256:" + sha },
             },
         });
-        return new ComponentStore(new AppPaths(t["data"], t["roaming"]), new Answers(new() { ["https://api.github.com/repos/me/WiReWrap/releases/latest"] = release, [url] = zip }));
+        return new ComponentStore(new AppPaths(t["data"], t["roaming"]), new Fake(new Dictionary<string, byte[]> { ["https://api.github.com/repos/me/WiReWrap/releases/latest"] = release, [url] = zip }.GetValueOrDefault));
     }
 
     private static readonly AppBuild Build = new("me/WiReWrap", false, "1.0.0", "WiReWrap.exe");
@@ -47,7 +33,7 @@ public class CareTests
     public async Task FetchesItsOwnVariantAndChecksIt()
     {
         using var t = new TempDir();
-        byte[] program = [1, 2, 3], zip = Zip("WiReWrap.exe", program);
+        byte[] program = [1, 2, 3], zip = Fake.Zip(program, "WiReWrap.exe");
         var store = Offering(t, zip, Convert.ToHexString(SHA256.HashData(zip)));
         var r = await store.GetLatestAsync(Build);
         Assert.Equal(("1.1.0", "WiReWrap-1.1.0-win-x64.zip"), (r.Version, r.AssetName));
@@ -59,12 +45,12 @@ public class CareTests
     public async Task TakesNoProgramThatIsUnknownForeignOrIncomplete()
     {
         using var t = new TempDir();
-        var zip = Zip("WiReWrap.exe", [1]);
+        var zip = Fake.Zip([1], "WiReWrap.exe");
         async Task Refused(ComponentStore s) => await Assert.ThrowsAsync<UserException>(async () => await s.FetchAppAsync(await s.GetLatestAsync(Build)));
         await Refused(Offering(t, zip, null));
         await Refused(Offering(t, zip, new string('0', 64)));
         await Refused(Offering(t, zip, Convert.ToHexString(SHA256.HashData(zip)), "https://github.com/other/WiReWrap/x.zip"));
-        var other = Zip("other.exe", [1]);
+        var other = Fake.Zip([1], "other.exe");
         await Refused(Offering(t, other, Convert.ToHexString(SHA256.HashData(other))));
     }
 

@@ -6,6 +6,8 @@ public sealed class TempDir : IDisposable
     public string this[string name] => System.IO.Path.Combine(Path, name);
     public void Dispose() => Directory.Delete(Path, true);
 
+    public string[] Names(string folder) => [.. Directory.GetFiles(this[folder]).Select(f => System.IO.Path.GetFileName(f)!).Order(StringComparer.OrdinalIgnoreCase)];
+
     /// <summary>The smallest file the PE reader takes for a program of the given kind, with some text at its end.</summary>
     public string Pe(string name, bool x64 = false, string text = "")
     {

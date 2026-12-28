@@ -112,8 +112,7 @@ public sealed class Job(MainViewModel main) : ObservableObject
 
     private void Changed()
     {
-        Raise(nameof(IsRunning));
-        Raise(nameof(IsIdle));
+        RaiseAll(nameof(IsRunning), nameof(IsIdle));
         CommandManager.InvalidateRequerySuggested();
     }
 }

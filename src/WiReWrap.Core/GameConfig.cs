@@ -71,7 +71,7 @@ public sealed partial class EaxSwitch
                     foreach (var f in files)
                         if (State(rule, Read(f).Text) is { } on) return new EaxSwitch(rule, f, on);
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Looking for the EAX switch"); }
             }
         return null;
     }

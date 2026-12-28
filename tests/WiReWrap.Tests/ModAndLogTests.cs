@@ -15,15 +15,13 @@ public class ModTests
     }
 
     private static WrapperFile Wrapper(TempDir t, string name, Engines engine) => new(name, SourceFile.Of(t.Pe(@"src\" + name, text: engine.ToString())), engine, "1");
-    private static string[] Names(string dir) => [.. Directory.GetFiles(dir).Select(f => Path.GetFileName(f)!).Order(StringComparer.OrdinalIgnoreCase)];
-
     [Fact]
     public void AWrapperGoesBehindAModLoaderAndOutAgain()
     {
         using var t = new TempDir();
         var exe = t.Pe(@"g\game.exe");
         foreach (var n in new[] { "dsound.dll", "D3D8.dll", "dinput8.dll" }) Loader(t, @"g\" + n);
-        var (before, loader) = (Names(t["g"]), File.ReadAllBytes(t[@"g\dsound.dll"]));
+        var (before, loader) = (t.Names("g"), File.ReadAllBytes(t[@"g\dsound.dll"]));
         Assert.Equal("dsound.dll|D3D8.dll|dinput8.dll", Installer.GetState(exe).Loaders);
         Assert.Null(Installer.GetState(exe).ForeignDsound);
 
@@ -31,12 +29,12 @@ public class ModTests
         {
             Wrappers = [Wrapper(t, "D3D8.dll", Engines.DgDirect3D8), Wrapper(t, "dinput8.dll", Engines.Xidi), Wrapper(t, "Xidi.32.dll", Engines.Xidi)],
         });
-        Assert.Equal(["D3D8.dll", "D3D8Hooked.dll", "dinput8.dll", "dinput8Hooked.dll", "dsound.dll", "dsoundHooked.dll", "game.exe", "WiReWrap.json", "Xidi.32.dll"], Names(t["g"]));
+        Assert.Equal(["D3D8.dll", "D3D8Hooked.dll", "dinput8.dll", "dinput8Hooked.dll", "dsound.dll", "dsoundHooked.dll", "game.exe", "WiReWrap.json", "Xidi.32.dll"], t.Names("g"));
         Assert.Equal(loader, File.ReadAllBytes(t[@"g\dsound.dll"]));
         Assert.Equal(Engines.Real | Engines.DgDirect3D8 | Engines.Xidi, Installer.GetState(exe).Engines);
 
         Installer.Apply(new InstallRequest(exe, null, null, null));
-        Assert.Equal(before, Names(t["g"]));
+        Assert.Equal(before, t.Names("g"));
     }
 
     [Fact]
@@ -49,9 +47,9 @@ public class ModTests
         Loader(t, @"g\dsound.dll");
         // reAL's winmm.dll needs reAL as dsound.dll itself
         Installer.Apply(new InstallRequest(exe, real, winmm, null));
-        Assert.Equal(["dsound.dll", "dsound.dll.reAL-backup", "game.exe", "winmm.dll"], Names(t["g"]));
+        Assert.Equal(["dsound.dll", "dsound.dll.reAL-backup", "game.exe", "winmm.dll"], t.Names("g"));
         Installer.Apply(new InstallRequest(exe, real, null, null));
-        Assert.Equal(["dsound.dll", "dsoundHooked.dll", "game.exe"], Names(t["g"]));
+        Assert.Equal(["dsound.dll", "dsoundHooked.dll", "game.exe"], t.Names("g"));
         Assert.True(ModLoader.Is(t[@"g\dsound.dll"]));
     }
 
@@ -62,7 +60,7 @@ public class ModTests
         var exe = t.Pe(@"g\game.exe");
         Loader(t, @"g\DDraw.dll");
         Installer.Apply(new InstallRequest(exe, null, null, null) { Wrappers = [Wrapper(t, "DDraw.dll", Engines.DxWnd)] });
-        Assert.Equal(["DDraw.dll", "DDraw.dll.WiReWrap-backup", "game.exe", "WiReWrap.json"], Names(t["g"]));
+        Assert.Equal(["DDraw.dll", "DDraw.dll.WiReWrap-backup", "game.exe", "WiReWrap.json"], t.Names("g"));
     }
 
     [Theory, InlineData(false), InlineData(true)]
@@ -72,12 +70,12 @@ public class ModTests
         var (exe, ini) = (t.Pe(@"g\game.exe"), t[@"g\Xidi.ini"]);
         t.Pe(@"g\dinput8.dll", text: "a mod");
         if (hasSettings) File.WriteAllText(ini, "[Log]\r\nEnabled=yes\r\n");
-        var before = Names(t["g"]);
+        var before = t.Names("g");
         Installer.Apply(new InstallRequest(exe, null, null, null) { Wrappers = [Wrapper(t, "dinput8.dll", Engines.Xidi), Wrapper(t, "dinput.dll", Engines.Xidi)] });
         Assert.Equal("dinput8.dll.WiReWrap-backup", IniFile.Load(ini, true, IniFile.Ansi).Get("Import", "dinput8.dll"));
         Assert.Null(IniFile.Load(ini, true, IniFile.Ansi).Get("Import", "dinput.dll"));
         Installer.Apply(new InstallRequest(exe, null, null, null));
-        Assert.Equal(before, Names(t["g"]));
+        Assert.Equal(before, t.Names("g"));
         if (hasSettings) Assert.Null(IniFile.Load(ini, true, IniFile.Ansi).Get("Import", "dinput8.dll"));
     }
 }
@@ -131,6 +129,16 @@ public class LogTests
         var text = File.ReadAllText(ErrorLog.FileOf(paths));
         Assert.InRange(text.Length, 10_000, 220_000);
         Assert.Contains("Test 59", text);
+    }
+
+    [Fact]
+    public void WhatRepeatsStandsInTheLogOnce()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t.Path, t.Path);
+        for (var i = 0; i < 5; i++) ErrorLog.Write(paths, new UserException("the same"), "Again");
+        ErrorLog.Write(paths, new UserException("another"), "Again");
+        Assert.Equal(["the same", "another"], File.ReadAllLines(ErrorLog.FileOf(paths)).Where(l => l is "the same" or "another"));
     }
 }
 
@@ -208,15 +216,15 @@ public class PlaceTests
     {
         using var t = new TempDir();
         var paths = new AppPaths(t.Path, t.Path);
-        using var called = new ManualResetEventSlim();
-        using (var first = SingleInstance.TryTake(paths, called.Set))
+        // (an update starts the new version at once, so the place has to be free at once, and every time)
+        for (var i = 0; i < 300; i++)
         {
+            using var called = new ManualResetEventSlim();
+            using var first = SingleInstance.TryTake(paths, called.Set);
             Assert.NotNull(first);
             Assert.Null(SingleInstance.TryTake(paths, () => { }));
             Assert.True(called.Wait(5000));
         }
-        using var next = SingleInstance.TryTake(paths, () => { });
-        Assert.NotNull(next);
     }
 
     [Fact]

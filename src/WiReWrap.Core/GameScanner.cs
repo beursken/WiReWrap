@@ -91,14 +91,14 @@ public sealed partial class GameScanner(GameDatabase database)
         var libs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Clean(root) };
         var vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
         if (File.Exists(vdf))
-            foreach (Match m in VdfPath().Matches(File.ReadAllText(vdf))) libs.Add(Clean(m.Groups[1].Value.Replace(@"\\", @"\")));
+            foreach (Match m in VdfPath().Matches(Read(vdf))) libs.Add(Clean(m.Groups[1].Value.Replace(@"\\", @"\")));
         foreach (var lib in libs)
         {
             var apps = Path.Combine(lib, "steamapps");
             if (!Directory.Exists(apps)) continue;
             foreach (var acf in Directory.GetFiles(apps, "appmanifest_*.acf"))
             {
-                var text = File.ReadAllText(acf);
+                var text = Read(acf);
                 var name = VdfName().Match(text).Groups[1].Value;
                 var dir = VdfDir().Match(text).Groups[1].Value;
                 if (dir.Length > 0) yield return new Candidate(name, Path.Combine(apps, "common", dir), "Steam");
@@ -126,11 +126,11 @@ public sealed partial class GameScanner(GameDatabase database)
             string? name = null, path = null;
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                using var doc = JsonDocument.Parse(Read(file));
                 name = doc.RootElement.GetProperty("DisplayName").GetString();
                 path = doc.RootElement.GetProperty("InstallLocation").GetString();
             }
-            catch (Exception e) when (e is JsonException or KeyNotFoundException or IOException) { }
+            catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { ErrorLog.Note(e, "Reading " + file); }
             if (path is not null) yield return new Candidate(name ?? "", path, "Epic Games");
         }
     }
@@ -246,8 +246,23 @@ public sealed partial class GameScanner(GameDatabase database)
             {
                 if (!e.MoveNext()) yield break;
             }
-            catch (Exception x) when (x is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException) { yield break; }
+            catch (Exception x)
+            {
+                ErrorLog.Note(x, "Looking for games");
+                yield break;
+            }
             yield return e.Current;
+        }
+    }
+
+    /// <summary>A store may just be writing one of its files: the others are read all the same.</summary>
+    private static string Read(string file)
+    {
+        try { return File.ReadAllText(file); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Note(e, "Looking for games");
+            return "";
         }
     }
 

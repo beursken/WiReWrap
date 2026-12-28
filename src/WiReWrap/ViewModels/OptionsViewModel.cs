@@ -54,10 +54,10 @@ public sealed class OptionsViewModel : ObservableObject
         (Options, View) = MakeOptions();
         if (HasGlobal) Scopes.Add(new Scope(Texts.T("All games"), null));
         _scope = Scopes.FirstOrDefault();
-        Save = new Command(() => _ = SaveAsync(), () => IsDirty && Job.IsIdle && Options.All(o => o.Error is null));
+        Save = new Command(() => SaveAsync().Go(), () => IsDirty && Job.IsIdle && Options.All(o => o.Error is null));
         Discard = new Command(() => Load(), () => IsDirty && Job.IsIdle);
         OpenFile = new Command(() => main.Open(FilePath), () => _exists);
-        Listen = new Command(() => _ = ListenAsync(), () => Job.IsIdle);
+        Listen = new Command(() => ListenAsync().Go(), () => Job.IsIdle);
         Load();
     }
 
@@ -93,7 +93,7 @@ public sealed class OptionsViewModel : ObservableObject
         set
         {
             if (value is null || value == _scope) return;
-            if (IsDirty && Options.All(o => o.Error is null)) _ = SaveAsync();
+            if (IsDirty && Options.All(o => o.Error is null)) SaveAsync().Go();
             Set(ref _scope, value);
             Load();
         }
@@ -137,7 +137,7 @@ public sealed class OptionsViewModel : ObservableObject
     public Task Loading { get; private set; } = Task.CompletedTask;
 
     /// <param name="keepEdits">What is not saved yet stays, after the file was changed elsewhere in the program.</param>
-    public void Load(bool keepEdits = false) => Loading = LoadAsync(keepEdits);
+    public void Load(bool keepEdits = false) => (Loading = LoadAsync(keepEdits)).Go();
 
     private async Task LoadAsync(bool keepEdits)
     {
@@ -179,7 +179,7 @@ public sealed class OptionsViewModel : ObservableObject
         if (!await Job.RunAsync(Texts.T("Saving …"), () => _main.WriteAsync(() =>
         {
             // (read anew: a profile may have been written into it meanwhile)
-            var file = new OptionFile(kind, path, kind switch { ComponentKind.DgVoodoo => store.DgVoodooConf, ComponentKind.DxWrapper => store.DxWrapperIni, _ => null });
+            var file = new OptionFile(kind, path, store.Template(kind));
             foreach (var (option, value) in changes) file.Set(option, value);
             isNew = !File.Exists(path);
             file.Save();
@@ -187,7 +187,7 @@ public sealed class OptionsViewModel : ObservableObject
         if (isNew && game is not null)
         {
             _main.Settings.SetOwn(path, true);
-            _main.Settings.Save(_main.Paths);
+            _main.SaveSettings();
         }
         // (another game's settings may be shown by now)
         if (path == FilePath)
@@ -209,13 +209,13 @@ public sealed class OptionsViewModel : ObservableObject
     public bool ComRedirect
     {
         get => IsReal && _system.ComRedirected;
-        set => _ = SystemAsync(() => _system.SetComRedirect(value, value ? _main.Store.RealDsound : ""), value);
+        set => SystemAsync(() => _system.SetComRedirect(value, value ? _main.Store.RealDsound : ""), value).Go();
     }
 
     public bool ReDmServer
     {
         get => IsReal && _system.ReDmRegistered;
-        set => _ = SystemAsync(() => _system.SetReDm(value, value ? _main.Store.RealDsound : ""), value);
+        set => SystemAsync(() => _system.SetReDm(value, value ? _main.Store.RealDsound : ""), value).Go();
     }
 
     private async Task SystemAsync(Action change, bool needsReal)

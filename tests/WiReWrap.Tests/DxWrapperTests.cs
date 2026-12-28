@@ -31,8 +31,6 @@ public class DxWrapperTests
     private static string On(string exe) => string.Join(' ', File.ReadAllLines(Path.Combine(Path.GetDirectoryName(exe)!, "dxwrapper.ini"))
         .Where(l => l.Replace(" ", "").EndsWith("=1")).Select(l => l.Split('=')[0].Trim()));
 
-    private static string[] Names(string dir) => [.. Directory.GetFiles(dir).Select(f => Path.GetFileName(f)!).Order(StringComparer.OrdinalIgnoreCase)];
-
     [Theory]
     [InlineData(Engines.DxDirectDraw, "DDraw.dll dxwrapper.dll")]
     [InlineData(Engines.DxDDrawCompat, "DDraw.dll dxwrapper.dll")]
@@ -69,7 +67,7 @@ public class DxWrapperTests
         using var t = new TempDir();
         var (exe, store) = (t.Pe(@"g\game.exe"), Store(t));
         SetUp(exe, Engines.None, Engines.DxDirectDraw, store);
-        Assert.Equal(["DDraw.dll", "dxwrapper.dll", "dxwrapper.ini", "game.exe", "WiReWrap.json"], Names(t["g"]));
+        Assert.Equal(["DDraw.dll", "dxwrapper.dll", "dxwrapper.ini", "game.exe", "WiReWrap.json"], t.Names("g"));
         Assert.Equal("Dd7to9", On(exe));
         var state = Installer.GetState(exe);
         Assert.Equal((Engines.DxDirectDraw, "1.0", ""), (state.Engines, state.DxWrapperVersion, state.ForeignWrappers));
@@ -79,12 +77,12 @@ public class DxWrapperTests
         file.Set(DxWrapperOptions.All.Single(o => o.Key == "EnableVSync"), "1");
         file.Save();
         SetUp(exe, Engines.DxDirectDraw, Engines.DxDirect3D8, store);
-        Assert.Equal(["D3D8.dll", "dxwrapper.dll", "dxwrapper.ini", "game.exe", "WiReWrap.json"], Names(t["g"]));
+        Assert.Equal(["D3D8.dll", "dxwrapper.dll", "dxwrapper.ini", "game.exe", "WiReWrap.json"], t.Names("g"));
         Assert.Equal(["D3d8to9", "EnableVSync"], On(exe).Split(' ').Order());
         Assert.Equal(Engines.DxDirect3D8, Installer.GetState(exe).Engines);
 
         SetUp(exe, Engines.DxDirect3D8, Engines.None, store);
-        Assert.Equal(["dxwrapper.ini", "game.exe"], Names(t["g"]));
+        Assert.Equal(["dxwrapper.ini", "game.exe"], t.Names("g"));
     }
 
     [Theory, InlineData(false, "Dd7to9 LoadPlugins"), InlineData(true, "Dd7to9")]
@@ -94,17 +92,17 @@ public class DxWrapperTests
         var (exe, store) = (t.Pe(@"g\game.exe"), Store(t));
         foreach (var n in hasSecond ? new[] { "DDraw.dll", "dinput8.dll" } : ["DDraw.dll"])
             File.AppendAllText(t.Pe(@"g\" + n), "ASI Loader dsoundHooked.dll", new UnicodeEncoding(false, false));
-        var before = Names(t["g"]);
+        var before = t.Names("g");
         SetUp(exe, Engines.None, Engines.DxDirectDraw, store);
-        Assert.Contains("DDraw.dll.WiReWrap-backup", Names(t["g"]));
-        Assert.DoesNotContain("DDrawHooked.dll", Names(t["g"]));
+        Assert.Contains("DDraw.dll.WiReWrap-backup", t.Names("g"));
+        Assert.DoesNotContain("DDrawHooked.dll", t.Names("g"));
         Assert.Equal(expected.Split(' '), On(exe).Split(' ').Order());
 
         // elsewhere the loader is back in its place and loads them itself
         SetUp(exe, Engines.DxDirectDraw, Engines.DxDirect3D9, store);
         Assert.Equal("EnableD3d9Wrapper", On(exe));
         SetUp(exe, Engines.DxDirect3D9, Engines.None, store);
-        Assert.Equal(before, Names(t["g"]).Except(["dxwrapper.ini"]));
+        Assert.Equal(before, t.Names("g").Except(["dxwrapper.ini"]));
     }
 
     [Theory]

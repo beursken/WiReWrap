@@ -1,7 +1,6 @@
+using System.Security.Cryptography;
 using WiReWrap.Core;
 using Xunit;
-using System.IO.Compression;
-using System.Security.Cryptography;
 
 namespace WiReWrap.Tests;
 
@@ -227,14 +226,6 @@ public class WrapperTests
         if (o.Type == OptionType.Choice) Assert.Contains(o.Default, o.Choices.Select(c => c.Value));
     });
 
-    private static byte[] Zip(params string[] names)
-    {
-        var m = new MemoryStream();
-        using (var z = new ZipArchive(m, ZipArchiveMode.Create, true))
-            foreach (var n in names) using (var s = z.CreateEntry(n).Open()) s.Write("x"u8);
-        return m.ToArray();
-    }
-
     private static Release Rel(string repo, string asset, byte[] data) =>
         new("1.0", asset, $"https://github.com/{repo}/releases/download/v1/{asset}", Convert.ToHexString(SHA256.HashData(data)), default, "", "");
 
@@ -242,8 +233,8 @@ public class WrapperTests
     public async Task UnpacksEachProjectAndLeavesOutWhatIsNotNeeded()
     {
         using var t = new TempDir();
-        byte[] dg = Zip("MS/x86/DDraw.dll", "MS/x86/D3D9.dll", "MS/x64/D3D9.dll", "3Dfx/x86/Glide2x.dll", "3Dfx/x86/Napalm/Glide3x.dll", "dgVoodoo.conf", "dgVoodooCpl.exe"),
-            xidi = Zip("Xidi-v1/Win32/Xidi.32.dll", "Xidi-v1/Win32/Xidi.HookModule.32.dll", "Xidi-v1/x64/Xidi.64.dll", "Xidi-v1/LICENSE"), di = [1, 2, 3];
+        byte[] dg = Fake.Zip("x"u8, "MS/x86/DDraw.dll", "MS/x86/D3D9.dll", "MS/x64/D3D9.dll", "3Dfx/x86/Glide2x.dll", "3Dfx/x86/Napalm/Glide3x.dll", "dgVoodoo.conf", "dgVoodooCpl.exe"),
+            xidi = Fake.Zip("x"u8, "Xidi-v1/Win32/Xidi.32.dll", "Xidi-v1/Win32/Xidi.HookModule.32.dll", "Xidi-v1/x64/Xidi.64.dll", "Xidi-v1/LICENSE"), di = [1, 2, 3];
         var store = new ComponentStore(new AppPaths(t.Path, t.Path), new Fake(u => u.Contains("dgVoodoo") ? dg : u.Contains("Xidi") ? xidi : di));
         await store.DownloadAsync(ComponentKind.DgVoodoo, Rel("dege-diosg/dgVoodoo2", "dgVoodoo1_0.zip", dg));
         await store.DownloadAsync(ComponentKind.Xidi, Rel("samuelgr/Xidi", "Xidi-v1.zip", xidi));
@@ -258,7 +249,7 @@ public class WrapperTests
     public async Task TwoProgramsMayFetchTheSame()
     {
         using var t = new TempDir();
-        var zip = Zip("Xidi-v1/Win32/Xidi.32.dll", "Xidi-v1/x64/Xidi.64.dll");
+        var zip = Fake.Zip("x"u8, "Xidi-v1/Win32/Xidi.32.dll", "Xidi-v1/x64/Xidi.64.dll");
         var stores = Enumerable.Range(0, 8).Select(_ => new ComponentStore(new AppPaths(t.Path, t.Path), new Fake(_ => zip))).ToList();
         await Task.WhenAll(stores.Select(s => Task.Run(() => s.DownloadAsync(ComponentKind.Xidi, Rel("samuelgr/Xidi", "Xidi-v1.zip", zip)))));
         Assert.Equal("1.0", stores[0].InstalledVersion(ComponentKind.Xidi));
@@ -269,7 +260,7 @@ public class WrapperTests
     public async Task RefusesAnAdditionWithAnotherChecksum()
     {
         using var t = new TempDir();
-        var store = new ComponentStore(new AppPaths(t.Path, t.Path), new Fake(_ => Zip("d3drm.dll")));
+        var store = new ComponentStore(new AppPaths(t.Path, t.Path), new Fake(_ => Fake.Zip("x"u8, "d3drm.dll")));
         await Assert.ThrowsAsync<UserException>(() => store.EnsureExtraAsync(ExtraKind.D3drm));
         Assert.DoesNotContain(store.ExtraFiles(ExtraKind.D3drm), File.Exists);
     }
@@ -355,7 +346,7 @@ public class WrapperTests
         using var t = new TempDir();
         // (Windows' tar tells the format by the content, so a ZIP will do here)
         string[] needed = ["dxwnd.dll", "proxy/ddraw.dll", "proxy/d3d8.dll", "proxy/d3d9.dll", "proxy/opengl32.dll", "gpl-3.0.txt"];
-        byte[] good = Zip([.. needed, "dxwnd.exe", "codecs/ir50_32.dll", "proxy/dinput.dll"]), bad = Zip("dxwnd.dll", "dxwnd.exe");
+        byte[] good = Fake.Zip("x"u8, [.. needed, "dxwnd.exe", "codecs/ir50_32.dll", "proxy/dinput.dll"]), bad = Fake.Zip("x"u8, "dxwnd.dll", "dxwnd.exe");
         Release R(byte[] d) => new("2.06.16", "v2_06_16_build.rar", "https://sourceforge.net/projects/dxwnd/files/x/download", Convert.ToHexString(SHA256.HashData(d)), default, "", "");
         await Assert.ThrowsAsync<UserException>(() => new ComponentStore(new AppPaths(t.Path, t.Path), new Fake(_ => bad)).DownloadAsync(ComponentKind.DxWnd, R(bad)));
         var store = new ComponentStore(new AppPaths(t.Path, t.Path), new Fake(_ => good));

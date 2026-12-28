@@ -17,6 +17,7 @@ First version.
 - Downloads Microsoft's Visual C++ runtime for Xidi, checks its signature and starts its setup
 - Main options of dgVoodoo 2, Xidi and DxWnd per game, among them the virtual graphics card
 - Downloads a project, in its current version, only once it is set up for a game; nothing is bundled
+- Uses packages or unpacked folders of the projects that you already have, after comparing them with the project's checksums
 - Update check once a day for the projects in use and for WiReWrap itself, which can replace and restart itself
 - Offers to undo the last change if a game ends right after its start
 - Report for bug reports, without folders, user name or computer name
@@ -40,5 +41,5 @@ First version.
 - Works together with mods: behind Ultimate ASI Loader, and Xidi loads the DirectInput DLL it replaces
 - Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`)
 - Runs once at a time; keeps only the newest version of each project
-- Notes unexpected errors in a file of its own, which goes into the report
+- Explains errors in plain words and notes them in a file of its own, which goes into the report
 - English, German, French and Spanish

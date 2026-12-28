@@ -39,7 +39,7 @@
                 </WrapPanel>
                 <ContentControl DockPanel.Dock="Bottom" Content="{Binding Job}" Focusable="False" />
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <TextBox x:Name="Search" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T 'Filter games'}" />
+                    <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T 'Filter games'}" />
                     <TextBlock Text="{l:T 'Filter'}" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -108,7 +108,7 @@
                             <StackPanel>
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding HasFailed, Converter={StaticResource Visible}}">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                                        <TextBlock Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" l:Speech.SayOn="{Binding FailedText}" />
                                         <Button Command="{Binding Undo}" Content="{l:T 'Undo the last change'}" Margin="0,8,0,0" Visibility="{Binding CanUndo, Converter={StaticResource Visible}}" />
                                     </StackPanel>
                                 </ContentControl>
@@ -127,150 +127,152 @@
                             </StackPanel>
                         </ScrollViewer>
                     </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,0,0">
-                    <StackPanel Margin="16,0,16,16">
-                        <StackPanel Margin="0,0,0,16" Visibility="{Binding HasSeveralExecutables, Converter={StaticResource Visible}}">
-                            <TextBlock Text="{l:T 'Program file'}" Margin="0,0,0,4" />
-                            <ComboBox ItemsSource="{Binding Executables}" SelectedItem="{Binding Exe}" IsEnabled="{Binding Job.IsIdle}" AutomationProperties.Name="{l:T 'Program file'}" />
-                        </StackPanel>
-
-                        <ContentControl Style="{StaticResource Hint}" DataContext="{Binding Recommended}" Margin="0,2,0,16" Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Heading}" Style="{StaticResource SmallTitle}" />
-                                <TextBlock Text="{Binding What}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasWhat, Converter={StaticResource Visible}}" />
-                                <TextBlock Text="{Binding Why}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasWhy, Converter={StaticResource Visible}}" />
-                                <TextBlock Style="{StaticResource Caption}" Text="{Binding Origin}" Margin="0,4,0,0" Visibility="{Binding HasOrigin, Converter={StaticResource Visible}}" />
-                                <TextBlock Text="{Binding State}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding HasState, Converter={StaticResource Visible}}" />
-                                <WrapPanel Margin="0,8,0,0">
-                                    <Button Command="{Binding Take}" Content="{l:T 'Take over recommendation'}" Margin="0,0,12,0" Visibility="{Binding CanTake, Converter={StaticResource Visible}}" />
-                                    <Button Style="{StaticResource LinkButton}" Command="{Binding OpenSource}" Content="{l:T 'Open source'}" VerticalAlignment="Center" Visibility="{Binding HasSource, Converter={StaticResource Visible}}" />
-                                </WrapPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,0,0">
+                        <StackPanel Margin="16,0,16,16">
+                            <StackPanel Margin="0,0,0,16" Visibility="{Binding HasSeveralExecutables, Converter={StaticResource Visible}}">
+                                <TextBlock Text="{l:T 'Program file'}" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding Executables}" SelectedItem="{Binding Exe}" IsEnabled="{Binding Job.IsIdle}" AutomationProperties.Name="{l:T 'Program file'}" />
                             </StackPanel>
-                        </ContentControl>
 
-                        <TextBlock Text="{l:T 'Install'}" Style="{StaticResource SmallTitle}" Margin="0,2,0,0" />
-                        <StackPanel IsEnabled="{Binding Job.IsIdle}">
-                        <StackPanel Visibility="{Binding Is32Bit, Converter={StaticResource Visible}}" Margin="0,2,0,16">
-                            <CheckBox IsChecked="{Binding UseLargeAddress}" IsEnabled="{Binding CanUseLargeAddress}" Content="{l:T 'Let the game use 4 GB of memory'}"
-                                      ToolTip="{l:T 'For demanding games, above all late ones with Direct3D 9, that crash or draw wrongly.'}" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'This game may already use 4 GB.'}" Visibility="{Binding HasLargeAddress, Converter={StaticResource Visible}}" />
-                            <CheckBox IsChecked="{Binding UseOneCore}" IsEnabled="{Binding CanUseOneCore}" Content="{l:T 'Run the game on one processor core'}"
-                                      ToolTip="{l:T 'For games from before about 2005 that crash, stutter or run too fast on several cores. Newer games become slower.'}" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0"
-                                       Text="{l:T 'Both are marks in the program file and need no wrapper; “Remove” undoes them exactly. Not for games with copy protection or anti-cheat: they may then not start.'}" />
-                        </StackPanel>
-                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Reason}" Margin="0,0,0,8" />
-                        <CheckBox IsChecked="{Binding UseReal}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'reAL for DirectSound3D and EAX 1 to 4'}" />
-                        <CheckBox IsChecked="{Binding UseWinmm}" IsEnabled="{Binding Is32Bit}" Margin="24,0,0,0" Content="{l:T 'with winmm.dll for waveOut and A3D'}"
-                                  ToolTip="{l:T 'Only a few games need this. Antivirus software may block this file.'}" />
-                        <CheckBox IsChecked="{Binding UseOpenAl}" IsEnabled="{Binding CanUseOpenAl}" Content="{l:T 'OpenAL Soft for OpenAL and EAX up to 5'}" />
-                        <Expander Header="{l:T 'Graphics and controllers'}" IsExpanded="{Binding ShowWrappers}" IsEnabled="{Binding CanUseWrappers}" Margin="0,12,0,0">
-                            <StackPanel Margin="4,8,4,4">
-                                <TextBlock Style="{StaticResource Subtle}" Text="{Binding Seen}" Margin="0,0,0,8" />
-                                <CheckBox IsChecked="{Binding UseDgVoodoo}" Content="{l:T 'dgVoodoo 2 for old graphics'}" ToolTip="{l:T 'Against rendering errors, wrong colours, missing resolutions and slow drawing'}" />
-                                <StackPanel Margin="24,0,0,0" Visibility="{Binding UseDgVoodoo, Converter={StaticResource Visible}}">
-                                    <CheckBox IsChecked="{Binding UseDirectDraw}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'DirectDraw and Direct3D 1 to 7'}" />
-                                    <CheckBox IsChecked="{Binding UseDirect3D8}" IsEnabled="{Binding Is32Bit}" Content="Direct3D 8" />
-                                    <CheckBox IsChecked="{Binding UseDirect3D9}" Content="Direct3D 9" />
-                                    <CheckBox IsChecked="{Binding UseGlide}" IsEnabled="{Binding Is32Bit}" Content="Glide (3dfx)" />
-                                    <CheckBox IsChecked="{Binding UseGlideSplash}" IsEnabled="{Binding UseGlide}" Margin="24,0,0,0" Content="{l:T 'with 3dfx start screen and watermark'}" />
+                            <ContentControl Style="{StaticResource Hint}" DataContext="{Binding Recommended}" Margin="0,2,0,16" Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Heading}" Style="{StaticResource SmallTitle}" />
+                                    <TextBlock Text="{Binding What}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasWhat, Converter={StaticResource Visible}}" />
+                                    <TextBlock Text="{Binding Why}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasWhy, Converter={StaticResource Visible}}" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Origin}" Margin="0,4,0,0" Visibility="{Binding HasOrigin, Converter={StaticResource Visible}}" />
+                                    <TextBlock Text="{Binding State}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding State}" Visibility="{Binding HasState, Converter={StaticResource Visible}}" />
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button Command="{Binding Take}" Content="{l:T 'Take over recommendation'}" Margin="0,0,12,0" Visibility="{Binding CanTake, Converter={StaticResource Visible}}" />
+                                        <Button Style="{StaticResource LinkButton}" Command="{Binding OpenSource}" Content="{l:T 'Open source'}" VerticalAlignment="Center" Visibility="{Binding HasSource, Converter={StaticResource Visible}}" />
+                                    </WrapPanel>
                                 </StackPanel>
-                                <CheckBox IsChecked="{Binding UseDxWnd}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'DxWnd to run the game in a window'}"
-                                          ToolTip="{l:T 'For games that only know fullscreen, or run too fast. Not together with dgVoodoo 2, which has a window mode of its own.'}" />
-                                <CheckBox IsChecked="{Binding UseDxWrapper}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'dxwrapper as another way for old graphics'}"
-                                          ToolTip="{l:T 'If dgVoodoo 2 does not help. Not together with dgVoodoo 2 or DxWnd.'}" />
-                                <StackPanel Margin="24,0,0,0" Visibility="{Binding UseDxWrapper, Converter={StaticResource Visible}}">
-                                    <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDirectDraw}" Content="{l:T 'DirectDraw and Direct3D 1 to 7'}" />
-                                    <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDDrawCompat}" Content="{l:T 'the same with DDrawCompat'}" ToolTip="{l:T 'Leaves DirectDraw in place and corrects its errors. Try this if the first way does not work.'}" />
-                                    <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDirect3D8}" Content="Direct3D 8" />
-                                    <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDirect3D9}" Content="Direct3D 9" />
-                                </StackPanel>
-                                <CheckBox IsChecked="{Binding UseD3drm}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'D3DRM.dll for Direct3D Retained Mode'}"
-                                          ToolTip="{l:T 'Some old games and demos need this file by Microsoft, which Windows no longer has since Vista.'}" />
-                                <CheckBox IsChecked="{Binding UseDInputTo8}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'dinputto8 for DirectInput 1 to 7'}"
-                                          ToolTip="{l:T 'Against trouble with mouse, keyboard and controllers in old games. Not together with Xidi.'}" />
-                                <CheckBox IsChecked="{Binding UseXidi}" Content="{l:T 'Xidi for Xbox controllers'}"
-                                          ToolTip="{l:T 'For games that swap buttons, treat both triggers as one or do not see the controller. Not together with dinputto8.'}" />
+                            </ContentControl>
+
+                            <TextBlock Text="{l:T 'Install'}" Style="{StaticResource SmallTitle}" Margin="0,2,0,0" />
+                            <StackPanel IsEnabled="{Binding Job.IsIdle}">
+                                <StackPanel Visibility="{Binding Is32Bit, Converter={StaticResource Visible}}" Margin="0,2,0,16">
+                                    <CheckBox IsChecked="{Binding UseLargeAddress}" IsEnabled="{Binding CanUseLargeAddress}" Content="{l:T 'Let the game use 4 GB of memory'}"
+                                              ToolTip="{l:T 'For demanding games, above all late ones with Direct3D 9, that crash or draw wrongly.'}" />
+                                    <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'This game may already use 4 GB.'}" Visibility="{Binding HasLargeAddress, Converter={StaticResource Visible}}" />
+                                    <CheckBox IsChecked="{Binding UseOneCore}" IsEnabled="{Binding CanUseOneCore}" Content="{l:T 'Run the game on one processor core'}"
+                                              ToolTip="{l:T 'For games from before about 2005 that crash, stutter or run too fast on several cores. Newer games become slower.'}" />
+                                    <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0"
+                                               Text="{l:T 'Both are marks in the program file and need no wrapper; “Remove” undoes them exactly. Not for games with copy protection or anti-cheat: they may then not start.'}" />
                             </StackPanel>
-                        </Expander>
-                        </StackPanel>
+                            <TextBlock Style="{StaticResource Subtle}" Text="{Binding Reason}" Margin="0,0,0,8" />
+                            <CheckBox IsChecked="{Binding UseReal}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'reAL for DirectSound3D and EAX 1 to 4'}" />
+                            <CheckBox IsChecked="{Binding UseWinmm}" IsEnabled="{Binding Is32Bit}" Margin="24,0,0,0" Content="{l:T 'with winmm.dll for waveOut and A3D'}"
+                                      ToolTip="{l:T 'Only a few games need this. Antivirus software may block this file.'}" />
+                            <CheckBox IsChecked="{Binding UseOpenAl}" IsEnabled="{Binding CanUseOpenAl}" Content="{l:T 'OpenAL Soft for OpenAL and EAX up to 5'}" />
+                            <Expander Header="{l:T 'Graphics and controllers'}" IsExpanded="{Binding ShowWrappers}" IsEnabled="{Binding CanUseWrappers}" Margin="0,12,0,0">
+                                <StackPanel Margin="4,8,4,4">
+                                    <TextBlock Style="{StaticResource Subtle}" Text="{Binding Seen}" Margin="0,0,0,8" />
+                                    <CheckBox IsChecked="{Binding UseDgVoodoo}" Content="{l:T 'dgVoodoo 2 for old graphics'}" ToolTip="{l:T 'Against rendering errors, wrong colours, missing resolutions and slow drawing'}" />
+                                    <StackPanel Margin="24,0,0,0" Visibility="{Binding UseDgVoodoo, Converter={StaticResource Visible}}">
+                                        <CheckBox IsChecked="{Binding UseDirectDraw}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'DirectDraw and Direct3D 1 to 7'}" />
+                                        <CheckBox IsChecked="{Binding UseDirect3D8}" IsEnabled="{Binding Is32Bit}" Content="Direct3D 8" />
+                                        <CheckBox IsChecked="{Binding UseDirect3D9}" Content="Direct3D 9" />
+                                        <CheckBox IsChecked="{Binding UseGlide}" IsEnabled="{Binding Is32Bit}" Content="Glide (3dfx)" />
+                                        <CheckBox IsChecked="{Binding UseGlideSplash}" IsEnabled="{Binding UseGlide}" Margin="24,0,0,0" Content="{l:T 'with 3dfx start screen and watermark'}" />
+                                    </StackPanel>
+                                    <CheckBox IsChecked="{Binding UseDxWnd}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'DxWnd to run the game in a window'}"
+                                              ToolTip="{l:T 'For games that only know fullscreen, or run too fast. Not together with dgVoodoo 2, which has a window mode of its own.'}" />
+                                    <CheckBox IsChecked="{Binding UseDxWrapper}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'dxwrapper as another way for old graphics'}"
+                                              ToolTip="{l:T 'If dgVoodoo 2 does not help. Not together with dgVoodoo 2 or DxWnd.'}" />
+                                    <StackPanel Margin="24,0,0,0" Visibility="{Binding UseDxWrapper, Converter={StaticResource Visible}}">
+                                        <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDirectDraw}" Content="{l:T 'DirectDraw and Direct3D 1 to 7'}" />
+                                        <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDDrawCompat}" Content="{l:T 'the same with DDrawCompat'}" ToolTip="{l:T 'Leaves DirectDraw in place and corrects its errors. Try this if the first way does not work.'}" />
+                                        <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDirect3D8}" Content="Direct3D 8" />
+                                        <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDirect3D9}" Content="Direct3D 9" />
+                                    </StackPanel>
+                                    <CheckBox IsChecked="{Binding UseD3drm}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'D3DRM.dll for Direct3D Retained Mode'}"
+                                              ToolTip="{l:T 'Some old games and demos need this file by Microsoft, which Windows no longer has since Vista.'}" />
+                                    <CheckBox IsChecked="{Binding UseDInputTo8}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'dinputto8 for DirectInput 1 to 7'}"
+                                              ToolTip="{l:T 'Against trouble with mouse, keyboard and controllers in old games. Not together with Xidi.'}" />
+                                    <CheckBox IsChecked="{Binding UseXidi}" Content="{l:T 'Xidi for Xbox controllers'}"
+                                              ToolTip="{l:T 'For games that swap buttons, treat both triggers as one or do not see the controller. Not together with dinputto8.'}" />
+                                </StackPanel>
+                            </Expander>
+                            </StackPanel>
 
-                        <WrapPanel Margin="0,16,0,0">
-                            <Button Command="{Binding Apply}" Content="{Binding ApplyText}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" />
-                            <Button Command="{Binding Remove}" Content="{l:T 'Remove'}" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}" />
-                        </WrapPanel>
+                            <WrapPanel Margin="0,16,0,0">
+                                <Button Command="{Binding Apply}" Content="{Binding ApplyText}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" />
+                                <Button Command="{Binding Remove}" Content="{l:T 'Remove'}" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}" />
+                            </WrapPanel>
 
-                        <ContentControl Content="{Binding Job}" Focusable="False" />
+                            <ContentControl Content="{Binding Job}" Focusable="False" />
 
-                        <CheckBox IsChecked="{Binding EaxOn}" IsEnabled="{Binding Job.IsIdle}" Content="{Binding EaxSwitchText}" ToolTip="{Binding EaxFile}" Margin="0,12,0,0"
-                                  Visibility="{Binding HasEaxSwitch, Converter={StaticResource Visible}}" />
+                            <CheckBox IsChecked="{Binding EaxOn}" IsEnabled="{Binding Job.IsIdle}" Content="{Binding EaxSwitchText}" ToolTip="{Binding EaxFile}" Margin="0,12,0,0"
+                                      Visibility="{Binding HasEaxSwitch, Converter={StaticResource Visible}}" />
 
-                        <StackPanel Margin="0,16,0,0" Visibility="{Binding HasLastRun, Converter={StaticResource Visible}}">
-                            <TextBlock Text="{l:T 'Last run'}" Style="{StaticResource SmallTitle}" />
-                            <ItemsControl ItemsSource="{Binding Checks}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel Margin="0,4,0,0">
-                                            <l:Icon Text="&#xE73E;" FontSize="{l:Font 16}" Margin="0,2,8,0" VerticalAlignment="Top"
-                                                       Foreground="{DynamicResource SystemFillColorSuccessBrush}" Visibility="{Binding IsGood, Converter={StaticResource Visible}}" />
-                                            <l:Icon Text="&#xE7BA;" FontSize="{l:Font 16}" Margin="0,2,8,0" VerticalAlignment="Top"
-                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}" Visibility="{Binding IsWarning, Converter={StaticResource Visible}}" />
-                                            <TextBlock Style="{StaticResource Subtle}" Text="{Binding Text}" />
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-
-                        <Expander Header="{Binding LogsText}" Margin="0,16,0,0" Visibility="{Binding HasLogs, Converter={StaticResource Visible}}">
-                            <StackPanel Margin="4,8,4,4">
-                                <ItemsControl ItemsSource="{Binding Logs}" Focusable="False">
+                            <StackPanel Margin="0,16,0,0" Visibility="{Binding HasLastRun, Converter={StaticResource Visible}}">
+                                <TextBlock Text="{l:T 'Last run'}" Style="{StaticResource SmallTitle}" />
+                                <ItemsControl ItemsSource="{Binding Checks}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <DockPanel Margin="0,0,0,8">
-                                                <Button DockPanel.Dock="Right" Command="{Binding DataContext.DeleteLog, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
-                                                        Content="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                        ToolTip="{l:T 'Move this log to the recycle bin'}" AutomationProperties.Name="{l:T 'Move this log to the recycle bin'}" AutomationProperties.HelpText="{Binding Name}" />
-                                                <StackPanel>
-                                                    <Button Style="{StaticResource LinkButton}" Command="{Binding DataContext.ShowLog, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
-                                                            Content="{Binding Name}" ToolTip="{Binding Log.File}" />
-                                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Details}" />
-                                                </StackPanel>
+                                            <DockPanel Margin="0,4,0,0">
+                                                <l:Icon Text="&#xE73E;" FontSize="{l:Font 16}" Margin="0,2,8,0" VerticalAlignment="Top"
+                                                           Foreground="{DynamicResource SystemFillColorSuccessBrush}" Visibility="{Binding IsGood, Converter={StaticResource Visible}}" />
+                                                <l:Icon Text="&#xE7BA;" FontSize="{l:Font 16}" Margin="0,2,8,0" VerticalAlignment="Top"
+                                                           Foreground="{DynamicResource SystemFillColorCautionBrush}" Visibility="{Binding IsWarning, Converter={StaticResource Visible}}" />
+                                                <TextBlock Style="{StaticResource Subtle}" Text="{Binding Text}" />
                                             </DockPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <StackPanel Visibility="{Binding HasShownLog, Converter={StaticResource Visible}}">
-                                    <TextBlock Text="{Binding ShownLogName}" Style="{StaticResource SmallTitle}" Margin="0,8,0,4" />
-                                    <TextBox Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Cascadia Mono, Consolas" FontSize="{l:Font 12}" MaxHeight="{l:Fit 240}"
-                                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="{l:T 'Content of the log'}" />
-                                    <Button Style="{StaticResource LinkButton}" Command="{Binding OpenLog}" Content="{l:T 'Open in the editor'}" Margin="0,4,0,0" />
-                                </StackPanel>
-                                <Button Style="{StaticResource LinkButton}" Command="{Binding DeleteLogs}" Content="{l:T 'Delete all logs of the wrappers'}" Visibility="{Binding HasOwnLogs, Converter={StaticResource Visible}}" />
                             </StackPanel>
-                        </Expander>
 
-                        <StackPanel Margin="0,16,0,0" Visibility="{Binding HasNote, Converter={StaticResource Visible}}">
-                            <TextBlock Text="{l:T 'Note from the game list'}" Style="{StaticResource SmallTitle}" />
-                            <TextBlock Style="{StaticResource Subtle}" Text="{Binding Note}" Margin="0,2,0,0" />
+                            <Expander Header="{Binding LogsText}" Margin="0,16,0,0" Visibility="{Binding HasLogs, Converter={StaticResource Visible}}">
+                                <StackPanel Margin="4,8,4,4">
+                                    <ItemsControl ItemsSource="{Binding Logs}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,0,0,8">
+                                                    <Button DockPanel.Dock="Right" Command="{Binding DataContext.DeleteLog, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                            Margin="8,0,0,0" VerticalAlignment="Center"
+                                                            ToolTip="{l:T 'Move this log to the recycle bin'}" AutomationProperties.Name="{l:T 'Move this log to the recycle bin'}" AutomationProperties.HelpText="{Binding Name}">
+                                                        <l:Icon Text="&#xE74D;" />
+                                                    </Button>
+                                                    <StackPanel>
+                                                        <Button Style="{StaticResource LinkButton}" Command="{Binding DataContext.ShowLog, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                                Content="{Binding Name}" ToolTip="{Binding Log.File}" />
+                                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Details}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel Visibility="{Binding HasShownLog, Converter={StaticResource Visible}}">
+                                        <TextBlock Text="{Binding ShownLogName}" Style="{StaticResource SmallTitle}" Margin="0,8,0,4" />
+                                        <TextBox Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Cascadia Mono, Consolas" FontSize="{l:Font 12}" MaxHeight="{l:Fit 240}"
+                                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="{l:T 'Content of the log'}" />
+                                        <Button Style="{StaticResource LinkButton}" Command="{Binding OpenLog}" Content="{l:T 'Open in the editor'}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <Button Style="{StaticResource LinkButton}" Command="{Binding DeleteLogs}" Content="{l:T 'Delete all logs of the wrappers'}" Visibility="{Binding HasOwnLogs, Converter={StaticResource Visible}}" />
+                                </StackPanel>
+                            </Expander>
+
+                            <StackPanel Margin="0,16,0,0" Visibility="{Binding HasNote, Converter={StaticResource Visible}}">
+                                <TextBlock Text="{l:T 'Note from the game list'}" Style="{StaticResource SmallTitle}" />
+                                <TextBlock Style="{StaticResource Subtle}" Text="{Binding Note}" Margin="0,2,0,0" />
+                            </StackPanel>
+
+                            <Separator Margin="0,16,0,12" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding RealSettings}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'reAL options for this game'}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding AlsoftSettings}" IsEnabled="{Binding CanUseOpenAl}" Content="{l:T 'OpenAL Soft options for this game'}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding DgVoodooSettings}" Content="{l:T 'dgVoodoo 2 options for this game'}" Visibility="{Binding HasDgVoodoo, Converter={StaticResource Visible}}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding XidiSettings}" Content="{l:T 'Xidi options for this game'}" Visibility="{Binding HasXidi, Converter={StaticResource Visible}}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding DxWndSettings}" Content="{l:T 'DxWnd options for this game'}" Visibility="{Binding HasDxWnd, Converter={StaticResource Visible}}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding DxWrapperSettings}" Content="{l:T 'dxwrapper options for this game'}" Visibility="{Binding HasDxWrapper, Converter={StaticResource Visible}}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding Start}" Content="{l:T 'Start game'}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding OpenFolder}" Content="{l:T 'Open folder'}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding OpenWiki}" Content="{l:T 'Look up on PCGamingWiki'}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Save}" Content="{l:T 'Save this configuration'}" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Load}" Content="{l:T 'Load a configuration'}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding MakeReport}" Content="{l:T 'Create a report for a bug report'}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding Forget}" Content="{l:T 'Take off the list'}" Visibility="{Binding IsManual, Converter={StaticResource Visible}}" />
                         </StackPanel>
-
-                        <Separator Margin="0,16,0,12" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding RealSettings}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'reAL options for this game'}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding AlsoftSettings}" IsEnabled="{Binding CanUseOpenAl}" Content="{l:T 'OpenAL Soft options for this game'}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding DgVoodooSettings}" Content="{l:T 'dgVoodoo 2 options for this game'}" Visibility="{Binding HasDgVoodoo, Converter={StaticResource Visible}}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding XidiSettings}" Content="{l:T 'Xidi options for this game'}" Visibility="{Binding HasXidi, Converter={StaticResource Visible}}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding DxWndSettings}" Content="{l:T 'DxWnd options for this game'}" Visibility="{Binding HasDxWnd, Converter={StaticResource Visible}}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding DxWrapperSettings}" Content="{l:T 'dxwrapper options for this game'}" Visibility="{Binding HasDxWrapper, Converter={StaticResource Visible}}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding Start}" Content="{l:T 'Start game'}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding OpenFolder}" Content="{l:T 'Open folder'}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding OpenWiki}" Content="{l:T 'Look up on PCGamingWiki'}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Save}" Content="{l:T 'Save this configuration'}" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Load}" Content="{l:T 'Load a configuration'}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding MakeReport}" Content="{l:T 'Create a report for a bug report'}" />
-                        <Button Style="{StaticResource LinkButton}" Command="{Binding Forget}" Content="{l:T 'Take off the list'}" Visibility="{Binding IsManual, Converter={StaticResource Visible}}" />
-                    </StackPanel>
-                </ScrollViewer>
+                    </ScrollViewer>
                 </DockPanel>
             </Border>
         </Grid>
