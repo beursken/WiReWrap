@@ -30,6 +30,8 @@ denn ein Wrapper kann ein gut laufendes Spiel auch verschlechtern:
 | Alte Spiele, die auf mehreren Prozessorkernen abstürzen oder zu schnell laufen | eine zweite Markierung, mit der Windows das Spiel auf einem Kern ausführt, egal wie es gestartet wird |
 
 WiReWrap enthält keines dieser Projekte. Es lädt eines erst, wenn du es für ein Spiel einrichtest, und zwar die aktuelle Version direkt beim Projekt.
+Hast du die Pakete oder entpackten Ordner schon, verwendet WiReWrap auf der Seite „Updates“ diese: Es vergleicht Pakete mit den
+Prüfsummen des Projekts und fragt nach, bevor es etwas Ungeprüftes übernimmt.
 
 ## Starten
 
