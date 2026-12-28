@@ -1,0 +1,69 @@
+using System.Diagnostics;
+using System.Text;
+
+namespace WiReWrap.Core;
+
+/// <summary>Tells which sound DLL a file is, by the marks inside it (as reAL's own configurator does).</summary>
+public static class FileMarks
+{
+    private const long MaxSize = 32 << 20;
+
+    /// <summary>reAL's version ("3.2.2"; "" for one that does not say), or null for a file that is not reAL's.</summary>
+    public static string? RealVersion(string path)
+    {
+        if (ReadAll(path) is not { } b) return null;
+        if (b.AsSpan().IndexOf("reAL_winmm_bind"u8) < 0 && b.AsSpan().IndexOf("reAL.ini"u8) < 0) return null;
+        return TextAfter(b, "reAL-version:"u8);
+    }
+
+    /// <summary>OpenAL Soft's version, or null for another file.</summary>
+    public static string? OpenAlSoftVersion(string path)
+    {
+        if (ReadAll(path) is not { } b || b.AsSpan().IndexOf("OpenAL Soft"u8) < 0) return null;
+        var v = TextAfter(b, "ALSOFT "u8);
+        return v.Length > 0 ? v : null;
+    }
+
+    /// <summary>A few words on a DLL that is neither.</summary>
+    public static string Describe(string path)
+    {
+        var dir = Path.GetDirectoryName(path)!;
+        if (Path.GetFileName(path).Equals("dsound.dll", StringComparison.OrdinalIgnoreCase)
+            && File.Exists(Path.Combine(dir, "dsoal-aldrv.dll"))) return "DSOAL";
+        try
+        {
+            var v = FileVersionInfo.GetVersionInfo(path);
+            var name = $"{v.CompanyName} {v.ProductName}".Trim();
+            if (name.Contains("Creative", StringComparison.OrdinalIgnoreCase)) return "Creative";
+            return name.Length > 0 ? name : Texts.Mark("unknown origin");
+        }
+        catch (IOException) { return Texts.Mark("unknown origin"); }
+    }
+
+    public static byte[]? ReadAll(string path)
+    {
+        try
+        {
+            var f = new FileInfo(path);
+            if (!f.Exists || f.Length > MaxSize) return null;
+            using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var b = new byte[s.Length];
+            s.ReadExactly(b);
+            return b;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static string TextAfter(byte[] b, ReadOnlySpan<byte> mark)
+    {
+        var at = 0;
+        while (b.AsSpan(at).IndexOf(mark) is var i and >= 0)
+        {
+            at += i + mark.Length;
+            var end = at;
+            while (end < b.Length && end - at < 32 && (char.IsAsciiLetterOrDigit((char)b[end]) || b[end] is (byte)'.' or (byte)'-')) end++;
+            if (end > at && char.IsAsciiDigit((char)b[at])) return Encoding.ASCII.GetString(b, at, end - at);
+        }
+        return "";
+    }
+}

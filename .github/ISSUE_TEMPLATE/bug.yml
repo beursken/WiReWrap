@@ -1,0 +1,32 @@
+name: Bug / Fehler
+description: Something does not work / Etwas funktioniert nicht
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / Was ist passiert, und was hast du erwartet?
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game and store / Spiel und Shop
+      placeholder: Thief 2, GOG
+  - type: input
+    id: versions
+    attributes:
+      label: Versions of WiReWrap, reAL / OpenAL Soft and Windows
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Sound device / Audiogerät
+      placeholder: Realtek onboard, headphones
+  - type: textarea
+    id: log
+    attributes:
+      label: Report / Bericht
+      description: In WiReWrap, choose the game and “Create a report for a bug report”. Please read it through before you paste it. / In WiReWrap das Spiel und „Bericht für eine Fehlermeldung erstellen“ wählen. Bitte vor dem Einfügen durchlesen.
+      render: text

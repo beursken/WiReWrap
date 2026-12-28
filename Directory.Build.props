@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>1.0.0</Version>
+    <!-- Where the program looks for new versions of itself. GitHub Actions sets this; other builds do not look. -->
+    <GitHubRepository Condition="'$(GitHubRepository)' == ''">$(GITHUB_REPOSITORY)</GitHubRepository>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

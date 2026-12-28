@@ -1,0 +1,97 @@
+<Window x:Class="WiReWrap.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:WiReWrap"
+        xmlns:vm="clr-namespace:WiReWrap.ViewModels"
+        xmlns:v="clr-namespace:WiReWrap.Views"
+        Title="WiReWrap" Icon="app.ico" Width="1120" Height="740" MinWidth="860" MinHeight="540"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:GamesViewModel}"><v:GamesPage /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ProfilesViewModel}"><v:ProfilesPage /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:OptionsViewModel}"><v:OptionsPage /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:UpdatesViewModel}"><v:UpdatesPage /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AboutViewModel}"><v:AboutPage /></DataTemplate>
+        <Style x:Key="NavIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Width" Value="28" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="190" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.RowSpan="2" LastChildFill="True">
+        <ComboBox DockPanel.Dock="Bottom" Margin="10,0,8,16" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberPath="Name"
+                  ToolTip="{l:T 'Language'}" AutomationProperties.Name="{l:T 'Language'}" />
+        <ListBox SelectedIndex="{Binding PageIndex}" Background="Transparent" BorderThickness="0" Padding="8,14,4,8"
+                 ItemContainerStyle="{StaticResource Item}" AutomationProperties.Name="{l:T 'Sections'}">
+            <ListBoxItem AutomationProperties.Name="{l:T 'Games'}">
+                <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7FC;" /><TextBlock Text="{l:T 'Games'}" /></DockPanel>
+            </ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="{l:T 'Sound'}">
+                <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F6;" /><TextBlock Text="{l:T 'Sound'}" /></DockPanel>
+            </ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="reAL">
+                <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE767;" /><TextBlock Text="reAL" /></DockPanel>
+            </ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="OpenAL Soft">
+                <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9E9;" /><TextBlock Text="OpenAL Soft" /></DockPanel>
+            </ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="dgVoodoo 2">
+                <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F4;" /><TextBlock Text="dgVoodoo 2" /></DockPanel>
+            </ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="Xidi">
+                <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE765;" /><TextBlock Text="Xidi" /></DockPanel>
+            </ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="DxWnd">
+                <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE737;" /><TextBlock Text="DxWnd" /></DockPanel>
+            </ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="{l:T 'Updates'}">
+                <DockPanel>
+                    <TextBlock Style="{StaticResource NavIcon}" Text="&#xE895;" />
+                    <TextBlock Text="{l:T 'Updates'}" />
+                    <Ellipse Width="8" Height="8" Margin="8,2,0,0" HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                             ToolTip="{l:T 'There is a new version'}" Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}" />
+                </DockPanel>
+            </ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="{l:T 'About'}">
+                <DockPanel><TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;" /><TextBlock Text="{l:T 'About'}" /></DockPanel>
+            </ListBoxItem>
+        </ListBox>
+        </DockPanel>
+
+        <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" Focusable="False" Margin="16,18,24,12" />
+
+        <StackPanel Grid.Column="1" Grid.Row="1" Margin="16,0,24,14">
+            <Border Style="{StaticResource Card}" Padding="14,10" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Command="{Binding CloseMessage}" Content="{l:T 'Close'}" Margin="12,0,0,0" VerticalAlignment="Top" />
+                    <TextBlock Margin="0,2,10,0" VerticalAlignment="Top" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="&#xE73E;" />
+                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsError}" Value="True">
+                                        <Setter Property="Text" Value="&#xE783;" />
+                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
+                </DockPanel>
+            </Border>
+        </StackPanel>
+    </Grid>
+</Window>

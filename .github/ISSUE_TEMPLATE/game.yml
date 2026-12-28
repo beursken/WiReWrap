@@ -1,0 +1,28 @@
+name: Game / Spiel
+description: A game is not found or recognised wrongly / Ein Spiel wird nicht oder falsch erkannt
+labels: [game]
+body:
+  - type: input
+    id: title
+    attributes:
+      label: Title and store / Titel und Shop
+    validations:
+      required: true
+  - type: input
+    id: exe
+    attributes:
+      label: Program file / Programmdatei
+      placeholder: Game\System\game.exe
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: What works? / Was funktioniert?
+      options: [reAL, reAL + winmm.dll, OpenAL Soft, reAL + OpenAL Soft, Nothing / Nichts, Not tested / Nicht getestet]
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes / Anmerkungen

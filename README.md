@@ -1,0 +1,127 @@
+# WiReWrap
+
+**English** · [Deutsch](README.de.md)
+
+WiReWrap (**Wi**ndows **Re**tro **Wrap**per) brings EAX and 3D sound back to older PC games: a free alternative to Creative ALchemy. No Sound Blaster needed.
+Output goes through WASAPI and therefore through onboard Realtek chips as well.
+
+![The list of games](docs/screenshot.png)
+
+WiReWrap computes no sound itself. It finds your games and sets up the project that fits:
+
+| Game | What is set up |
+|---|---|
+| 32-bit with DirectSound3D (EAX 1 to 4) | `dsound.dll` from [reAL](https://github.com/PlayNeth/reAL) |
+| 32- or 64-bit with OpenAL (EAX 1 to 5) | `OpenAL32.dll` from [OpenAL Soft](https://github.com/kcat/openal-soft), in the right architecture |
+| 32-bit with waveOut only, or A3D | also reAL's `winmm.dll`, only after asking |
+| 64-bit without OpenAL | nothing; ALchemy cannot do that either |
+
+For games with trouble beyond sound there are more wrappers, each only where you tick it, since a wrapper can also make a
+game that runs well worse:
+
+| Trouble with | What can be set up |
+|---|---|
+| Graphics: Glide, DirectDraw, Direct3D up to 9 | [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2), with its main options. On rendering errors, first try the virtual GeForce 9800 GT with suitable video memory |
+| Mouse, keyboard, controllers in DirectInput 1 to 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
+| Xbox controllers in DirectInput or WinMM | [Xidi](https://github.com/samuelgr/Xidi), with its main options; needs Microsoft's Visual C++ runtime, which WiReWrap can download from Microsoft |
+| Fullscreen only, or running too fast | [DxWnd](https://sourceforge.net/projects/dxwnd/), with its main options, only after asking (experimental) |
+| Direct3D Retained Mode missing | Microsoft's `D3DRM.dll`, from dgVoodoo's author |
+| Glide without the 3dfx start screen | the 3dfx files, from dgVoodoo's author |
+| Crashes for lack of memory in late 32-bit games | a mark in the program file that allows 4 GB, undone to the byte by “Remove” |
+
+- Contains none of these projects: each is downloaded from the project itself, in its current version, only once you set it up for a game
+- Knows 517 games with EAX and looks for them in Steam, GOG, Epic, Ubisoft Connect, the registry and usual game folders
+- Shows the options of reAL and OpenAL Soft, for all games or a single one
+- Shows after a start from WiReWrap whether the game really used EAX
+- Sound profiles (headphones, two speakers, 5.1, 7.1) set reAL and OpenAL Soft at once
+- Looks for updates of the projects you use, and of itself, once a day, and verifies downloads by checksum
+- Offers to undo the last change if a game ends right after its start
+- Writes a report for bug reports, without folders, user name or computer name; it sends nothing
+- Backs up the game's own files and puts them back
+- English, German, French and Spanish
+
+## Getting started
+
+Windows 10 or 11, 64-bit. Download a file from the releases:
+
+- `WiReWrap-…-win-x64.zip` is small and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
+- `WiReWrap-…-win-x64-standalone.zip` runs on its own
+
+Pick a game, choose “Set up”, then turn on EAX or “3D hardware” in the audio options of the game.
+“Remove” restores the original files and, if you like, deletes the settings files WiReWrap has made for the game.
+
+For some games WiReWrap turns EAX on itself, if their settings file already has the entry (it is usually written at
+the first start): many Unreal Engine 1 and 2 games, Doom 3, Quake 4, Prey, Jedi Outcast and Jedi Academy, Knights of the
+Old Republic 1 and 2, Battle for Middle-earth, S.T.A.L.K.E.R., Spider-Man 2 and The Matrix: Path of Neo.
+
+“Last run” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft then write a log, for that start
+only. A launcher that starts the game anew can prevent it.
+
+The program is not signed, so Windows SmartScreen may warn at the first start.
+
+## Where things are
+
+| | |
+|---|---|
+| Downloaded components, logs of OpenAL Soft, the last report and the program's settings | `%LOCALAPPDATA%\WiReWrap` |
+| reAL, all games | `%APPDATA%\reAL\reAL.ini` (the same file `reALcfg.exe` uses) |
+| OpenAL Soft, all games | `%APPDATA%\alsoft.ini` |
+| A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini` and `dxwnd.dxw` next to its program file |
+| Backups | `*.reAL-backup` and `*.WiReWrap-backup` in the game's folder |
+
+The environment variable `WIREWRAP_HOME` moves everything that does not belong to a game into a folder of its own.
+
+## Antivirus and winmm.dll
+
+Microsoft Defender has reported the `winmm.dll` of reAL 3.2.2 as `Trojan:Win32/Wacatac.H!ml`, a judgement by machine
+learning. That file was rebuilt from reAL's source with the compiler its README names: it is identical except for the
+time stamp in its header ([how to check](docs/winmm-check.md)). WiReWrap still downloads it only if you select it for
+a game, and it does not work around antivirus software.
+
+Virus scanners have also reported parts of dgVoodoo 2 now and then. WiReWrap leaves out its control panel, the part
+concerned most often, and shows the main options itself.
+
+DxWnd changes the running game from inside, which virus scanners distrust: SourceForge's own scan reports “multiple
+threats” in the package of version 2.06.16. In December 2026, VirusTotal showed for that version:
+
+| File | Scanners reporting it |
+|---|---|
+| `dxwnd.dll` | 0 of 71 |
+| Loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll`, `opengl32.dll` | 0 of 71 or 72 each |
+| `dxwnd.exe`, its own program | 2 of 70 |
+| The whole package | 1 of 62 |
+
+WiReWrap takes only the files in the first two rows, which is what DxWnd's own “Proxy” menu puts beside a game, and only
+after asking. The program, the video codecs and the other tools in the package are left out. No scan proves that a file is
+harmless. Newer versions have not been looked at; WiReWrap says so before it downloads one.
+
+In a folder where the game may not write, such as Program Files, DxWnd may stay without effect: its loader creates a
+temporary file there first. WiReWrap points this out where you tick DxWnd.
+
+## Building
+
+With the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0):
+
+```powershell
+dotnet test tests\WiReWrap.Tests
+dotnet publish src\WiReWrap -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist
+```
+
+| | |
+|---|---|
+| `src\WiReWrap.Core` | finding and recognising games, installing, updates, options, translations |
+| `src\WiReWrap` | user interface (WPF) |
+| `tools\build_gamedb.py` | generates `games.json` from the two wiki lists |
+
+Contributions are welcome, also translations and games: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+[MIT](LICENSE). The wrappers are downloaded from their authors unmodified and are not part of this project; each has its own licence.
+dgVoodoo 2 may not be bundled with launchers or frameworks, so do not add it to a copy of WiReWrap. The game
+list comes from the [VOGONS Wiki](https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support) and the
+[List Wiki on Fandom](https://list.fandom.com/wiki/List_of_games_with_EAX_support) (CC BY-SA). The layout is inspired by
+[NewAlchemy](https://github.com/Choum28/NewAlchemy); none of its code is included. Details:
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Not a product of Creative Technology or Microsoft. Creative, ALchemy and EAX are trademarks of Creative Technology.

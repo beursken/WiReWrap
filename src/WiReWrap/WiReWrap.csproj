@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Description>EAX and 3D sound for older games with reAL and OpenAL Soft</Description>
+    <!-- WPF's Fluent theme is still marked as experimental -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="app.ico" />
+    <AssemblyMetadata Include="GitHubRepository" Value="$(GitHubRepository)" Condition="'$(GitHubRepository)' != ''" />
+    <AssemblyMetadata Include="Standalone" Value="true" Condition="'$(SelfContained)' == 'true'" />
+    <ProjectReference Include="..\WiReWrap.Core\WiReWrap.Core.csproj" />
+  </ItemGroup>
+</Project>

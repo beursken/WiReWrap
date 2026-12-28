@@ -1,0 +1,263 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace WiReWrap.Core;
+
+/// <summary>A file to copy, with the hash it must have: checked again by the process that writes it.</summary>
+public sealed record SourceFile(string Path, string Sha256)
+{
+    public static SourceFile Of(string path) => new(path, Installer.Hash(File.ReadAllBytes(path)));
+}
+
+/// <summary>How a game's folder should be. A null file means "not there".</summary>
+public sealed record InstallRequest(string Exe, SourceFile? Dsound, SourceFile? Winmm, SourceFile? OpenAl)
+{
+    /// <summary>The wrappers' files; what is not here is taken out of the folder.</summary>
+    public IReadOnlyList<WrapperFile> Wrappers { get; init; } = [];
+    public bool LargeAddress { get; init; }
+}
+
+public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenAlSoftVersion, string? ForeignDsound)
+{
+    /// <summary>The wrappers in the folder, with the version of each.</summary>
+    public Engines Wrappers { get; init; }
+    public string? DgVoodooVersion { get; init; }
+    public string? DInputTo8Version { get; init; }
+    public string? XidiVersion { get; init; }
+    public string? DxWndVersion { get; init; }
+    /// <summary>Files under a wrapper's name that are not ours, separated by "|".</summary>
+    public string ForeignWrappers { get; init; } = "";
+
+    public Engines Engines => Wrappers | (RealVersion is null ? 0 : Engines.Real) | (Winmm ? Engines.RealWinmm : 0) | (OpenAlSoftVersion is null ? 0 : Engines.OpenAlSoft);
+}
+
+/// <summary>
+/// Puts the DLLs into a game's folder and takes them out again. A DLL the game had of its own is set aside and put
+/// back. For dsound.dll and winmm.dll this follows reAL's configurator (same marks, same backup names), so both
+/// programs can look after the same game. OpenAL Soft comes with some games, so its files are known by their hash in
+/// WiReWrap.json beside the game, not by what they are. The wrappers' files are known in the same way.
+/// </summary>
+public static class Installer
+{
+    public const string ManifestName = "WiReWrap.json";
+    private const string RealBackup = ".reAL-backup", AlBackup = ".WiReWrap-backup";
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    internal sealed record Entry(string Sha256, string Version)
+    {
+        public Engines Engine { get; init; } = Engines.OpenAlSoft;
+        /// <summary>For a changed program file: what it was before.</summary>
+        public string? Original { get; init; }
+        public uint? Checksum { get; init; }
+    }
+
+    private sealed record Slot(string Path, string Backup, SourceFile? Source, Func<string, bool> IsOurs, WrapperFile? Wrapper = null)
+    {
+        public byte[]? Data { get; set; }
+        public string Name => System.IO.Path.GetFileName(Path);
+    }
+
+    public static InstallState GetState(string exe)
+    {
+        var dir = Path.GetDirectoryName(exe)!;
+        string ds = Path.Combine(dir, "dsound.dll"), mm = Path.Combine(dir, "winmm.dll");
+        var real = FileMarks.RealVersion(ds);
+        var ours = ReadManifest(dir).Where(e => IsHash(Path.Combine(dir, e.Key), e.Value.Sha256)).ToList();
+        string? Version(Engines engine) => ours.Where(e => (e.Value.Engine & engine) != 0).Select(e => e.Value.Version).Order(VersionComparer.Instance).FirstOrDefault();
+        return new InstallState(real, FileMarks.RealVersion(mm) is not null, Version(Engines.OpenAlSoft),
+            real is null && File.Exists(ds) ? FileMarks.Describe(ds) : null)
+        {
+            Wrappers = ours.Where(e => e.Value.Engine != Engines.LargeAddress || e.Key.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase))
+                .Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
+            DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd),
+            ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
+                && !(n == "winmm.dll" && FileMarks.RealVersion(mm) is not null))),
+        };
+    }
+
+    public static void Apply(InstallRequest request)
+    {
+        var dir = Path.GetDirectoryName(Path.GetFullPath(request.Exe))!;
+        if (!Directory.Exists(dir)) throw new UserException(Texts.F("The folder {0} does not exist.", dir));
+        if (request.Winmm is not null && request.Dsound is null) throw new UserException(Texts.T("winmm.dll needs reAL’s dsound.dll."));
+        var bits = PeFile.Read(request.Exe).Bits;
+        if (request.Dsound is not null && bits != Bits.X86)
+            throw new UserException(Texts.F("{0} is not a 32-bit program. It would no longer start with the DLLs of reAL.", Path.GetFileName(request.Exe)));
+
+        var manifest = ReadManifest(dir);
+        bool OursByHash(string p) => manifest.TryGetValue(Path.GetFileName(p), out var e) && IsHash(p, e.Sha256);
+        bool OursByMark(string p) => FileMarks.RealVersion(p) is not null;
+        var slots = new List<Slot>
+        {
+            new(Path.Combine(dir, "dsound.dll"), RealBackup, request.Dsound, OursByMark),
+            new(Path.Combine(dir, "winmm.dll"), RealBackup, request.Winmm, OursByMark),
+            new(Path.Combine(dir, "OpenAL32.dll"), AlBackup, request.OpenAl, OursByHash),
+        };
+        // Unreal Engine 2 games carry their own OpenAL under this name and prefer it
+        var def = Path.Combine(dir, "DefOpenAL32.dll");
+        if (File.Exists(def) || File.Exists(def + AlBackup)) slots.Add(new Slot(def, AlBackup, request.OpenAl, OursByHash));
+
+        if (request.Wrappers.FirstOrDefault(w => !Core.Wrappers.FileNames.Contains(w.Name, StringComparer.OrdinalIgnoreCase)) is not null) throw new UserException(Texts.T("Unexpected file."));
+        if (request.Winmm is not null && request.Wrappers.Any(w => w.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase)))
+            throw new UserException(Texts.T("reAL and Xidi cannot both be the winmm.dll of the game."));
+        foreach (var name in Core.Wrappers.FileNames)
+        {
+            var w = request.Wrappers.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            slots.Add(new Slot(Path.Combine(dir, name), AlBackup, w?.Source, OursByHash, w));
+        }
+
+        // everything is looked at before anything is touched
+        foreach (var s in slots.Where(s => s.Source is not null))
+        {
+            s.Data = File.ReadAllBytes(s.Source!.Path);
+            if (Hash(s.Data) != s.Source.Sha256) throw new UserException(Texts.F("{0} was changed and is not installed.", s.Source.Path));
+            if (PeFile.Read(s.Source.Path).Bits is var b && b != bits)
+                throw new UserException(Texts.F("{0} does not fit the architecture of the game.", s.Name));
+            if (File.Exists(s.Path) && !s.IsOurs(s.Path) && File.Exists(s.Path + s.Backup) && !SameFile(s.Path, s.Path + s.Backup))
+                throw new UserException(Texts.F("{0} and {1} both belong to the game. Please remove one of them; WiReWrap does not choose here.", s.Name, s.Name + s.Backup));
+        }
+
+        if (request.LargeAddress && bits != Bits.X86) throw new UserException(Texts.F("{0} is not a 32-bit program. It has no need for the 4 GB mark.", Path.GetFileName(request.Exe)));
+        // (a running game keeps its program file from being changed)
+        if (request.LargeAddress != (manifest.TryGetValue(Path.GetFileName(request.Exe), out var m) && m.Engine == Engines.LargeAddress))
+        {
+            Unlock(request.Exe);
+            using (new FileStream(request.Exe, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) { }
+        }
+
+        // (what goes is taken out first: reAL's winmm.dll may make room for Xidi's, or the other way round)
+        foreach (var s in slots.OrderBy(s => s.Data is not null))
+        {
+            if (s.Data is null) Remove(s);
+            else Put(s);
+            // (written after each file: cut short, what is there is still known)
+            if (s.Backup == AlBackup)
+            {
+                if (s.Data is not null) manifest[s.Name] = new Entry(s.Source!.Sha256, s.Wrapper?.Version ?? FileMarks.OpenAlSoftVersion(s.Path) ?? "?") { Engine = s.Wrapper?.Engine ?? Engines.OpenAlSoft };
+                else if (!manifest.Remove(s.Name)) continue;
+                WriteManifest(dir, manifest);
+            }
+        }
+        Mark(request, dir, manifest);
+    }
+
+    /// <summary>Lets the game use 4 GB, or brings its program file back to what it was.</summary>
+    private static void Mark(InstallRequest request, string dir, Dictionary<string, Entry> manifest)
+    {
+        var name = Path.GetFileName(request.Exe);
+        var known = manifest.TryGetValue(name, out var entry) && entry.Engine == Engines.LargeAddress;
+        if (!known && !request.LargeAddress) return;
+        var file = File.ReadAllBytes(request.Exe);
+        var hash = Hash(file);
+        if (known && hash == entry!.Sha256)
+        {
+            if (request.LargeAddress) return;
+            Core.LargeAddress.Set(file, false, entry.Checksum);
+            if (Hash(file) != entry.Original) throw new UserException(Texts.F("{0} cannot be brought back to its original state.", name));
+            Overwrite(request.Exe, file);
+            manifest.Remove(name);
+        }
+        else
+        {
+            // (an update has replaced the program file: there is nothing left to undo)
+            manifest.Remove(name);
+            if (request.LargeAddress && !PeFile.Read(request.Exe).LargeAddress)
+            {
+                if (Core.LargeAddress.Set(file, true) is not { } checksum) throw new UserException(Texts.F("{0} is not a 32-bit program. It has no need for the 4 GB mark.", name));
+                manifest[name] = new Entry(Hash(file), "4 GB") { Engine = Engines.LargeAddress, Original = hash, Checksum = checksum };
+                // (noted first: cut short in between, the note names a file that is not there, and nothing is lost)
+                WriteManifest(dir, manifest);
+                Overwrite(request.Exe, file);
+            }
+        }
+        WriteManifest(dir, manifest);
+    }
+
+    private static void Overwrite(string path, byte[] data)
+    {
+        Unlock(path);
+        // in place, so that the file keeps its rights
+        using var s = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
+        s.Write(data);
+    }
+
+    private static void Put(Slot s)
+    {
+        var backup = s.Path + s.Backup;
+        var temp = s.Path + ".WiReWrap-new";
+        File.WriteAllBytes(temp, s.Data!);
+        var setAside = false;
+        try
+        {
+            if (File.Exists(s.Path))
+            {
+                Unlock(s.Path);
+                if (!s.IsOurs(s.Path) && !File.Exists(backup))
+                {
+                    File.Move(s.Path, backup);
+                    setAside = true;
+                }
+            }
+            File.Move(temp, s.Path, true);
+        }
+        catch
+        {
+            File.Delete(temp);
+            if (setAside && !File.Exists(s.Path)) File.Move(backup, s.Path);
+            throw;
+        }
+    }
+
+    private static void Remove(Slot s)
+    {
+        var backup = s.Path + s.Backup;
+        if (File.Exists(s.Path) && s.IsOurs(s.Path))
+        {
+            Unlock(s.Path);
+            File.Delete(s.Path);
+        }
+        if (File.Exists(backup) && !File.Exists(s.Path)) File.Move(backup, s.Path);
+    }
+
+    private static Dictionary<string, Entry> ReadManifest(string dir)
+    {
+        try
+        {
+            var file = Path.Combine(dir, ManifestName);
+            if (File.Exists(file) && JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(file)) is { } m)
+                return new Dictionary<string, Entry>(m, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
+        return new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static void WriteManifest(string dir, Dictionary<string, Entry> m)
+    {
+        var file = Path.Combine(dir, ManifestName);
+        if (m.Count == 0) File.Delete(file);
+        else File.WriteAllText(file, JsonSerializer.Serialize(m, Json));
+    }
+
+    // (games copied off a CD are often read-only)
+    private static void Unlock(string path)
+    {
+        var a = File.GetAttributes(path);
+        if (a.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(path, a & ~FileAttributes.ReadOnly);
+    }
+
+    internal static string Hash(byte[] data) => Convert.ToHexString(SHA256.HashData(data));
+    private static bool IsHash(string path, string hash) => FileMarks.ReadAll(path) is { } b && Hash(b) == hash;
+    private static bool SameFile(string a, string b) => FileMarks.ReadAll(a) is { } x && FileMarks.ReadAll(b) is { } y && x.AsSpan().SequenceEqual(y);
+
+    public static bool CanWrite(string dir)
+    {
+        try
+        {
+            var probe = Path.Combine(dir, $".wirewrap-{Guid.NewGuid():N}");
+            using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+            return true;
+        }
+        catch (UnauthorizedAccessException) { return false; }
+        catch (IOException) { return false; }
+    }
+}

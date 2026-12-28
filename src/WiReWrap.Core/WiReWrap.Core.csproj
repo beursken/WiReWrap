@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Data\games.json" LogicalName="games.json" />
+    <EmbeddedResource Include="Lang\*.json" LogicalName="Lang.%(Filename).json" WithCulture="false" />
+  </ItemGroup>
+</Project>

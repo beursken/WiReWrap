@@ -1,0 +1,165 @@
+namespace WiReWrap.Core;
+
+/// <summary>The settings of dgVoodoo 2 that players need, from its dgVoodoo.conf. The file explains the rest.</summary>
+public static class DgVoodooOptions
+{
+    private const string Card = "Graphics card", Picture = "Picture", Window = "Screen and window", Glide = "Glide (3dfx)", Compat = "Compatibility";
+
+    private static Option Flag(string section, string key, string group, string title, string help, bool on, bool advanced = false) =>
+        new(section, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Advanced = advanced };
+    private static Option Pick(string section, string key, string group, string title, string help, string def, params (string V, string L)[] choices) =>
+        new(section, key, group, title, help, OptionType.Choice, def) { Choices = [.. choices.Select(c => new Choice(c.V, c.L))] };
+
+    private static readonly (string, string)[] Resolutions =
+        [("unforced", "As the game asks"), ("max", "Highest possible"), ("desktop", "As the desktop"), ("2x", "2x"), ("3x", "3x"), ("4x", "4x"), ("max_fhd", "Up to Full HD"), ("max_qhd", "Up to QHD")];
+    private static readonly (string, string)[] Smoothing = [("appdriven", "As the game asks"), ("off", "Off"), ("2x", "2x"), ("4x", "4x"), ("8x", "8x"), ("16x", "16x")];
+
+    public static Option Splash { get; } = Flag("Glide", "3DfxSplashScreen", Glide, "3dfx start screen", "Needs the 3dfx files, which can be ticked on the page of the game.", false);
+
+    public static IReadOnlyList<Option> All { get; } =
+    [
+        Pick("DirectX", "VideoCard", Card, "Virtual graphics card", "On rendering errors, try the GeForce 9800 GT with suitable video memory: dgVoodoo’s own card offers more than some games can handle.", "internal3D",
+            ("internal3D", "dgVoodoo’s own"), ("geforce_9800_gt", "GeForce 9800 GT"), ("geforce_fx_5700_ultra", "GeForce FX 5700 Ultra"), ("geforce_ti_4800", "GeForce4 Ti 4800"),
+            ("ati_radeon_8500", "ATI Radeon 8500"), ("matrox_parhelia-512", "Matrox Parhelia-512"), ("svga", "SVGA (without 3D)")),
+        new("DirectX", "VRAM", Card, "Video memory (MB)", "For example 512 or 1024 with the GeForce 9800 GT. Very old games can stumble over large values.", OptionType.Number, "256")
+        {
+            Min = 1, Max = 4096, Editable = true, Choices = [.. new[] { "16", "32", "64", "128", "256", "512", "1024", "2048", "4096" }.Select(v => new Choice(v, v))],
+        },
+        Pick("General", "OutputAPI", Card, "Output through", "", "bestavailable",
+            ("bestavailable", "Best available"), ("d3d11_fl11_0", "Direct3D 11"), ("d3d11_fl10_1", "Direct3D 11 (level 10.1)"), ("d3d11_fl10_0", "Direct3D 11 (level 10.0)"),
+            ("d3d12_fl11_0", "Direct3D 12 (level 11.0)"), ("d3d12_fl12_0", "Direct3D 12 (level 12.0)"), ("d3d11warp", "Software (very slow)")) with { Advanced = true },
+        Flag("DirectX", "DisableD3DTnLDevice", Card, "Hide hardware T&L", "For games that draw wrongly with it.", false, true),
+
+        Pick("DirectX", "Resolution", Picture, "Resolution", "Draws in more detail than the game knows.", "unforced", Resolutions),
+        Pick("DirectX", "Antialiasing", Picture, "Edge smoothing (MSAA)", "", "appdriven", Smoothing),
+        Pick("DirectX", "Filtering", Picture, "Texture filtering", "", "appdriven",
+            ("appdriven", "As the game asks"), ("pointsampled", "None"), ("bilinear", "Bilinear"), ("trilinear", "Trilinear"), ("4", "Anisotropic 4x"), ("8", "Anisotropic 8x"), ("16", "Anisotropic 16x")),
+        Flag("DirectX", "ForceVerticalSync", Picture, "Always wait for the screen (VSync)", "", false),
+        new("GeneralExt", "FPSLimit", Picture, "Limit frames per second", "0 means no limit. Helps games that run too fast.", OptionType.Number, "0") { Min = 0, Max = 1000 },
+        Flag("DirectX", "dgVoodooWatermark", Picture, "dgVoodoo watermark", "Shows in the corner of the picture that dgVoodoo is at work.", true),
+
+        Flag("General", "FullScreenMode", Window, "Full screen", "", true),
+        Flag("DirectX", "AppControlledScreenMode", Window, "The game decides between window and full screen", "Turn this off to force the choice above.", true),
+        Pick("General", "ScalingMode", Window, "Scaling", "", "unspecified",
+            ("unspecified", "Left to the graphics driver"), ("centered", "Centred, not scaled"), ("stretched", "Fills the screen"), ("stretched_ar", "Fills the screen, keeps the aspect ratio"),
+            ("stretched_4_3", "4:3"), ("stretched_4_3_crt", "4:3, like a tube monitor")),
+        Flag("General", "CaptureMouse", Window, "Keep the mouse in the window", "", true),
+        Flag("General", "CenterAppWindow", Window, "Centre the window", "", false),
+
+        Pick("Glide", "VideoCard", Glide, "3dfx card", "", "voodoo_2",
+            ("voodoo_graphics", "Voodoo Graphics"), ("voodoo_rush", "Voodoo Rush"), ("voodoo_2", "Voodoo2"), ("voodoo_banshee", "Voodoo Banshee"), ("other_greater", "Voodoo3 or later")),
+        Pick("Glide", "Resolution", Glide, "Resolution with Glide", "", "unforced", Resolutions),
+        Pick("Glide", "Antialiasing", Glide, "Edge smoothing with Glide", "", "appdriven", Smoothing),
+        Splash,
+        Flag("Glide", "3DfxWatermark", Glide, "3dfx watermark", "Needs the 3dfx files, which can be ticked on the page of the game.", true),
+
+        Flag("DirectXExt", "MSD3DDeviceNames", Compat, "Microsoft’s device names", "For games that refuse to start with another Direct3D device.", false),
+        Flag("DirectX", "FastVideoMemoryAccess", Compat, "Fast access to video memory", "For slow games that write into the picture themselves. Can cause errors.", false),
+        Flag("DirectXExt", "DeferredScreenModeSwitch", Compat, "Switch to full screen later", "For games that crash at the start.", false),
+        Pick("DirectXExt", "DefaultEnumeratedResolutions", Compat, "Offered resolutions", "Some games crash when there are too many.", "all", ("all", "All"), ("classics", "Classic ones only"), ("none", "None")),
+        Pick("DirectXExt", "DepthBuffersBitDepth", Compat, "Depth buffer", "", "appdriven", ("appdriven", "As the game asks"), ("forcemin24bit", "At least 24 bits"), ("force32bit", "32 bits")) with { Advanced = true },
+    ];
+}
+
+/// <summary>The settings of Xidi, from its documentation. What maps single buttons is left to its file.</summary>
+public static class XidiOptions
+{
+    private const string Pad = "Controller", Sticks = "Sticks and triggers", Compat = "Compatibility", Log = "Log";
+    private static readonly Choice[] YesNo = [new("yes", "On"), new("no", "Off")];
+
+    private static Option Percent(string key, string title, string help, int def, int min, int max, bool advanced = false) =>
+        new("Properties", key, Sticks, title, help, OptionType.Number, def.ToString()) { Min = min, Max = max, Advanced = advanced };
+
+    public static IReadOnlyList<Option> All { get; } =
+    [
+        new("Mapper", "Type", Pad, "Behaves like", "If buttons or sticks do the wrong thing in the game, try another one.", OptionType.Choice, "StandardGamepad")
+        {
+            Choices = [new("StandardGamepad", "Ordinary gamepad"), new("ExtendedGamepad", "Gamepad with analogue triggers"), new("DigitalGamepad", "Gamepad without sticks"),
+                new("XInputNative", "Xbox controller, triggers separate"), new("XInputSharedTriggers", "Xbox controller, as in Windows")],
+        },
+        new("Properties", "ForceFeedbackEffectStrengthPercent", Pad, "Rumble strength (%)", "", OptionType.Number, "100") { Min = 0, Max = 100 },
+        Percent("DeadzonePercentStickLeft", "Dead zone, left stick (%)", "Raise this if the game moves by itself.", 0, 0, 45),
+        Percent("DeadzonePercentStickRight", "Dead zone, right stick (%)", "", 0, 0, 45),
+        Percent("DeadzonePercentTriggerLT", "Dead zone, left trigger (%)", "", 0, 0, 45, true),
+        Percent("DeadzonePercentTriggerRT", "Dead zone, right trigger (%)", "", 0, 0, 45, true),
+        Percent("SaturationPercentStickLeft", "Full deflection, left stick (%)", "Lower this if the stick does not reach the edge in the game.", 100, 55, 100),
+        Percent("SaturationPercentStickRight", "Full deflection, right stick (%)", "", 100, 55, 100),
+        Percent("CircleToSquarePercentStickLeft", "Square range, left stick (%)", "For games that expect full deflection in the corners.", 0, 0, 100),
+        Percent("CircleToSquarePercentStickRight", "Square range, right stick (%)", "", 0, 0, 100),
+        new("Workarounds", "UseShortVirtualControllerNames", Compat, "Short controller names", "For games that cut off long names.", OptionType.Choice, "no") { Choices = YesNo },
+        new("Workarounds", "IgnoreEnumObjectsCallbackReturnCode", Compat, "Always report all buttons and axes", "For games that find only some of them.", OptionType.Choice, "no") { Choices = YesNo, Advanced = true },
+        new("Log", "Enabled", Log, "Write a log", "Xidi puts it on the desktop.", OptionType.Choice, "no") { Choices = YesNo },
+        new("Log", "Level", Log, "Level of detail", "", OptionType.Number, "1") { Min = 1, Max = 4, Advanced = true },
+    ];
+}
+
+/// <summary>
+/// The settings of DxWnd that players need. DxWnd keeps most of them as bits of a few numbers in dxwnd.dxw, the file
+/// its own “Proxy” menu writes beside a game.
+/// </summary>
+public static class DxWndOptions
+{
+    private const string S = "target", Window = "Screen and window", Compat = "Compatibility", Pointer = "Mouse";
+
+    private static Option Bit(string key, uint bit, string group, string title, string help, bool on = false, bool advanced = false) =>
+        new(S, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Bit = bit, Advanced = advanced };
+
+    /// <summary>The program it is meant for: DxWnd leaves others in the folder alone.</summary>
+    internal static Option Target { get; } = new(S, "path0", "", "", "", OptionType.Text, "");
+
+    public static IReadOnlyList<Option> All { get; } =
+    [
+        Bit("flagg0", 0x08000000, Window, "Run in a window", "Without this DxWnd only works around quirks.", true),
+        new(S, "coord0", Window, "Size of the window", "", OptionType.Choice, "1")
+        {
+            Choices = [new("1", "Width and height below"), new("2", "Desktop without the taskbar"), new("3", "Whole screen")],
+        },
+        new(S, "sizx0", Window, "Width", "", OptionType.Number, "800") { Min = 320, Max = 16384 },
+        new(S, "sizy0", Window, "Height", "", OptionType.Number, "600") { Min = 200, Max = 16384 },
+        Bit("flagg0", 0x00000010, Window, "Keep the proportions", "Uses width and height as the proportions, for example 800 and 600 for 4:3."),
+        Bit("flagi0", 0x00008000, Window, "Black background", "Hides the desktop behind the window."),
+        new(S, "maxfps0", Window, "Highest frame rate", "For games that run too fast on new computers. 0 means no limit.", OptionType.Number, "0")
+            { Min = 0, Max = 1000, With = [("flagg0", 0x00001000), ("flags0", LimitFrequency)] },
+        Bit("flag0", 0x00000004, Pointer, "Keep the mouse pointer in the window", ""),
+        new(S, "winver0", Compat, "Windows version the game sees", "", OptionType.Choice, "-1")
+        {
+            Choices = [new("-1", "The real one"), new("0", "Windows 95"), new("1", "Windows 98"), new("2", "Windows Me"), new("3", "Windows 2000"), new("4", "Windows XP"), new("6", "Windows Vista"), new("7", "Windows 7")],
+            With = [("flagg0", 0x00400000)],
+        },
+        Bit("flagh0", 0x00000200, Compat, "Use only one processor core", "Against crashes and stuttering in games from before 2005."),
+        Bit("flagg0", 0x10000000, Compat, "Report little memory", "For games that refuse to start because memory or disk space is too large for them."),
+    ];
+
+    private const uint LimitFrequency = 0x00000008;
+
+    /// <summary>What DxWnd 2.06.16 presets for a new game in its own window, but centred on the screen.</summary>
+    internal const string Template = """
+        [target]
+        path0=
+        ver0=0
+        coord0=1
+        posx0=50
+        posy0=50
+        sizx0=800
+        sizy0=600
+        initresw0=800
+        initresh0=600
+        flag0=673185824
+        flagg0=1207959552
+        flagh0=22
+        flagi0=4325380
+        flagj0=4224
+        flagk0=65536
+        flagm0=33554432
+        flagn0=17825796
+        flagp0=8192
+        flagr0=128
+        flagv0=-2147483648
+        flagw0=1048576
+        maxfps0=0
+        renderer0=3
+        maxddinterface0=7
+        slowratio0=2
+        winver0=0
+        """;
+}

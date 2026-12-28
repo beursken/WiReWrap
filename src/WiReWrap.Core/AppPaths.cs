@@ -1,0 +1,35 @@
+namespace WiReWrap.Core;
+
+/// <summary>Every place outside a game's folder that the program reads or writes.</summary>
+public sealed class AppPaths
+{
+    public string DataDir { get; }
+    public string RoamingDir { get; }
+
+    public AppPaths(string dataDir, string roamingDir)
+    {
+        DataDir = dataDir;
+        RoamingDir = roamingDir;
+    }
+
+    /// <summary>WIREWRAP_HOME puts everything into one folder (portable use, tests).</summary>
+    public static AppPaths Default()
+    {
+        var home = Environment.GetEnvironmentVariable("WIREWRAP_HOME");
+        if (!string.IsNullOrWhiteSpace(home))
+            return new AppPaths(Path.Combine(home, "data"), Path.Combine(home, "roaming"));
+        return new AppPaths(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WiReWrap"),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+    }
+
+    public string ComponentsDir => Path.Combine(DataDir, "components");
+    /// <summary>A fixed place for the DLLs the registry points at, which must not move with a new version.</summary>
+    public string RegisteredDir => Path.Combine(DataDir, "registered");
+    /// <summary>What OpenAL Soft writes for games started from here.</summary>
+    public string LogsDir => Path.Combine(DataDir, "logs");
+    public string StateFile => Path.Combine(DataDir, "settings.json");
+    /// <summary>The same file reAL's own configurator uses for "every game".</summary>
+    public string RealIni => Path.Combine(RoamingDir, "reAL", "reAL.ini");
+    public string AlsoftIni => Path.Combine(RoamingDir, "alsoft.ini");
+}

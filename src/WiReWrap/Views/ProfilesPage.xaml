@@ -1,0 +1,35 @@
+<UserControl x:Class="WiReWrap.Views.ProfilesPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:WiReWrap">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid Margin="0,0,14,0">
+        <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="820" /></Grid.ColumnDefinitions>
+        <StackPanel>
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Sound'}" />
+            <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'What do you listen with? The choice sets reAL and OpenAL Soft for all games at once.'}" Margin="0,0,0,6" />
+            <ContentControl Content="{Binding Job}" Focusable="False" />
+            <ItemsControl ItemsSource="{Binding Profiles}" Focusable="False" IsEnabled="{Binding Job.IsIdle}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="16,10">
+                            <RadioButton GroupName="Profile" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Title}">
+                                <DockPanel Margin="6,0,0,0">
+                                    <TextBlock Text="{Binding Icon}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Width="36" VerticalAlignment="Center" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Help}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </RadioButton>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Subtle}" Margin="0,14,0,0" Visibility="{Binding IsOwn, Converter={StaticResource Visible}}"
+                       Text="{l:T 'At the moment your own values from the pages “reAL” and “OpenAL Soft” apply. Choosing a profile replaces those for speakers and HRTF.'}" />
+            <TextBlock Style="{StaticResource Subtle}" Margin="0,14,0,0" Text="{Binding Overridden}" Visibility="{Binding HasOverridden, Converter={StaticResource Visible}}" />
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

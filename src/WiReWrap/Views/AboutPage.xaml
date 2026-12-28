@@ -1,0 +1,46 @@
+<UserControl x:Class="WiReWrap.Views.AboutPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:WiReWrap">
+    <UserControl.Resources>
+        <Style x:Key="H" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,20,0,4" />
+        </Style>
+        <Style x:Key="P" TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel MaxWidth="680" HorizontalAlignment="Left" Margin="0,0,14,0">
+            <TextBlock Style="{StaticResource PageTitle}" Text="WiReWrap" />
+            <TextBlock Style="{StaticResource Subtle}" Text="{Binding Version, Mode=OneWay}" />
+
+            <TextBlock Style="{StaticResource H}" Text="{l:T 'What it does'}" />
+            <TextBlock Style="{StaticResource P}" Text="{l:T 'Since Windows Vista, older games no longer have access to 3D sound and EAX through DirectSound. WiReWrap puts a free replacement DLL into the game’s folder that computes both itself. Output goes through WASAPI and therefore through any device Windows knows, including Realtek chips on the mainboard.'}" />
+
+            <TextBlock Style="{StaticResource H}" Text="{l:T 'If you hear no difference'}" />
+            <TextBlock Style="{StaticResource P}" Text="{l:T 'Many games need EAX or “3D hardware” turned on in their audio options. The log shows whether reAL is loaded: set it to “Basics” under “reAL”, start the game and see whether reAL.log appears in its folder.'}" />
+
+            <TextBlock Style="{StaticResource H}" Text="{l:T 'If something does not work'}" />
+            <TextBlock Style="{StaticResource P}" Text="{l:T 'A report collects versions, settings and logs in a text file for a bug report. Nothing is sent. For trouble with one game, create it on the page of that game.'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding MakeReport}" Content="{l:T 'Create a report without a game'}" />
+            <ContentControl Content="{Binding Job}" Focusable="False" />
+
+            <TextBlock Style="{StaticResource H}" Text="{l:T 'Projects used'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/PlayNeth/reAL" Content="{l:T 'reAL by PlayNeth (MIT)'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/kcat/openal-soft" Content="{l:T 'OpenAL Soft by kcat (LGPL)'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/dege-diosg/dgVoodoo2" Content="{l:T 'dgVoodoo 2 by Dege (own terms)'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/elishacloud/dinputto8" Content="{l:T 'dinputto8 by Elisha Riedlinger (zlib)'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/samuelgr/Xidi" Content="{l:T 'Xidi by Samuel Grossman (BSD)'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support" Content="{l:T 'Game list: VOGONS Wiki'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://list.fandom.com/wiki/List_of_games_with_EAX_support" Content="{l:T 'Game list: List Wiki on Fandom (CC BY-SA)'}" />
+
+            <TextBlock Style="{StaticResource H}" Text="{l:T 'If a game still refuses'}" />
+            <TextBlock Style="{StaticResource P}" Text="{l:T 'DxWnd forces old games into a window and works around many quirks. WiReWrap offers its main options. DxWnd’s own program has hundreds more; virus scanners sometimes report it, so WiReWrap does not download that part.'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://sourceforge.net/projects/dxwnd/" Content="{l:T 'DxWnd on SourceForge'}" />
+
+            <TextBlock Style="{StaticResource H}" Text="{l:T 'Not a Creative product'}" />
+            <TextBlock Style="{StaticResource P}" Text="{l:T 'WiReWrap is independent of Creative Technology and Microsoft. Creative, ALchemy and EAX are trademarks of Creative Technology; DirectSound and DirectMusic are trademarks of Microsoft.'}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

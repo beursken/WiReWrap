@@ -1,0 +1,119 @@
+<UserControl x:Class="WiReWrap.Views.OptionsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:WiReWrap">
+    <UserControl.Resources>
+        <DataTemplate x:Key="Bool">
+            <CheckBox IsChecked="{Binding IsOn}" HorizontalAlignment="Right" MinWidth="0" AutomationProperties.Name="{Binding Title}" />
+        </DataTemplate>
+        <DataTemplate x:Key="Choice">
+            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked}" DisplayMemberPath="Label" AutomationProperties.Name="{Binding Title}" />
+        </DataTemplate>
+        <DataTemplate x:Key="Text">
+            <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" />
+        </DataTemplate>
+        <DataTemplate x:Key="Editable">
+            <ComboBox IsEditable="True" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" />
+        </DataTemplate>
+        <DataTemplate x:Key="Path">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding Browse}" Content="…" Margin="6,0,0,0" ToolTip="{l:T 'Choose'}" AutomationProperties.Name="{l:T 'Choose'}" />
+                <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" />
+            </DockPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="EditablePath">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding Browse}" Content="…" Margin="6,0,0,0" ToolTip="{l:T 'Choose'}" AutomationProperties.Name="{l:T 'Choose'}" />
+                <ComboBox IsEditable="True" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" />
+            </DockPanel>
+        </DataTemplate>
+        <Style x:Key="Editor" TargetType="ContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ContentTemplate" Value="{StaticResource Text}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Editor}" Value="Bool"><Setter Property="ContentTemplate" Value="{StaticResource Bool}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Editor}" Value="Choice"><Setter Property="ContentTemplate" Value="{StaticResource Choice}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Editor}" Value="Editable"><Setter Property="ContentTemplate" Value="{StaticResource Editable}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Editor}" Value="Path"><Setter Property="ContentTemplate" Value="{StaticResource Path}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Editor}" Value="EditablePath"><Setter Property="ContentTemplate" Value="{StaticResource EditablePath}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{Binding Title}" />
+            <TextBlock Style="{StaticResource Subtle}" Text="{Binding Intro}" />
+            <DockPanel Margin="0,14,0,0">
+                <TextBlock Text="{l:T 'Applies to'}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" IsEnabled="{Binding Job.IsIdle}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}" DisplayMemberPath="Label" Width="320" AutomationProperties.Name="{l:T 'Applies to'}" />
+                <CheckBox Visibility="{Binding HasScope, Converter={StaticResource Visible}}" IsChecked="{Binding ShowAdvanced}" Content="{l:T 'Show all options'}" Margin="20,0,0,0" HorizontalAlignment="Left" />
+            </DockPanel>
+        </StackPanel>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button Command="{Binding Save}" Content="{l:T 'Save'}" Style="{DynamicResource AccentButtonStyle}" />
+            <Button Command="{Binding Discard}" Content="{l:T 'Discard'}" Margin="8,0,0,0" />
+            <Button Command="{Binding OpenFile}" Content="{l:T 'Open file'}" Margin="8,0,0,0" />
+            <TextBlock Style="{StaticResource Subtle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding FilePath}" ToolTip="{Binding FilePath}" VerticalAlignment="Center" Margin="14,0,0,0" />
+        </DockPanel>
+
+        <ContentControl DockPanel.Dock="Bottom" Content="{Binding Job}" Focusable="False" />
+
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Subtle}" Text="{Binding NoScopeText}" Margin="0,10" Visibility="{Binding HasNoScope, Converter={StaticResource Visible}}" />
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" IsEnabled="{Binding Job.IsIdle}" IsHitTestVisible="{Binding IsLoaded}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}">
+            <Grid Margin="0,0,14,0">
+            <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="820" /></Grid.ColumnDefinitions>
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding View}" Focusable="False">
+                    <ItemsControl.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,6" />
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ItemsControl.GroupStyle>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="280" />
+                                        <ColumnDefinition Width="44" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding Help}" Visibility="{Binding HasHelp, Converter={StaticResource Visible}}" />
+                                        <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Error}" Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
+                                    </StackPanel>
+                                    <ContentControl Grid.Column="1" Style="{StaticResource Editor}" Content="{Binding}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="2" Command="{Binding Reset}" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="8,6"
+                                            ToolTip="{Binding DefaultText}" AutomationProperties.Name="{Binding DefaultText}" Visibility="{Binding IsSet, Converter={StaticResource Visible}}">
+                                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7A7;" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <StackPanel Visibility="{Binding IsReal, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{l:T 'Try it out'}" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,6" />
+                    <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'reAL’s program “listen” (in English) plays sounds that move around you. Use it to compare HRTF and CMSS-3D.'}" />
+                    <Button Command="{Binding Listen}" Content="{l:T 'Start listening test'}" Margin="0,8,0,0" HorizontalAlignment="Left" />
+
+                    <TextBlock Text="{l:T 'For all of Windows'}" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,6" />
+                    <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'Rarely needed. These two switches take effect at once and not just for one game.'}" />
+                    <CheckBox IsChecked="{Binding ComRedirect, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Redirect DirectSound over COM to reAL'}" />
+                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="28,0,0,0" Text="{l:T 'For games that ignore the dsound.dll in their folder, such as Hot Wheels: Beat That! Applies to all 32-bit programs of this user that open DirectSound this way.'}" />
+                    <CheckBox IsChecked="{Binding ReDmServer, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Register reDM as DirectMusic'}" />
+                    <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="28,0,0,8" Text="{l:T 'For games that open DirectMusic before DirectSound. Needs administrator rights; only affects games for which reDM is turned on above.'}" />
+                </StackPanel>
+            </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

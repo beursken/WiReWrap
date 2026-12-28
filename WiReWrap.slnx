@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WiReWrap.Core/WiReWrap.Core.csproj" />
+    <Project Path="src/WiReWrap/WiReWrap.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WiReWrap.Tests/WiReWrap.Tests.csproj" />
+  </Folder>
+</Solution>

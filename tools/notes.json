@@ -1,0 +1,19 @@
+{
+  "Call of Duty": "EAX needs patch 1.3 of the game.",
+  "Doom 3": "EAX needs patch 1.3 of the game.",
+  "Star Wars Jedi Knight II: Jedi Outcast": "EAX needs patch 1.03 of the game.",
+  "Half-Life": "An update of the Steam version removed EAX.",
+  "Half-Life: Blue Shift": "An update of the Steam version removed EAX.",
+  "Half-Life: Opposing Force": "An update of the Steam version removed EAX.",
+  "Star Wars: Knights of the Old Republic 2": "An update of the Steam version removed EAX.",
+  "Warcraft III": "Update 1.30 removed EAX.",
+  "World of Warcraft": "Only the 32-bit version of the game has EAX.",
+  "Neverwinter Nights 2": "For 5.1 sound, write Speaker Type=4 into nwn2.ini.",
+  "Spider-Man 2: The Game": "EAX is turned on with UseEAX=True in Webhead.ini.",
+  "The Matrix: Path of Neo": "EAX is turned on with EAX_ENABLED=1 in MatrixConfig.INI.",
+  "Giants: Citizen Kabuto": "EAX is off at first. The game’s readme.txt says how to turn it on.",
+  "Medal of Honor: Pacific Assault": "EAX is turned on in the launcher of the game.",
+  "The Suffering": "EAX is turned on in the configuration program of the game.",
+  "The Suffering: Ties That Bind": "EAX is turned on in the configuration program of the game.",
+  "Ultim@te Race Pro": "The start parameter -SB32 allows 32 voices."
+}

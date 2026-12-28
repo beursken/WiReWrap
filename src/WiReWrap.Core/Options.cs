@@ -1,0 +1,304 @@
+namespace WiReWrap.Core;
+
+public enum OptionType { Bool, Choice, Number, Text, File, Folder }
+
+public sealed record Choice(string Value, string Label);
+
+/// <summary>One setting of reAL or OpenAL Soft: where it stands in the ini file and how it is shown (in English, translated by the view).</summary>
+public sealed record Option(string Section, string Key, string Group, string Title, string Help, OptionType Type, string Default)
+{
+    public IReadOnlyList<Choice> Choices { get; init; } = [];
+    public double Min { get; init; }
+    public double Max { get; init; }
+    public bool Integer { get; init; } = true;
+    /// <summary>What a File option looks for.</summary>
+    public string Filter { get; init; } = "All files|*.*";
+    /// <summary>Choices are suggestions: another value may be typed.</summary>
+    public bool Editable { get; init; }
+    public bool Advanced { get; init; }
+    /// <summary>The setting is this bit of the number under its key.</summary>
+    public uint Bit { get; init; }
+    /// <summary>Bits under other keys that have to be on for any value but the default.</summary>
+    public IReadOnlyList<(string Key, uint Bit)> With { get; init; } = [];
+    /// <summary>Meant for one game's file only.</summary>
+    public bool PerGameOnly { get; init; }
+
+    /// <summary>Null if the value can stand in the file, else what is wrong with it.</summary>
+    public string? Validate(string value)
+    {
+        if (value.AsSpan().IndexOfAny('\r', '\n') >= 0) return Texts.T("Line breaks are not possible.");
+        if (Type != OptionType.Number) return null;
+        if (Choices.Any(c => c.Value.Equals(value, StringComparison.OrdinalIgnoreCase))) return null;
+        var ok = double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n)
+                 && n >= Min && n <= Max && (!Integer || n == Math.Floor(n));
+        if (ok) return null;
+        var (min, max) = (Min.ToString(System.Globalization.CultureInfo.InvariantCulture), Max.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return Integer ? Texts.F("Please enter a whole number from {0} to {1}.", min, max) : Texts.F("Please enter a number (with a decimal point) from {0} to {1}.", min, max);
+    }
+}
+
+public static class RealOptions
+{
+    private const string S = "default";
+    private const string Sound = "Sound", Out = "Output", Music = "Music", Compat = "Compatibility", Log = "Log";
+
+    private static Option Flag(string key, string group, string title, string help, bool on, bool advanced = false) =>
+        new(S, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Advanced = advanced };
+    private static Option Pick(string key, string group, string title, string help, string def, params (string V, string L)[] choices) =>
+        new(S, key, group, title, help, OptionType.Choice, def) { Choices = [.. choices.Select(c => new Choice(c.V, c.L))] };
+    private static Option Num(string key, string group, string title, string help, int def, int min, int max) =>
+        new(S, key, group, title, help, OptionType.Number, def.ToString()) { Min = min, Max = max };
+
+    /// <summary>Every setting reAL 3.2 reads (src/config.c), with its own limits and defaults.</summary>
+    public static IReadOnlyList<Option> All { get; } =
+    [
+        Pick("speakers", Sound, "Speakers", "“Automatic” follows the Windows setting.", "auto",
+            ("auto", "Automatic"), ("stereo", "Stereo"), ("headphones", "Headphones"), ("quad", "Quadraphonic"), ("5.1", "5.1"), ("7.1", "7.1")),
+        new(S, "hrtf", Sound, "HRTF (3D sound for headphones)", "Makes directions audible on headphones. “Automatic” only takes effect with a reAL_hrtf file; a SOFA file can be chosen directly.", OptionType.File, "auto")
+        {
+            Choices = [new("auto", "Automatic"), new("builtin", "Built in (KU100 dummy head)"), new("off", "Off")],
+            Editable = true, Filter = "HRTF files|*.sofa;*.bin|All files|*.*",
+        },
+        Flag("cmss", Sound, "CMSS-3D", "Spreads stereo sound (music, videos) over all speakers, or virtually over headphones.", false),
+        Num("cmssintensity", Sound, "CMSS-3D level", "Volume of the rear channels: −100 is strongest, 99 weakest.", 0, -100, 99),
+        Pick("resampler", Sound, "Resampler", "“Bright” gives very old games with 11 kHz sounds their treble back.", "sinc",
+            ("sinc", "Sinc (clean)"), ("bright", "Bright"), ("linear", "Linear (like ALchemy)")),
+        Flag("a3d", Sound, "Aureal A3D 2.0", "Experimental. Turn on for single games only; also needs winmm.dll.", false),
+        Num("a3dreflections", Sound, "A3D reflections (%)", "Volume of the echoes from walls.", 100, 0, 200),
+
+        Num("buffers", Out, "Buffers", "As in ALchemy. More buffers help against crackling but add delay.", 4, 2, 64),
+        Num("duration", Out, "Buffer length (ms)", "As in ALchemy.", 25, 5, 500),
+        Num("latency", Out, "Latency (ms)", "Fixed buffer length. With 0 it follows from buffers × length ÷ 2.", 0, 0, 500),
+        Num("maxvoicecount", Out, "Maximum voices", "How many simultaneous sounds are reported as hardware voices.", 128, 16, 1024),
+        new(S, "outrate", Out, "Sample rate", "A number in Hz (8000 to 192000) is possible as well.", OptionType.Number, "device")
+        {
+            Choices = [new("device", "Same as the device"), new("game", "Same as the game"), new("44100", "44100"), new("48000", "48000"), new("96000", "96000")],
+            Editable = true, Min = 8000, Max = 192000,
+        },
+        new(S, "outbits", Out, "16-bit output", "No use on Windows, meant for Wine.", OptionType.Choice, "device")
+            { Choices = [new("device", "Same as the device"), new("16", "16-bit")], Advanced = true },
+        Flag("dither", Out, "Dither at 16-bit", "Smooths quiet sounds with 16-bit output.", true, true),
+
+        Flag("redm", Music, "reDM (its own DirectMusic)", "Plays DirectMusic through reAL instead of Microsoft’s components.", false),
+        new(S, "gmdls", Music, "Instruments", "Another DLS file or SoundFont. Empty uses gm.dls from Windows.", OptionType.File, "")
+            { Filter = "Instruments|*.dls;*.sf2|All files|*.*" },
+        Flag("midi", Music, "MIDI through reAL", "For games that play their music through the MIDI functions of Windows.", false),
+        Pick("midisynth", Music, "MIDI sound", "", "vista", ("vista", "Like Windows Vista and later"), ("xp", "Like Windows XP")),
+        new(S, "midirate", Music, "MIDI sample rate", "11025 to 48000 Hz.", OptionType.Number, "22050")
+            { Choices = [new("22050", "22050"), new("44100", "44100"), new("48000", "48000"), new("auto", "Same as the output")], Editable = true, Min = 11025, Max = 48000 },
+        Flag("midireverb", Music, "MIDI reverb", "", false),
+        Flag("disabledirectmusic", Music, "Turn DirectMusic off", "As in ALchemy: denies Microsoft’s DirectMusic the interfaces it needs.", false, true),
+
+        Flag("fixes", Compat, "Bug fixes", "Off behaves exactly like ALchemy, including its bugs.", true),
+        Pick("waveout", Compat, "waveOut through reAL", "Only takes effect with winmm.dll in the game folder.", "true", ("true", "Everything"), ("pcm", "Uncompressed only"), ("false", "Off")),
+        Flag("enabled", Compat, "reAL active", "Off passes everything on to the DLL named below.", true, true),
+        new(S, "realdsound", Compat, "Original dsound.dll", "Used for recording, and when reAL is turned off.", OptionType.File, "") { Filter = "DLL|*.dll|All files|*.*", Advanced = true },
+
+        Pick("log", Log, "Log", "Writes reAL.log next to the game. Good for checking whether reAL is loaded.", "0",
+            ("0", "Off"), ("1", "Basics"), ("2", "API calls"), ("3", "Everything (a lot)")),
+        Flag("log3d", Log, "Log 3D calls", "", false, true),
+        Flag("logeax", Log, "Log EAX calls", "", false, true),
+        Flag("miditrace", Log, "Log MIDI calls", "", false, true),
+        new(S, "logfile", Log, "Log file", "Empty writes reAL.log next to the game.", OptionType.Text, "") { Advanced = true },
+    ];
+}
+
+public static class AlsoftOptions
+{
+    private const string Out = "Output", Sound = "Sound", Eax = "EAX and effects", Surround = "Surround decoder", Win = "Windows output (WASAPI)", Limits = "Limits and performance", Rec = "Recording to a file", Game = "For this game only";
+
+    private static Option Flag(string section, string key, string group, string title, string help, bool on, bool advanced = false) =>
+        new(section, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Advanced = advanced };
+    private static Option Pick(string section, string key, string group, string title, string help, string def, params (string V, string L)[] choices) =>
+        new(section, key, group, title, help, OptionType.Choice, def) { Choices = [.. choices.Select(c => new Choice(c.V, c.L))] };
+    private static Option Num(string section, string key, string group, string title, string help, string def, double min, double max, bool integer = true) =>
+        new(section, key, group, title, help, OptionType.Number, def) { Min = min, Max = max, Integer = integer };
+    private static Option Layout(string key, string title) =>
+        new("decoder", key, Surround, $"Decoder file, {title}", "", OptionType.File, "") { Filter = "Decoder|*.ambdec|All files|*.*", Advanced = true };
+
+    private static readonly (string, string)[] Filters = [("iir", "IIR (fast)"), ("fir256", "FIR 256"), ("fir512", "FIR 512 (more precise)")];
+
+    /// <summary>The settings of alsoftrc.sample (1.25) that mean something on Windows.</summary>
+    public static IReadOnlyList<Option> All { get; } =
+    [
+        Pick("general", "channels", Out, "Speakers", "“Automatic” follows the Windows setting.", "",
+            ("", "Automatic"), ("mono", "Mono"), ("stereo", "Stereo"), ("quad", "Quadraphonic"), ("surround51", "5.1"), ("surround61", "6.1"), ("surround71", "7.1"),
+            ("surround714", "7.1.4"), ("3d71", "3D7.1"), ("ambi1", "Ambisonics, 1st order"), ("ambi2", "Ambisonics, 2nd order"), ("ambi3", "Ambisonics, 3rd order"), ("ambi4", "Ambisonics, 4th order")),
+        Pick("general", "stereo-mode", Out, "Stereo output to", "", "auto", ("auto", "Automatic"), ("speakers", "Speakers"), ("headphones", "Headphones")),
+        Pick("general", "stereo-encoding", Out, "Stereo method", "HRTF is for headphones; UHJ and TSME are for surround receivers on a stereo output.", "basic",
+            ("basic", "Simple panning"), ("hrtf", "HRTF"), ("uhj", "UHJ"), ("tsme", "TSME")),
+        new("general", "frequency", Out, "Sample rate", "Empty uses the rate of the device.", OptionType.Number, "")
+            { Choices = [new("", "Same as the device"), new("44100", "44100"), new("48000", "48000"), new("96000", "96000"), new("192000", "192000")], Editable = true, Min = 8000, Max = 192000 },
+        Num("general", "period_size", Out, "Period size (samples)", "64 to 8192. Smaller means less delay.", "512", 64, 8192),
+        Num("general", "periods", Out, "Periods", "More periods help against dropouts.", "3", 2, 16),
+        new("general", "sample-type", Out, "Sample format", "", OptionType.Choice, "float32")
+            { Choices = [.. new[] { "int8", "uint8", "int16", "uint16", "int32", "uint32", "float32" }.Select(v => new Choice(v, v))], Advanced = true },
+        new("general", "drivers", Out, "Driver order", "For example “wasapi,” or “-wasapi,”. Empty tries all of them.", OptionType.Text, "") { Advanced = true },
+        Num("general", "volume-adjust", Out, "Volume (dB)", "+6 is about twice as loud, −6 about half.", "0", -80, 24, false),
+        Pick("general", "output-limiter", Out, "Limiter", "Prevents clipping.", "", ("", "Automatic"), ("true", "On"), ("false", "Off")),
+        new("general", "dither", Out, "Dither", "", OptionType.Choice, "") { Choices = [new("", "Automatic"), new("true", "On"), new("false", "Off")], Advanced = true },
+        Num("general", "dither-depth", Out, "Dither bit depth", "0 follows the output format.", "0", 0, 24) with { Advanced = true },
+        new("general", "ambi-format", Out, "Ambisonics format", "", OptionType.Choice, "ambix")
+            { Choices = [.. new[] { "ambix", "fuma", "acn+fuma", "acn+n3d" }.Select(v => new Choice(v, v))], Advanced = true },
+
+        Pick("general", "resampler", Sound, "Resampler", "Better methods sound cleaner and need more processing time.", "spline",
+            ("point", "None"), ("linear", "Linear"), ("spline", "Spline"), ("gaussian", "Gaussian"), ("fast_bsinc12", "BSinc 12 (fast)"), ("bsinc12", "BSinc 12"),
+            ("fast_bsinc24", "BSinc 24 (fast)"), ("bsinc24", "BSinc 24"), ("fast_bsinc48", "BSinc 48 (fast)"), ("bsinc48", "BSinc 48")),
+        Pick("general", "hrtf-mode", Sound, "HRTF quality", "“Full” renders every sound source on its own.", "full",
+            ("full", "Full"), ("ambi4", "Ambisonics, 4th order"), ("ambi3", "Ambisonics, 3rd order"), ("ambi2", "Ambisonics, 2nd order"), ("ambi1", "Ambisonics, 1st order")),
+        Num("general", "hrtf-size", Sound, "HRTF filter length", "0 uses the full length.", "0", 0, 1024) with { Advanced = true },
+        new("general", "default-hrtf", Sound, "HRTF data set", "Name of a data set. Empty uses the built-in one.", OptionType.Text, ""),
+        new("general", "hrtf-paths", Sound, "Folder with HRTF files", "Folder with .mhr files. With a comma at the end, the usual folders are searched as well.", OptionType.Folder, ""),
+        Pick("general", "cf_level", Sound, "Crossfeed", "Mixes the channels slightly into each other on headphones. Not together with HRTF.", "0",
+            ("0", "Off"), ("1", "Weak"), ("2", "Medium"), ("3", "Strong"), ("4", "Weak (soft)"), ("5", "Medium (soft)"), ("6", "Strong (soft)")),
+        Flag("general", "front-stablizer", Sound, "Stabilise the front image", "Creates a centre channel from the front channels (5.1 and up only).", false),
+
+        Flag("eax", "enable", Eax, "EAX", "EAX 1 to 5 for OpenAL games.", true),
+        Num("reverb", "boost", Eax, "Boost reverb (dB)", "", "0", -24, 24, false),
+        new("general", "default-reverb", Eax, "Force reverb", "Gives reverb even to games without effects.", OptionType.Choice, "")
+        {
+            Choices = [new("", "None"), .. "Generic,PaddedCell,Room,Bathroom,Livingroom,Stoneroom,Auditorium,ConcertHall,Cave,Arena,Hangar,CarpetedHallway,Hallway,StoneCorridor,Alley,Forest,City,Mountains,Quarry,Plain,ParkingLot,SewerPipe,Underwater,Drugged,Dizzy,Psychotic"
+                .Split(',').Select(v => new Choice(v, v))],
+        },
+        new("general", "excludefx", Eax, "Exclude effects", "Separated by commas, for example “chorus,flanger”.", OptionType.Text, "") { Advanced = true },
+        Flag("eax", "trace-commits", Eax, "Log EAX", "", false, true),
+
+        Flag("decoder", "hq-mode", Surround, "High quality", "Frequency-dependent processing for multichannel sound.", true),
+        Flag("decoder", "distance-comp", Surround, "Distance compensation", "Evens out speakers at different distances. Needs a decoder file.", true, true),
+        Flag("decoder", "nfc", Surround, "Near-field filter", "Simulates nearby sounds more precisely.", false, true),
+        Num("decoder", "speaker-dist", Surround, "Speaker distance (m)", "", "1", 0.1, 10, false) with { Advanced = true },
+        Layout("quad", "quadraphonic"), Layout("surround51", "5.1"), Layout("surround61", "6.1"), Layout("surround71", "7.1"), Layout("surround714", "7.1.4"), Layout("3d71", "3D7.1"),
+        Pick("uhj", "decode-filter", Surround, "UHJ decoder filter", "", "iir", Filters) with { Advanced = true },
+        Pick("uhj", "encode-filter", Surround, "UHJ encoder filter", "", "iir", Filters) with { Advanced = true },
+        Pick("tsme", "encode-filter", Surround, "TSME encoder filter", "", "iir", Filters) with { Advanced = true },
+
+        Flag("wasapi", "exclusive-mode", Win, "Exclusive mode", "Less delay, but other programs are silent meanwhile.", false),
+        Flag("wasapi", "spatial-api", Win, "Windows spatial sound", "Experimental: output through the spatial sound interface of Windows.", false),
+        Flag("wasapi", "allow-resampler", Win, "Allow resampling", "", true, true),
+
+        Num("general", "sources", Limits, "Maximum sound sources", "", "256", 1, 65536),
+        Num("general", "slots", Limits, "Maximum effect slots", "", "64", 1, 1024) with { Advanced = true },
+        Num("general", "sends", Limits, "Sends per source", "", "6", 0, 6) with { Advanced = true },
+        Num("general", "rt-prio", Limits, "Real-time priority", "0 turns it off.", "1", 0, 99) with { Advanced = true },
+        new("general", "disable-cpu-exts", Limits, "Turn CPU extensions off", "For example “sse4.1” or “all”. For troubleshooting only.", OptionType.Text, "") { Advanced = true },
+        Flag("general", "trap-alc-error", Limits, "Stop on device errors", "For developers only.", false, true),
+        Flag("general", "trap-al-error", Limits, "Stop on context errors", "For developers only.", false, true),
+
+        new("wave", "file", Rec, "WAV file", "Only takes effect with the “wave” driver. An existing file is overwritten.", OptionType.Text, "") { Advanced = true },
+        Pick("wave", "format", Rec, "File format", "", "wav", ("wav", "WAV"), ("caf", "CAF")) with { Advanced = true },
+        Flag("wave", "bformat", Rec, "Write as B-Format", "", false, true),
+
+        new("game_compat", "default-error", Game, "Error value without a context", "Some games expect 0 here.", OptionType.Text, "0xA004") { PerGameOnly = true },
+        Num("game_compat", "nfc-scale", Game, "Metres per game unit", "For the near-field filter.", "1", 0.0001, 100000, false) with { PerGameOnly = true },
+        Flag("game_compat", "enable-sub-data-ext", Game, "AL_SOFT_buffer_sub_data", "For older games that need this extension.", false) with { PerGameOnly = true },
+        Flag("game_compat", "reverse-x", Game, "Swap left and right", "", false) with { PerGameOnly = true },
+        Flag("game_compat", "reverse-y", Game, "Swap up and down", "", false) with { PerGameOnly = true },
+        Flag("game_compat", "reverse-z", Game, "Swap front and back", "", false) with { PerGameOnly = true },
+        new("game_compat", "vendor-override", Game, "Reported vendor", "", OptionType.Text, "") { PerGameOnly = true, Advanced = true },
+        new("game_compat", "version-override", Game, "Reported version", "", OptionType.Text, "") { PerGameOnly = true, Advanced = true },
+        new("game_compat", "renderer-override", Game, "Reported renderer", "", OptionType.Text, "") { PerGameOnly = true, Advanced = true },
+    ];
+}
+
+/// <summary>The settings of one ini file, for every game or for one.</summary>
+public sealed class OptionFile
+{
+    public ComponentKind Kind { get; }
+    public string Path { get; }
+    private readonly IniFile _ini;
+    // reAL also takes keys above the first section
+    private readonly bool _headless;
+
+    // dgVoodoo's file always holds every key, and DxWnd's too: there the default is written instead of nothing
+    private bool Complete => Kind is ComponentKind.DgVoodoo or ComponentKind.DxWnd;
+
+    /// <param name="template">Where a file that is not there yet begins.</param>
+    public OptionFile(ComponentKind kind, string path, string? template = null)
+    {
+        Kind = kind;
+        Path = path;
+        _headless = kind == ComponentKind.Real;
+        var from = template is not null && !File.Exists(path) ? template : path;
+        _ini = kind == ComponentKind.DxWnd && !File.Exists(path) ? IniFile.Parse(DxWndOptions.Template, true, IniFile.Ansi) : IniFile.Load(from, ignoreCase: kind != ComponentKind.OpenAlSoft, kind == ComponentKind.OpenAlSoft ? IniFile.Utf8 : IniFile.Ansi);
+    }
+
+    public static IReadOnlyList<Option> OptionsOf(ComponentKind kind) => kind switch
+    {
+        ComponentKind.Real => RealOptions.All,
+        ComponentKind.OpenAlSoft => AlsoftOptions.All,
+        ComponentKind.DgVoodoo => DgVoodooOptions.All,
+        ComponentKind.Xidi => XidiOptions.All,
+        ComponentKind.DxWnd => DxWndOptions.All,
+        _ => [],
+    };
+
+    /// <summary>reAL and OpenAL Soft have settings for all games, which a game's own add to. The wrappers know only the file beside the game.</summary>
+    public static bool HasGlobal(ComponentKind kind) => kind is ComponentKind.Real or ComponentKind.OpenAlSoft;
+
+    public static string PathOf(ComponentKind kind, AppPaths paths) => kind switch
+    {
+        ComponentKind.Real => paths.RealIni,
+        ComponentKind.OpenAlSoft => paths.AlsoftIni,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    /// <summary>The projects with settings.</summary>
+    public static IReadOnlyList<ComponentKind> Kinds { get; } = [.. Enum.GetValues<ComponentKind>().Where(k => OptionsOf(k).Count > 0)];
+
+    /// <summary>Whether this is the name of a settings file beside a game. No others are written or deleted.</summary>
+    public static bool IsName(string name) => Kinds.Any(k => System.IO.Path.GetFileName(PathOf(k, "game.exe")).Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    public static string PathOf(ComponentKind kind, string exe) => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(exe)!, kind switch
+    {
+        ComponentKind.Real => "reAL.ini",
+        ComponentKind.OpenAlSoft => "alsoft.ini",
+        ComponentKind.DgVoodoo => "dgVoodoo.conf",
+        ComponentKind.Xidi => "Xidi.ini",
+        ComponentKind.DxWnd => "dxwnd.dxw",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    });
+
+    public static OptionFile Global(ComponentKind kind, AppPaths paths) => new(kind, PathOf(kind, paths));
+    public static OptionFile ForGame(ComponentKind kind, string exe, string? template = null) => new(kind, PathOf(kind, exe), template);
+
+    /// <summary>The value in the file, or null where it says nothing.</summary>
+    public string? Get(Option o)
+    {
+        var v = _ini.Get(o.Section, o.Key, _headless);
+        if (o.Bit != 0 && v is not null) v = (Number(v) & o.Bit) != 0 ? "true" : "false";
+        if (o.With.Any(w => (Number(_ini.Get(o.Section, w.Key)) & w.Bit) == 0)) return null;
+        return Complete && v is not null && v.Equals(o.Default, StringComparison.OrdinalIgnoreCase) ? null : v;
+    }
+
+    public void Set(Option o, string? value)
+    {
+        if (value is not null && _headless && IniFile.Ansi.GetString(IniFile.Ansi.GetBytes(value)) != value)
+            throw new UserException(Texts.F("{0}: This path contains characters that reAL cannot read.", Texts.T(o.Title)));
+        if (o.Bit != 0)
+        {
+            SetBit(o.Section, o.Key, o.Bit, (value ?? o.Default) == "true");
+            return;
+        }
+        if (o.With.Count > 0)
+        {
+            var on = value is not null && value != o.Default;
+            foreach (var (key, bit) in o.With) SetBit(o.Section, key, bit, on);
+            _ini.Set(o.Section, o.Key, on ? value : "0");
+            return;
+        }
+        _ini.Set(o.Section, o.Key, value ?? (Complete ? o.Default : null), _headless);
+    }
+
+    // (DxWnd writes these numbers with a sign)
+    private static uint Number(string? v) => long.TryParse(v, out var n) ? unchecked((uint)n) : 0;
+
+    private void SetBit(string section, string key, uint bit, bool on)
+    {
+        var n = Number(_ini.Get(section, key));
+        _ini.Set(section, key, unchecked((int)(on ? n | bit : n & ~bit)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    internal byte[] ToBytes() => _ini.ToBytes();
+
+    public void Save() => Elevation.SaveIni(Path, _ini);
+}

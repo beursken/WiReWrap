@@ -1,0 +1,161 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using WiReWrap.Core;
+
+namespace WiReWrap.ViewModels;
+
+public enum Page { Games, Sound, Real, Alsoft, DgVoodoo, Xidi, DxWnd, Updates, About }
+
+public sealed class MainViewModel : ObservableObject
+{
+    public AppPaths Paths { get; }
+    public AppSettings Settings { get; }
+    public ComponentStore Store { get; }
+
+    public GamesViewModel Games { get; }
+    public ProfilesViewModel Profiles { get; }
+    public OptionsViewModel Real { get; }
+    public OptionsViewModel Alsoft { get; }
+    public OptionsViewModel DgVoodoo { get; }
+    public OptionsViewModel Xidi { get; }
+    public OptionsViewModel DxWnd { get; }
+    public IReadOnlyList<OptionsViewModel> OptionPages { get; }
+    public UpdatesViewModel Updates { get; }
+    public AboutViewModel About { get; }
+
+    public MainViewModel(AppPaths paths)
+    {
+        Paths = paths;
+        Settings = AppSettings.Load(paths);
+        Texts.Current.Use(Settings.Language);
+        Store = new ComponentStore(paths);
+        Games = new GamesViewModel(this);
+        Real = new OptionsViewModel(this, ComponentKind.Real);
+        Alsoft = new OptionsViewModel(this, ComponentKind.OpenAlSoft);
+        DgVoodoo = new OptionsViewModel(this, ComponentKind.DgVoodoo);
+        Xidi = new OptionsViewModel(this, ComponentKind.Xidi);
+        DxWnd = new OptionsViewModel(this, ComponentKind.DxWnd);
+        OptionPages = [Real, Alsoft, DgVoodoo, Xidi, DxWnd];
+        Updates = new UpdatesViewModel(this);
+        Profiles = new ProfilesViewModel(this);
+        About = new AboutViewModel(this);
+        CloseMessage = new Command(CloseMessageNow);
+    }
+
+    public async Task StartAsync()
+    {
+        await Task.WhenAll(Games.ScanAsync(), Updates.StartAsync());
+    }
+
+    public IReadOnlyList<Language> Languages => Texts.Languages;
+    public Language? Language
+    {
+        get => Languages.First(l => l.Code == Texts.Current.Code);
+        set
+        {
+            if (value is null || value.Code == Texts.Current.Code) return;
+            Texts.Current.Use(value.Code);
+            Settings.Language = value.Code;
+            Settings.Save(Paths);
+            DropMessage();
+            foreach (var p in OptionPages) p.RefreshTexts();
+            Games.RefreshTexts();
+            Profiles.Refresh();
+            About.RefreshTexts();
+            Raise(nameof(Language));
+        }
+    }
+
+    private int _pageIndex;
+    public int PageIndex
+    {
+        get => _pageIndex;
+        set
+        {
+            if (value < 0 || !Set(ref _pageIndex, value)) return;
+            DropMessage();
+            if (CurrentPage == Profiles) Profiles.Refresh();
+            Raise(nameof(CurrentPage));
+        }
+    }
+
+    public object CurrentPage => (Page)PageIndex switch
+    {
+        Page.Sound => Profiles, Page.Real => Real, Page.Alsoft => Alsoft, Page.DgVoodoo => DgVoodoo, Page.Xidi => Xidi, Page.DxWnd => DxWnd, Page.Updates => Updates, Page.About => About, _ => Games,
+    };
+
+    // ---------------------------------------------------------------- what came of it
+
+    private string? _message;
+    public string? Message { get => _message; private set { Set(ref _message, value); Raise(nameof(HasMessage)); } }
+    public bool HasMessage => Message is not null;
+    private bool _isError;
+    public bool IsError { get => _isError; private set => Set(ref _isError, value); }
+    public ICommand CloseMessage { get; }
+
+    /// <summary>Shows a result. Trouble stays until it is closed: jobs run side by side, and another's result must not hide it.</summary>
+    public void Tell(string text, bool error = false)
+    {
+        if (IsError && Message is { } old) Message = old.Contains(text) ? old : old + "\n" + text;
+        else
+        {
+            IsError = error;
+            Message = text;
+        }
+    }
+
+    private void DropMessage()
+    {
+        if (!IsError) Message = null;
+    }
+
+    private void CloseMessageNow() => (Message, IsError) = (null, false);
+
+    /// <summary>A question to answer with yes or no: text, title, image, and whether "yes" is what Enter means.</summary>
+    public Func<string, string, MessageBoxImage, bool, bool> Ask { get; set; } = (text, title, image, yes) =>
+        MessageBox.Show(text, title, MessageBoxButton.YesNo, image, yes ? MessageBoxResult.Yes : MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    // ---------------------------------------------------------------- shared by the jobs
+
+    private readonly SemaphoreSlim _writing = new(1), _winmm = new(1);
+
+    /// <summary>Changes to files and the registry: away from the window's thread, and one at a time.</summary>
+    public async Task WriteAsync(Action work)
+    {
+        await _writing.WaitAsync();
+        try { await Task.Run(work); }
+        finally { _writing.Release(); }
+    }
+
+    public bool IsWriting => _writing.CurrentCount == 0;
+
+    /// <summary>Fetches a component that is not here yet. The job shows the download, which may have begun elsewhere.</summary>
+    public async Task EnsureAsync(ComponentKind kind, Job job)
+    {
+        var c = Updates.Of(kind);
+        c.Refresh();
+        if (c.Installed is null) await job.FollowAsync(c.Job, c.FetchAsync());
+    }
+
+    /// <summary>Writes the report for a bug report, about one game or none, and returns its file.</summary>
+    public async Task<string?> CreateReportAsync(Job job, Report.Game? game)
+    {
+        var file = Path.Combine(Paths.LogsDir, "WiReWrap-report.txt");
+        if (!await job.RunAsync(Texts.T("Writing the report …"), () => Task.Run(() =>
+        {
+            var text = Report.Create(Paths, Store, AppInfo.Build.Version, game);
+            Directory.CreateDirectory(Paths.LogsDir);
+            File.WriteAllText(file, text);
+        }))) return null;
+        Tell(Texts.F("The report is in {0}. Nothing has been sent. Folders, user name and computer name are taken out; please read it through all the same before you pass it on.", file));
+        return file;
+    }
+
+    public async Task EnsureWinmmAsync()
+    {
+        await _winmm.WaitAsync();
+        try { await Task.Run(() => Store.EnsureWinmmAsync()); }
+        finally { _winmm.Release(); }
+    }
+}

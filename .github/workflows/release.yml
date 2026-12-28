@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Tag and version must agree
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if ("v$version" -ne $env:TAG) { throw "Tag $env:TAG, but Directory.Build.props says $version" }
+
+      - run: dotnet test tests/WiReWrap.Tests -c Release
+
+      - name: Publish
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $common = 'src/WiReWrap', '-c', 'Release', '-r', 'win-x64', '-p:PublishSingleFile=true', '-p:DebugType=none'
+          dotnet publish @common --self-contained false -o out/small
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet publish @common --self-contained true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out/standalone
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory release | Out-Null
+          $name = "WiReWrap-$($env:TAG.TrimStart('v'))-win-x64"
+          foreach ($kind in @{ small = $name; standalone = "$name-standalone" }.GetEnumerator()) {
+            Copy-Item LICENSE, THIRD-PARTY-NOTICES.md, README.md, README.de.md "out/$($kind.Key)"
+            Compress-Archive "out/$($kind.Key)/*" "release/$($kind.Value).zip"
+          }
+          Get-ChildItem release/*.zip | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)" } | Set-Content release/SHA256SUMS.txt
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: release/*.zip
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:TAG (Get-ChildItem release).FullName --draft --verify-tag --title "WiReWrap $($env:TAG.TrimStart('v'))" --generate-notes
