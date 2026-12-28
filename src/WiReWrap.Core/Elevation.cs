@@ -25,6 +25,9 @@ public static class Elevation
 {
     public const string Switch = "--job";
 
+    /// <summary>ERROR_CANCELLED: the user has said no to administrator's rights.</summary>
+    public const int Declined = 1223;
+
     /// <param name="settings">A settings file to write along with it, so that Windows asks only once.</param>
     /// <param name="delete">Names of settings files beside the game that go with it.</param>
     public static void Install(InstallRequest request, OptionFile? settings = null, IReadOnlyList<string>? delete = null) =>
@@ -54,7 +57,7 @@ public static class Elevation
             p.WaitForExit();
             if (p.ExitCode != 0) throw new UserException(Texts.T("The change was not carried out completely."));
         }
-        catch (Win32Exception e) when (e.NativeErrorCode == 1223)
+        catch (Win32Exception e) when (e.NativeErrorCode == Declined)
         {
             throw new UserException(Texts.T("This folder needs administrator rights. Nothing was changed."), e);
         }

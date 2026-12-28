@@ -1,16 +1,10 @@
 namespace WiReWrap.Core;
 
 /// <summary>Every place outside a game's folder that the program reads or writes.</summary>
-public sealed class AppPaths
+public sealed class AppPaths(string dataDir, string roamingDir)
 {
-    public string DataDir { get; }
-    public string RoamingDir { get; }
-
-    public AppPaths(string dataDir, string roamingDir)
-    {
-        DataDir = dataDir;
-        RoamingDir = roamingDir;
-    }
+    public string DataDir => dataDir;
+    public string RoamingDir => roamingDir;
 
     /// <summary>WIREWRAP_HOME puts everything into one folder (portable use, tests).</summary>
     public static AppPaths Default()

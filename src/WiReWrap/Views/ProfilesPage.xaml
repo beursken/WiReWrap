@@ -28,7 +28,9 @@
             </ItemsControl>
             <TextBlock Style="{StaticResource Subtle}" Margin="0,14,0,0" Visibility="{Binding IsOwn, Converter={StaticResource Visible}}"
                        Text="{l:T 'At the moment your own values from the pages “reAL” and “OpenAL Soft” apply. Choosing a profile replaces those for speakers and HRTF.'}" />
-            <TextBlock Style="{StaticResource Subtle}" Margin="0,14,0,0" Text="{Binding Overridden}" Visibility="{Binding HasOverridden, Converter={StaticResource Visible}}" />
+            <ContentControl Style="{StaticResource Hint}" Margin="0,14,0,0" Visibility="{Binding HasOverridden, Converter={StaticResource Visible}}">
+                <TextBlock TextWrapping="Wrap" Text="{Binding Overridden}" />
+            </ContentControl>
         </StackPanel>
         </Grid>
     </ScrollViewer>

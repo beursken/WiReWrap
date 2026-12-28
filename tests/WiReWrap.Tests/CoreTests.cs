@@ -1,4 +1,3 @@
-using System.Net;
 using WiReWrap.Core;
 using Xunit;
 
@@ -247,12 +246,6 @@ public class SystemTests
 
 public class ComponentTests
 {
-    private sealed class Fake(Func<string, byte[]> get) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken stop) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(get(r.RequestUri!.ToString())) });
-    }
-
     private static byte[] Zip(params string[] names)
     {
         var s = new MemoryStream();

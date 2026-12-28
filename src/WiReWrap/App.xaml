@@ -21,6 +21,41 @@
                 <Setter Property="CornerRadius" Value="6" />
                 <Setter Property="Padding" Value="16" />
             </Style>
+            <!-- something to take notice of: tinted with its BorderBrush, and with a sign (Tag), as colour alone does not reach everybody -->
+            <Style x:Key="Hint" TargetType="ContentControl">
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="Tag" Value="&#xE946;" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ContentControl">
+                            <Grid>
+                                <Border Background="{TemplateBinding BorderBrush}" CornerRadius="6" Opacity="0.14" />
+                                <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding BorderBrush}"
+                                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Margin="0,2,10,0" VerticalAlignment="Top" />
+                                        <ContentPresenter />
+                                    </DockPanel>
+                                </Border>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="Warning" TargetType="ContentControl" BasedOn="{StaticResource Hint}">
+                <Setter Property="Tag" Value="&#xE7BA;" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            </Style>
+            <!-- a line that tells of a new version, where there is one -->
+            <Style x:Key="Latest" TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding HasUpdate}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
             <!-- what one part of the window is busy with, shown in that part -->
             <DataTemplate DataType="{x:Type vm:Job}">
                 <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" Margin="0,10,0,0">

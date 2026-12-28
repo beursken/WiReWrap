@@ -181,7 +181,7 @@ public sealed class GamesViewModel : ObservableObject
 }
 
 /// <summary>One line on the last run of a game.</summary>
-public sealed record CheckLine(bool IsGood, string Text);
+public sealed record CheckLine(string Text, bool IsGood = false, bool IsWarning = false);
 
 public sealed class GameViewModel : ObservableObject
 {
@@ -200,15 +200,17 @@ public sealed class GameViewModel : ObservableObject
         Apply = new Command(() => _ = ApplyClickedAsync(), () => Job.IsIdle && Choice != State.Engines && (Choice != Engines.None || IsInstalled));
         Remove = new Command(() => _ = RunAsync(Engines.None), () => Job.IsIdle);
         Undo = new Command(() => _ = UndoAsync(), () => Job.IsIdle && CanUndo);
-        MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) Open(file); }, () => Job.IsIdle);
+        MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
         Start = new Command(() => _ = StartGameAsync(), () => Job.IsIdle);
-        OpenFolder = new Command(() => Open(Path.GetDirectoryName(Exe)!));
-        OpenWiki = new Command(() => Open("https://www.pcgamingwiki.com/w/index.php?search=" + Uri.EscapeDataString(Title)));
-        RealSettings = new Command(() => { main.Real.Show(this); main.PageIndex = (int)Page.Real; });
-        AlsoftSettings = new Command(() => { main.Alsoft.Show(this); main.PageIndex = (int)Page.Alsoft; });
-        DgVoodooSettings = new Command(() => { main.DgVoodoo.Show(this); main.PageIndex = (int)Page.DgVoodoo; });
-        XidiSettings = new Command(() => { main.Xidi.Show(this); main.PageIndex = (int)Page.Xidi; });
-        DxWndSettings = new Command(() => { main.DxWnd.Show(this); main.PageIndex = (int)Page.DxWnd; });
+        OpenFolder = new Command(() => main.Open(Path.GetDirectoryName(Exe)!));
+        OpenWiki = new Command(() => main.Open("https://www.pcgamingwiki.com/w/index.php?search=" + Uri.EscapeDataString(Title)));
+        // (the pages are not there yet while the window is being made: they are asked for on the click)
+        Command Settings(Func<OptionsViewModel> options, Page page) => new(() => { options().Show(this); main.PageIndex = (int)page; });
+        RealSettings = Settings(() => main.Real, Page.Real);
+        AlsoftSettings = Settings(() => main.Alsoft, Page.Alsoft);
+        DgVoodooSettings = Settings(() => main.DgVoodoo, Page.DgVoodoo);
+        XidiSettings = Settings(() => main.Xidi, Page.Xidi);
+        DxWndSettings = Settings(() => main.DxWnd, Page.DxWnd);
         Forget = new Command(() => main.Games.Forget(this), () => Job.IsIdle);
     }
 
@@ -270,7 +272,7 @@ public sealed class GameViewModel : ObservableObject
             }
             var changed = eax?.File != _eax?.File || eax?.IsOn != _eax?.IsOn;
             _eax = eax;
-            if (changed) foreach (var p in new[] { nameof(HasEaxSwitch), nameof(EaxSwitchText), nameof(EaxFile), nameof(EaxOn) }) Raise(p);
+            if (changed) RaiseAll(nameof(HasEaxSwitch), nameof(EaxSwitchText), nameof(EaxFile), nameof(EaxOn));
             Checks = checks;
         }
         finally { _looking--; }
@@ -293,11 +295,11 @@ public sealed class GameViewModel : ObservableObject
         var name = ComponentStore.NameOf(kind);
         var c = ReadLog(kind, file);
         if (started is { } start && (c is null || c.When < start))
-            return new CheckLine(false, DateTime.Now - start < TimeSpan.FromSeconds(30)
-                ? Texts.F("{0}: waiting for the game to open its sound …", name)
-                : Texts.F("{0}: no log since the start. Either it was not loaded, or a launcher has started the game anew.", name));
-        return c is null ? new CheckLine(false, Texts.F("{0}: not checked yet. Start the game from here, play a moment and look here again.", name))
-            : new CheckLine(c.IsGood, c.State switch
+            return DateTime.Now - start < TimeSpan.FromSeconds(30)
+                ? new CheckLine(Texts.F("{0}: waiting for the game to open its sound …", name))
+                : new CheckLine(Texts.F("{0}: no log since the start. Either it was not loaded, or a launcher has started the game anew.", name), IsWarning: true);
+        return c is null ? new CheckLine(Texts.F("{0}: not checked yet. Start the game from here, play a moment and look here again.", name))
+            : new CheckLine(c.State switch
             {
                 SoundState.Eax when c.Eax > 0 => Texts.F("{0}: the game has used EAX {1} ({2:g}).", name, c.Eax, c.When),
                 SoundState.Eax => Texts.F("{0}: the game has used EAX ({1:g}).", name, c.When),
@@ -305,7 +307,7 @@ public sealed class GameViewModel : ObservableObject
                 SoundState.Plain => Texts.F("{0} played the sound, but the game has not used EAX ({1:g}). Is EAX turned on in its audio options?", name, c.When),
                 SoundState.DeviceFailed => Texts.F("{0} could not open the sound device ({1:g}).", name, c.When),
                 _ => Texts.F("{0} was loaded, but the game has not opened any sound ({1:g}).", name, c.When),
-            });
+            }, c.IsGood, !c.IsGood);
     }
 
     public Job Job { get; }
@@ -415,12 +417,11 @@ public sealed class GameViewModel : ObservableObject
         {
             _choice = value;
             if (UseDxWnd && _canWrite is null) _ = LookAsync();
-            foreach (var p in new[] { nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
-                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseLargeAddress), nameof(Replaced), nameof(HasReplaced) }) Raise(p);
+            RaiseAll(nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
+                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseLargeAddress), nameof(Replaced), nameof(HasReplaced));
             CommandManager.InvalidateRequerySuggested();
         }
     }
-    public bool CanUseReal => Analysis.Bits == Bits.X86;
     public bool CanUseOpenAl => Analysis.Bits is Bits.X86 or Bits.X64;
     public bool UseReal { get => Choice.HasFlag(Engines.Real); set => Choice = value ? Choice | Engines.Real : Choice & ~(Engines.Real | Engines.RealWinmm); }
     public bool UseWinmm { get => Choice.HasFlag(Engines.RealWinmm); set => Choice = value ? Choice | Engines.Real | Engines.RealWinmm : Choice & ~Engines.RealWinmm; }
@@ -443,7 +444,7 @@ public sealed class GameViewModel : ObservableObject
     public bool UseDxWnd { get => Has(Engines.DxWnd); set => Take(Engines.DxWnd, value); }
     public bool UseLargeAddress { get => Has(Engines.LargeAddress); set => Take(Engines.LargeAddress, value); }
 
-    /// <summary>What only 32-bit games have: all but Direct3D 9 and Xidi.</summary>
+    /// <summary>What only 32-bit games have: all but OpenAL Soft, Direct3D 9 and Xidi.</summary>
     public bool Is32Bit => Analysis.Bits == Bits.X86;
     public bool CanUseWrappers => Wrappers.Possible(Analysis.Bits) != Engines.None;
     public bool CanUseLargeAddress => Is32Bit && (!Analysis.LargeAddress || State.Engines.HasFlag(Engines.LargeAddress));
@@ -521,9 +522,16 @@ public sealed class GameViewModel : ObservableObject
                 Title, MessageBoxImage.Question, false)) delete = [];
         var ok = await Job.RunAsync(JobText(engines), () => ApplyCoreAsync(engines, delete, undo));
         _main.Games.Update();
-        if (ok) _main.Tell(engines == Engines.None ? Texts.F("{0}: The original files are back in place.", Title) : (engines & Engines.Sound) == 0 ? Texts.F("{0} is set up ({1}).", Title, Status) : _eax is { IsOn: true }
+        if (ok) _main.Tell(DoneText(engines));
+    }
+
+    private string DoneText(Engines engines)
+    {
+        if (engines == Engines.None) return Texts.F("{0}: The original files are back in place.", Title);
+        if ((engines & Engines.Sound) == 0) return Texts.F("{0} is set up ({1}).", Title, Status);
+        return _eax is { IsOn: true }
             ? Texts.F("{0} is set up ({1}). EAX is turned on in {2}.", Title, Status, Path.GetFileName(_eax.File))
-            : Texts.F("{0} is set up ({1}). EAX often still has to be turned on in the audio options of the game.", Title, Status));
+            : Texts.F("{0} is set up ({1}). EAX often still has to be turned on in the audio options of the game.", Title, Status);
     }
 
     private string JobText(Engines engines) => engines == Engines.None ? Texts.F("Restoring {0} …", Title) : Texts.F("Setting up {0} …", Title);
@@ -610,8 +618,8 @@ public sealed class GameViewModel : ObservableObject
         State = state;
         _canWrite = null;
         if (resetChoice) ResetChoice();
-        foreach (var p in new[] { nameof(Analysis), nameof(Reason), nameof(State), nameof(IsInstalled), nameof(Group), nameof(GroupOrder), nameof(BitsText), nameof(Status), nameof(Foreign), nameof(HasForeign), nameof(Folder), nameof(CanUseReal), nameof(CanUseOpenAl), nameof(HasLastRun), nameof(Is32Bit), nameof(CanUseWrappers), nameof(CanUseLargeAddress), nameof(LargeAddressHelp), nameof(Seen),
-            nameof(Replaced), nameof(HasReplaced), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd) }) Raise(p);
+        RaiseAll(nameof(Analysis), nameof(Reason), nameof(State), nameof(IsInstalled), nameof(Group), nameof(GroupOrder), nameof(BitsText), nameof(Status), nameof(Foreign), nameof(HasForeign), nameof(Folder), nameof(CanUseOpenAl), nameof(HasLastRun), nameof(Is32Bit), nameof(CanUseWrappers), nameof(CanUseLargeAddress), nameof(LargeAddressHelp), nameof(Seen),
+            nameof(Replaced), nameof(HasReplaced), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd));
         await LookAsync();
     }
 
@@ -626,7 +634,7 @@ public sealed class GameViewModel : ObservableObject
         set
         {
             _failed = value;
-            foreach (var p in new[] { nameof(HasFailed), nameof(FailedText), nameof(CanUndo) }) Raise(p);
+            RaiseAll(nameof(HasFailed), nameof(FailedText), nameof(CanUndo));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -677,7 +685,7 @@ public sealed class GameViewModel : ObservableObject
                     foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
                     game = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = folder });
                 }
-                catch (Win32Exception e) { throw new UserException(Texts.F("{0} could not be started: {1}", title, e.Message), e); }
+                catch (Win32Exception e) { throw new UserException(Texts.F("{0} could not be started: {1}", title, MainViewModel.ReasonOf(e)), e); }
                 finally
                 {
                     foreach (var name in variables.Keys) Environment.SetEnvironmentVariable(name, null);
@@ -687,11 +695,4 @@ public sealed class GameViewModel : ObservableObject
         if (game is not null) _ = WatchAsync(game, start);
         await LookAsync();
     }
-
-    /// <summary>Opens a page, file or folder. Windows can take its time for that.</summary>
-    internal static void Open(string target) => _ = Task.Run(() =>
-    {
-        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
-        catch (Win32Exception) { }
-    });
 }

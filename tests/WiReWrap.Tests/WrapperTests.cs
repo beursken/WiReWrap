@@ -1,7 +1,6 @@
 using WiReWrap.Core;
 using Xunit;
 using System.IO.Compression;
-using System.Net;
 using System.Security.Cryptography;
 
 namespace WiReWrap.Tests;
@@ -166,17 +165,43 @@ public class WrapperTests
     }
 
     [Fact]
+    public void ADamagedNoteStopsTheRemovalInsteadOfLeavingFilesBehind()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        File.WriteAllText(t[@"g\dinput.dll"], "own");
+        var file = new WrapperFile("dinput.dll", SourceFile.Of(t.Pe("dinput.dll")), Engines.DInputTo8, "1");
+        Installer.Apply(new InstallRequest(exe, null, null, null) { Wrappers = [file] });
+        var note = File.ReadAllText(t[@"g\WiReWrap.json"]);
+        File.WriteAllText(t[@"g\WiReWrap.json"], note[..20]);
+        Assert.Throws<UserException>(() => Installer.Apply(new InstallRequest(exe, null, null, null)));
+        File.WriteAllText(t[@"g\WiReWrap.json"], note);
+        Installer.Apply(new InstallRequest(exe, null, null, null));
+        Assert.Equal("own", File.ReadAllText(t[@"g\dinput.dll"]));
+        Assert.Equal(2, Directory.GetFiles(t["g"]).Length);
+    }
+
+    [Fact]
+    public void ALockedProgramFileIsReportedAsInUse()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        var request = new InstallRequest(exe, null, null, null) { Wrappers = [new WrapperFile("dinput.dll", SourceFile.Of(t.Pe("dinput.dll")), Engines.DInputTo8, "1")] };
+        using (new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.IsType<IOException>(Assert.Throws<UserException>(() => Elevation.Install(request)).InnerException);
+        Elevation.Install(request);
+        // what was set up can be taken out even if the program is gone
+        File.Delete(exe);
+        Elevation.Install(new InstallRequest(exe, null, null, null));
+        Assert.Empty(Directory.GetFiles(t["g"]));
+    }
+
+    [Fact]
     public void WrapperOptionsAreConsistent() => Assert.All(DgVoodooOptions.All.Concat(XidiOptions.All).Concat(DxWndOptions.All), o =>
     {
         Assert.Null(o.Validate(o.Default));
         if (o.Type == OptionType.Choice) Assert.Contains(o.Default, o.Choices.Select(c => c.Value));
     });
-
-    private sealed class Fake(Func<string, byte[]> get) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken stop) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(get(r.RequestUri!.ToString())) });
-    }
 
     private static byte[] Zip(params string[] names)
     {

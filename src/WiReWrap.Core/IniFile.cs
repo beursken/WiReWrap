@@ -82,8 +82,6 @@ public sealed class IniFile
         _lines.Add(line);
     }
 
-    public bool HasValues => Walk().Any(x => TryKey(_lines[x.Index], out _, out _));
-
     public override string ToString() => _lines.Count == 0 ? "" : string.Join("\r\n", _lines) + "\r\n";
 
     public byte[] ToBytes() => _encoding.GetBytes(ToString());

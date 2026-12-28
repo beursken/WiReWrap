@@ -26,12 +26,14 @@ public sealed class OptionsViewModel : ObservableObject
     public bool HasNoScope => !HasScope;
     public string NoScopeText => Texts.F("{0} is not set up for any game yet. Tick it for a game under “Games” first; its settings then appear here.", Title);
     public string Title => ComponentStore.NameOf(Kind);
-    public string Intro => Kind == ComponentKind.DgVoodoo ? Texts.T("For old games with Glide, DirectDraw or Direct3D up to 9. On rendering errors, first try the GeForce 9800 GT as virtual graphics card, with suitable video memory.")
-        : Kind == ComponentKind.Xidi ? Texts.T("For Xbox controllers in games with DirectInput or WinMM. The usual settings suit most games.")
-        : Kind == ComponentKind.DxWnd ? Texts.T("Runs old fullscreen games in a window and works around quirks. DxWnd has far more settings than these: they stand in the file, which its own program can also write.")
-        : IsReal
-        ? Texts.T("For games with DirectSound3D: EAX 1 to 4, HRTF, surround and DirectMusic.")
-        : Texts.T("For games with OpenAL: EAX 1 to 5 and HRTF. The values for all games also apply to other programs that use OpenAL Soft.");
+    public string Intro => Kind switch
+    {
+        ComponentKind.DgVoodoo => Texts.T("For old games with Glide, DirectDraw or Direct3D up to 9. On rendering errors, first try the GeForce 9800 GT as virtual graphics card, with suitable video memory."),
+        ComponentKind.Xidi => Texts.T("For Xbox controllers in games with DirectInput or WinMM. The usual settings suit most games."),
+        ComponentKind.DxWnd => Texts.T("Runs old fullscreen games in a window and works around quirks. DxWnd has far more settings than these: they stand in the file, which its own program can also write."),
+        ComponentKind.Real => Texts.T("For games with DirectSound3D: EAX 1 to 4, HRTF, surround and DirectMusic."),
+        _ => Texts.T("For games with OpenAL: EAX 1 to 5 and HRTF. The values for all games also apply to other programs that use OpenAL Soft."),
+    };
 
     public ObservableCollection<Scope> Scopes { get; } = [];
     public IReadOnlyList<OptionViewModel> Options { get; private set; }
@@ -53,7 +55,7 @@ public sealed class OptionsViewModel : ObservableObject
         _scope = Scopes.FirstOrDefault();
         Save = new Command(() => _ = SaveAsync(), () => IsDirty && Job.IsIdle && Options.All(o => o.Error is null));
         Discard = new Command(() => Load(), () => IsDirty && Job.IsIdle);
-        OpenFile = new Command(() => GameViewModel.Open(FilePath), () => _exists);
+        OpenFile = new Command(() => main.Open(FilePath), () => _exists);
         Listen = new Command(() => _ = ListenAsync(), () => Job.IsIdle);
         Load();
     }
@@ -106,17 +108,17 @@ public sealed class OptionsViewModel : ObservableObject
         foreach (var g in _main.Games.Games.Where(IsOffered).OrderBy(g => g.Title))
             Scopes.Add(new Scope(_main.Games.Games.Count(x => x.Title == g.Title) > 1 ? $"{g.Title} ({g.Folder})" : g.Title, g));
         _scope = Scopes.FirstOrDefault(s => s.Game is not null && s.Game.Exe == exe) ?? Scopes.FirstOrDefault();
-        foreach (var p in new[] { nameof(Scope), nameof(HasScope), nameof(HasNoScope) }) Raise(p);
+        RaiseAll(nameof(Scope), nameof(HasScope), nameof(HasNoScope));
         if (!dirty || Scope?.Game?.Exe != exe) Load();
     }
 
     private bool IsOffered(GameViewModel g) => Kind switch
     {
-        ComponentKind.Real => g.CanUseReal,
+        ComponentKind.Real => g.Is32Bit,
         ComponentKind.OpenAlSoft => g.CanUseOpenAl,
-        ComponentKind.DgVoodoo => (g.State.Engines & Engines.DgVoodoo) != 0,
-        ComponentKind.DxWnd => g.State.Engines.HasFlag(Engines.DxWnd),
-        _ => g.State.Engines.HasFlag(Engines.Xidi),
+        ComponentKind.DgVoodoo => g.HasDgVoodoo,
+        ComponentKind.DxWnd => g.HasDxWnd,
+        _ => g.HasXidi,
     };
 
     private bool _showAdvanced;
@@ -149,11 +151,10 @@ public sealed class OptionsViewModel : ObservableObject
             IsLoaded = false;
             return;
         }
-        FilePath = exe is null ? OptionFile.PathOf(kind, paths) : OptionFile.PathOf(kind, exe);
+        var path = FilePath = exe is null ? OptionFile.PathOf(kind, paths) : OptionFile.PathOf(kind, exe);
         Raise(nameof(FilePath));
         IsLoaded = false;
-        var (file, global, exists) = await Task.Run(() => (exe is null ? OptionFile.Global(kind, paths) : OptionFile.ForGame(kind, exe),
-            exe is null || !HasGlobal ? null : OptionFile.Global(kind, paths), File.Exists(exe is null ? OptionFile.PathOf(kind, paths) : OptionFile.PathOf(kind, exe))));
+        var (file, global, exists) = await Task.Run(() => (new OptionFile(kind, path), exe is null || !HasGlobal ? null : OptionFile.Global(kind, paths), File.Exists(path)));
         if (id != _load) return;
         var edited = keepEdits ? Options.Where(o => o.IsDirty).Select(o => (Option: o, o.Value)).ToList() : [];
         foreach (var o in Options) o.Load(file.Get(o.Option), global?.Get(o.Option));
@@ -200,7 +201,7 @@ public sealed class OptionsViewModel : ObservableObject
     private Task ListenAsync() => Job.RunAsync(Texts.T("Starting listening test …"), async () =>
     {
         await _main.EnsureAsync(ComponentKind.Real, Job);
-        GameViewModel.Open(Path.Combine(_main.Store.Folder(ComponentKind.Real)!, "listen.exe"));
+        _main.Open(Path.Combine(_main.Store.Folder(ComponentKind.Real)!, "listen.exe"));
     });
 
     public bool ComRedirect
@@ -222,8 +223,7 @@ public sealed class OptionsViewModel : ObservableObject
             if (needsReal) await _main.EnsureAsync(ComponentKind.Real, Job);
             await _main.WriteAsync(change);
         });
-        Raise(nameof(ComRedirect));
-        Raise(nameof(ReDmServer));
+        RaiseAll(nameof(ComRedirect), nameof(ReDmServer));
     }
 
     public Task RefreshSystemCopiesAsync() => _main.WriteAsync(() => _system.Refresh(_main.Store.RealDsound));
@@ -265,7 +265,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
             if (value is not null && Same(value, Fallback)) value = null;
             _value = value;
             Error = value is null ? null : option.Validate(value);
-            foreach (var p in new[] { nameof(Value), nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError) }) Raise(p);
+            RaiseAll(nameof(Value), nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError));
             owner.Changed();
         }
     }
@@ -304,7 +304,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         _inherited = inherited;
         _value = _saved = value;
         Error = null;
-        foreach (var p in new[] { nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(DefaultText) }) Raise(p);
+        RaiseAll(nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(DefaultText));
     }
 
     /// <summary>The state of the same option in another language.</summary>

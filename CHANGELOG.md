@@ -23,4 +23,5 @@ First version.
 - “Remove” also deletes the settings files made by WiReWrap, if wanted
 - Asks before every version of DxWnd it downloads, and points out folders in which DxWnd cannot work
 - Searches, downloads and changes run in the background, with their progress shown where they belong
+- Warnings, notices and new versions stand out by colour and a sign, in the light and the dark design
 - English, German, French and Spanish

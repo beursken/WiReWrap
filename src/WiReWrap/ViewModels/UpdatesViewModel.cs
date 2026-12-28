@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Input;
@@ -65,12 +64,8 @@ public sealed class UpdatesViewModel : ObservableObject
         Refresh();
     }
 
-    private IEnumerable<GameViewModel> Outdated => _main.Games.Games.Where(g =>
-        Older(g.State.RealVersion, ComponentKind.Real) || Older(g.State.OpenAlSoftVersion, ComponentKind.OpenAlSoft) || Older(g.State.DgVoodooVersion, ComponentKind.DgVoodoo)
-        || Older(g.State.DInputTo8Version, ComponentKind.DInputTo8) || Older(g.State.XidiVersion, ComponentKind.Xidi) || Older(g.State.DxWndVersion, ComponentKind.DxWnd));
-
-    private bool Older(string? inGame, ComponentKind kind) =>
-        inGame is not null && Of(kind).Installed is { } here && VersionComparer.Instance.Compare(inGame, here) < 0;
+    private IEnumerable<GameViewModel> Outdated => _main.Games.Games.Where(g => Components.Any(c =>
+        g.State.VersionOf(c.Kind) is { } inGame && c.Installed is { } here && VersionComparer.Instance.Compare(inGame, here) < 0));
 
     public string OutdatedText => Outdated.Count() is var n and > 0 ? Texts.N(n, "{0} game still uses an older version.", "{0} games still use an older version.") : "";
     public bool HasOutdated => Outdated.Any();
@@ -105,7 +100,7 @@ public sealed class ComponentViewModel : ObservableObject
         Installed = main.Store.InstalledVersion(kind);
         if (Installed is not null) _latest = main.Settings.Checked.GetValueOrDefault(Name)?.Release;
         Download = new Command(() => _ = DownloadAsync(), () => Job.IsIdle && (HasUpdate || Installed is null));
-        OpenPage = new Command(() => GameViewModel.Open(Latest?.Page is { Length: > 0 } p ? p : "https://" + ComponentStore.Site(kind)));
+        OpenPage = new Command(() => main.Open(Latest?.Page is { Length: > 0 } p ? p : "https://" + ComponentStore.Site(kind)));
     }
 
     public string Name => ComponentStore.NameOf(Kind);
@@ -185,14 +180,13 @@ public sealed class ComponentViewModel : ObservableObject
             return;
         }
         finally { _main.Updates.Refresh(); }
-        if (_main.Updates.HasOutdated) _main.Tell(Texts.F("{0} {1} has been downloaded.", Name, Installed) + " " + _main.Updates.OutdatedText);
-        else _main.Tell(Texts.F("{0} {1} has been downloaded.", Name, Installed));
+        _main.Tell((Texts.F("{0} {1} has been downloaded.", Name, Installed) + " " + _main.Updates.OutdatedText).TrimEnd());
     }
 
     public void Refresh()
     {
         Installed = _main.Store.InstalledVersion(Kind);
-        foreach (var p in new[] { nameof(Installed), nameof(HasUpdate), nameof(InstalledText), nameof(LatestText), nameof(About), nameof(ButtonText), nameof(CanDownload), nameof(Notes), nameof(HasNotes) }) Raise(p);
+        RaiseAll(nameof(Installed), nameof(HasUpdate), nameof(InstalledText), nameof(LatestText), nameof(About), nameof(ButtonText), nameof(CanDownload), nameof(Notes), nameof(HasNotes));
     }
 }
 
@@ -202,13 +196,14 @@ public sealed class RuntimeViewModel : ObservableObject
     private readonly MainViewModel _main;
     public Job Job { get; }
     public ICommand Install { get; }
-    public ICommand OpenPage { get; } = new Command(() => GameViewModel.Open("https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist"));
+    public ICommand OpenPage { get; }
 
     public RuntimeViewModel(MainViewModel main)
     {
         _main = main;
         Job = new Job(main);
         Install = new Command(() => _ = InstallAsync(), () => Job.IsIdle);
+        OpenPage = new Command(() => main.Open("https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist"));
     }
 
     private static readonly Bits[] Both = [Bits.X86, Bits.X64];
@@ -249,7 +244,7 @@ public sealed class RuntimeViewModel : ObservableObject
 
     public void Refresh()
     {
-        foreach (var p in new[] { nameof(Text32), nameof(Text64), nameof(IsMissing), nameof(IsComplete) }) Raise(p);
+        RaiseAll(nameof(Text32), nameof(Text64), nameof(IsMissing), nameof(IsComplete));
     }
 }
 
@@ -281,7 +276,7 @@ public sealed class AppUpdateViewModel : ObservableObject
         IsOffered = build.CanUpdate;
         if (IsOffered) _latest = main.Settings.Checked.GetValueOrDefault(Name)?.Release;
         Install = new Command(() => _ = InstallAsync(), () => Job.IsIdle && HasUpdate);
-        OpenPage = new Command(() => GameViewModel.Open($"https://github.com/{_build.Repository}/releases"));
+        OpenPage = new Command(() => main.Open($"https://github.com/{_build.Repository}/releases"));
     }
 
     public bool IsOffered { get; }
@@ -311,7 +306,7 @@ public sealed class AppUpdateViewModel : ObservableObject
 
     public void Refresh()
     {
-        foreach (var p in new[] { nameof(HasUpdate), nameof(VersionText), nameof(LatestText) }) Raise(p);
+        RaiseAll(nameof(HasUpdate), nameof(VersionText), nameof(LatestText));
     }
 }
 
@@ -320,12 +315,13 @@ public sealed class AboutViewModel : ObservableObject
     public AboutViewModel(MainViewModel main)
     {
         Job = new Job(main);
-        MakeReport = new Command(async () => { if (await main.CreateReportAsync(Job, null) is { } file) GameViewModel.Open(file); }, () => Job.IsIdle);
+        MakeReport = new Command(async () => { if (await main.CreateReportAsync(Job, null) is { } file) main.Open(file); }, () => Job.IsIdle);
+        Open = new Command(p => main.Open((string)p!));
     }
 
     public Job Job { get; }
     public ICommand MakeReport { get; }
     public void RefreshTexts() => Raise("");
     public string Version => Texts.F("Version {0}", AppInfo.Build.Version);
-    public ICommand Open { get; } = new Command(p => GameViewModel.Open((string)p!));
+    public ICommand Open { get; }
 }

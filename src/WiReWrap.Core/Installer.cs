@@ -28,6 +28,18 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     /// <summary>Files under a wrapper's name that are not ours, separated by "|".</summary>
     public string ForeignWrappers { get; init; } = "";
 
+    /// <summary>The version of a project in the folder, or null.</summary>
+    public string? VersionOf(ComponentKind kind) => kind switch
+    {
+        ComponentKind.Real => RealVersion,
+        ComponentKind.OpenAlSoft => OpenAlSoftVersion,
+        ComponentKind.DgVoodoo => DgVoodooVersion,
+        ComponentKind.DInputTo8 => DInputTo8Version,
+        ComponentKind.Xidi => XidiVersion,
+        ComponentKind.DxWnd => DxWndVersion,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
     public Engines Engines => Wrappers | (RealVersion is null ? 0 : Engines.Real) | (Winmm ? Engines.RealWinmm : 0) | (OpenAlSoftVersion is null ? 0 : Engines.OpenAlSoft);
 }
 
@@ -62,7 +74,7 @@ public static class Installer
         var dir = Path.GetDirectoryName(exe)!;
         string ds = Path.Combine(dir, "dsound.dll"), mm = Path.Combine(dir, "winmm.dll");
         var real = FileMarks.RealVersion(ds);
-        var ours = ReadManifest(dir).Where(e => IsHash(Path.Combine(dir, e.Key), e.Value.Sha256)).ToList();
+        var ours = (ReadManifest(dir) ?? []).Where(e => IsHash(Path.Combine(dir, e.Key), e.Value.Sha256)).ToList();
         string? Version(Engines engine) => ours.Where(e => (e.Value.Engine & engine) != 0).Select(e => e.Value.Version).Order(VersionComparer.Instance).FirstOrDefault();
         return new InstallState(real, FileMarks.RealVersion(mm) is not null, Version(Engines.OpenAlSoft),
             real is null && File.Exists(ds) ? FileMarks.Describe(ds) : null)
@@ -80,11 +92,15 @@ public static class Installer
         var dir = Path.GetDirectoryName(Path.GetFullPath(request.Exe))!;
         if (!Directory.Exists(dir)) throw new UserException(Texts.F("The folder {0} does not exist.", dir));
         if (request.Winmm is not null && request.Dsound is null) throw new UserException(Texts.T("winmm.dll needs reAL’s dsound.dll."));
+        // (a program file that is locked would pass for one of an unknown architecture; to take things out it is not needed)
+        if (request.Dsound is not null || request.OpenAl is not null || request.Wrappers.Count > 0 || request.LargeAddress)
+            using (new FileStream(request.Exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { }
         var bits = PeFile.Read(request.Exe).Bits;
         if (request.Dsound is not null && bits != Bits.X86)
             throw new UserException(Texts.F("{0} is not a 32-bit program. It would no longer start with the DLLs of reAL.", Path.GetFileName(request.Exe)));
 
-        var manifest = ReadManifest(dir);
+        // (taken for empty, the files named in it would count as the game's own and stay for good)
+        var manifest = ReadManifest(dir) ?? throw new UserException(Texts.F("{0} in the folder of the game cannot be read. Without it, WiReWrap cannot tell its own files from those of the game, so nothing was changed.", ManifestName));
         bool OursByHash(string p) => manifest.TryGetValue(Path.GetFileName(p), out var e) && IsHash(p, e.Sha256);
         bool OursByMark(string p) => FileMarks.RealVersion(p) is not null;
         var slots = new List<Slot>
@@ -97,7 +113,7 @@ public static class Installer
         var def = Path.Combine(dir, "DefOpenAL32.dll");
         if (File.Exists(def) || File.Exists(def + AlBackup)) slots.Add(new Slot(def, AlBackup, request.OpenAl, OursByHash));
 
-        if (request.Wrappers.FirstOrDefault(w => !Core.Wrappers.FileNames.Contains(w.Name, StringComparer.OrdinalIgnoreCase)) is not null) throw new UserException(Texts.T("Unexpected file."));
+        if (request.Wrappers.Any(w => !Core.Wrappers.FileNames.Contains(w.Name, StringComparer.OrdinalIgnoreCase))) throw new UserException(Texts.T("Unexpected file."));
         if (request.Winmm is not null && request.Wrappers.Any(w => w.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase)))
             throw new UserException(Texts.T("reAL and Xidi cannot both be the winmm.dll of the game."));
         foreach (var name in Core.Wrappers.FileNames)
@@ -219,23 +235,31 @@ public static class Installer
         if (File.Exists(backup) && !File.Exists(s.Path)) File.Move(backup, s.Path);
     }
 
-    private static Dictionary<string, Entry> ReadManifest(string dir)
+    /// <summary>What WiReWrap has put into the folder; empty where there is no such file, null where it cannot be read.</summary>
+    private static Dictionary<string, Entry>? ReadManifest(string dir)
     {
         try
         {
             var file = Path.Combine(dir, ManifestName);
-            if (File.Exists(file) && JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(file)) is { } m)
-                return new Dictionary<string, Entry>(m, StringComparer.OrdinalIgnoreCase);
+            if (!File.Exists(file)) return new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+            return JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(file)) is { } m ? new Dictionary<string, Entry>(m, StringComparer.OrdinalIgnoreCase) : null;
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
-        return new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return null; }
     }
 
     private static void WriteManifest(string dir, Dictionary<string, Entry> m)
     {
         var file = Path.Combine(dir, ManifestName);
         if (m.Count == 0) File.Delete(file);
-        else File.WriteAllText(file, JsonSerializer.Serialize(m, Json));
+        else WriteWhole(file, JsonSerializer.Serialize(m, Json));
+    }
+
+    /// <summary>Writes a file so that it is never there by half, even if the computer goes off meanwhile.</summary>
+    internal static void WriteWhole(string file, string text)
+    {
+        var temp = file + ".new";
+        File.WriteAllText(temp, text);
+        File.Move(temp, file, true);
     }
 
     // (games copied off a CD are often read-only)
@@ -257,7 +281,6 @@ public static class Installer
             using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
             return true;
         }
-        catch (UnauthorizedAccessException) { return false; }
-        catch (IOException) { return false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 }

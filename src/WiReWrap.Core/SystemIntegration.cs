@@ -24,7 +24,7 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
 
     public void SetComRedirect(bool on, string realDsound)
     {
-        foreach (var (clsid, name) in Classes)
+        foreach (var (clsid, _) in Classes)
         {
             // somebody else's redirect is theirs
             if (Target(clsid) is { } now && File.Exists(now) && !IsReal(now))
@@ -66,7 +66,7 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
                 throw new UserException(Texts.F("regsvr32 reports error {0}.", p.ExitCode));
             }
         }
-        catch (Win32Exception e) when (e.NativeErrorCode == 1223)
+        catch (Win32Exception e) when (e.NativeErrorCode == Elevation.Declined)
         {
             if (on) TryDelete(ReDm);
             throw new UserException(Texts.T("This is not possible without administrator rights. Nothing was changed."), e);

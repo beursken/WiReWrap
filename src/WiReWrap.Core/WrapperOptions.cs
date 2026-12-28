@@ -1,14 +1,11 @@
+using static WiReWrap.Core.Make;
+
 namespace WiReWrap.Core;
 
 /// <summary>The settings of dgVoodoo 2 that players need, from its dgVoodoo.conf. The file explains the rest.</summary>
 public static class DgVoodooOptions
 {
     private const string Card = "Graphics card", Picture = "Picture", Window = "Screen and window", Glide = "Glide (3dfx)", Compat = "Compatibility";
-
-    private static Option Flag(string section, string key, string group, string title, string help, bool on, bool advanced = false) =>
-        new(section, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Advanced = advanced };
-    private static Option Pick(string section, string key, string group, string title, string help, string def, params (string V, string L)[] choices) =>
-        new(section, key, group, title, help, OptionType.Choice, def) { Choices = [.. choices.Select(c => new Choice(c.V, c.L))] };
 
     private static readonly (string, string)[] Resolutions =
         [("unforced", "As the game asks"), ("max", "Highest possible"), ("desktop", "As the desktop"), ("2x", "2x"), ("3x", "3x"), ("4x", "4x"), ("max_fhd", "Up to Full HD"), ("max_qhd", "Up to QHD")];

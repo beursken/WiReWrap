@@ -11,10 +11,7 @@ public sealed record GameInfo
     public int[] Eax { get; init; } = [];
     /// <summary>"openal", "dsound" or null where the lists do not say.</summary>
     public string? Api { get; init; }
-    public bool Alchemy { get; init; }
-    public bool A3d { get; init; }
     public string Note { get; init; } = "";
-    public int? Year { get; init; }
     public string[] Aliases { get; init; } = [];
 }
 

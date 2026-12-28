@@ -1,3 +1,6 @@
+using System.Globalization;
+using static WiReWrap.Core.Make;
+
 namespace WiReWrap.Core;
 
 public enum OptionType { Bool, Choice, Number, Text, File, Folder }
@@ -29,12 +32,23 @@ public sealed record Option(string Section, string Key, string Group, string Tit
         if (value.AsSpan().IndexOfAny('\r', '\n') >= 0) return Texts.T("Line breaks are not possible.");
         if (Type != OptionType.Number) return null;
         if (Choices.Any(c => c.Value.Equals(value, StringComparison.OrdinalIgnoreCase))) return null;
-        var ok = double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n)
+        var ok = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n)
                  && n >= Min && n <= Max && (!Integer || n == Math.Floor(n));
         if (ok) return null;
-        var (min, max) = (Min.ToString(System.Globalization.CultureInfo.InvariantCulture), Max.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var (min, max) = (Min.ToString(CultureInfo.InvariantCulture), Max.ToString(CultureInfo.InvariantCulture));
         return Integer ? Texts.F("Please enter a whole number from {0} to {1}.", min, max) : Texts.F("Please enter a number (with a decimal point) from {0} to {1}.", min, max);
     }
+}
+
+/// <summary>Short ways to write down the usual kinds of options.</summary>
+internal static class Make
+{
+    public static Option Flag(string section, string key, string group, string title, string help, bool on, bool advanced = false) =>
+        new(section, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Advanced = advanced };
+    public static Option Pick(string section, string key, string group, string title, string help, string def, params (string V, string L)[] choices) =>
+        new(section, key, group, title, help, OptionType.Choice, def) { Choices = [.. choices.Select(c => new Choice(c.V, c.L))] };
+    public static Option Num(string section, string key, string group, string title, string help, string def, double min, double max, bool integer = true) =>
+        new(section, key, group, title, help, OptionType.Number, def) { Min = min, Max = max, Integer = integer };
 }
 
 public static class RealOptions
@@ -43,11 +57,11 @@ public static class RealOptions
     private const string Sound = "Sound", Out = "Output", Music = "Music", Compat = "Compatibility", Log = "Log";
 
     private static Option Flag(string key, string group, string title, string help, bool on, bool advanced = false) =>
-        new(S, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Advanced = advanced };
+        Make.Flag(S, key, group, title, help, on, advanced);
     private static Option Pick(string key, string group, string title, string help, string def, params (string V, string L)[] choices) =>
-        new(S, key, group, title, help, OptionType.Choice, def) { Choices = [.. choices.Select(c => new Choice(c.V, c.L))] };
+        Make.Pick(S, key, group, title, help, def, choices);
     private static Option Num(string key, string group, string title, string help, int def, int min, int max) =>
-        new(S, key, group, title, help, OptionType.Number, def.ToString()) { Min = min, Max = max };
+        Make.Num(S, key, group, title, help, def.ToString(), min, max);
 
     /// <summary>Every setting reAL 3.2 reads (src/config.c), with its own limits and defaults.</summary>
     public static IReadOnlyList<Option> All { get; } =
@@ -107,12 +121,6 @@ public static class AlsoftOptions
 {
     private const string Out = "Output", Sound = "Sound", Eax = "EAX and effects", Surround = "Surround decoder", Win = "Windows output (WASAPI)", Limits = "Limits and performance", Rec = "Recording to a file", Game = "For this game only";
 
-    private static Option Flag(string section, string key, string group, string title, string help, bool on, bool advanced = false) =>
-        new(section, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Advanced = advanced };
-    private static Option Pick(string section, string key, string group, string title, string help, string def, params (string V, string L)[] choices) =>
-        new(section, key, group, title, help, OptionType.Choice, def) { Choices = [.. choices.Select(c => new Choice(c.V, c.L))] };
-    private static Option Num(string section, string key, string group, string title, string help, string def, double min, double max, bool integer = true) =>
-        new(section, key, group, title, help, OptionType.Number, def) { Min = min, Max = max, Integer = integer };
     private static Option Layout(string key, string title) =>
         new("decoder", key, Surround, $"Decoder file, {title}", "", OptionType.File, "") { Filter = "Decoder|*.ambdec|All files|*.*", Advanced = true };
 
@@ -218,8 +226,10 @@ public sealed class OptionFile
         Kind = kind;
         Path = path;
         _headless = kind == ComponentKind.Real;
-        var from = template is not null && !File.Exists(path) ? template : path;
-        _ini = kind == ComponentKind.DxWnd && !File.Exists(path) ? IniFile.Parse(DxWndOptions.Template, true, IniFile.Ansi) : IniFile.Load(from, ignoreCase: kind != ComponentKind.OpenAlSoft, kind == ComponentKind.OpenAlSoft ? IniFile.Utf8 : IniFile.Ansi);
+        var (ignoreCase, encoding) = kind == ComponentKind.OpenAlSoft ? (false, IniFile.Utf8) : (true, IniFile.Ansi);
+        _ini = File.Exists(path) ? IniFile.Load(path, ignoreCase, encoding)
+            : kind == ComponentKind.DxWnd ? IniFile.Parse(DxWndOptions.Template, ignoreCase, encoding)
+            : IniFile.Load(template ?? path, ignoreCase, encoding);
     }
 
     public static IReadOnlyList<Option> OptionsOf(ComponentKind kind) => kind switch
@@ -295,7 +305,7 @@ public sealed class OptionFile
     private void SetBit(string section, string key, uint bit, bool on)
     {
         var n = Number(_ini.Get(section, key));
-        _ini.Set(section, key, unchecked((int)(on ? n | bit : n & ~bit)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        _ini.Set(section, key, unchecked((int)(on ? n | bit : n & ~bit)).ToString(CultureInfo.InvariantCulture));
     }
 
     internal byte[] ToBytes() => _ini.ToBytes();

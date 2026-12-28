@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace WiReWrap.Core;
 
@@ -42,19 +43,31 @@ public sealed class AppSettings
         if (own) OwnFiles.Add(file);
     }
 
+    /// <summary>Where a damaged file was put, so that the next save does not write over it.</summary>
+    [JsonIgnore] public string? SetAside { get; private set; }
+    /// <summary>The file is there but could not be read. Nothing is saved then: it would replace what is in it.</summary>
+    [JsonIgnore] public bool IsUnreadable { get; private set; }
+
     public static AppSettings Load(AppPaths paths)
     {
         try
         {
-            if (File.Exists(paths.StateFile)) return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(paths.StateFile)) ?? new();
+            if (!File.Exists(paths.StateFile)) return new();
+            try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(paths.StateFile)) ?? throw new JsonException(); }
+            catch (JsonException)
+            {
+                var aside = Path.Combine(paths.DataDir, "settings-damaged.json");
+                File.Move(paths.StateFile, aside, true);
+                return new() { SetAside = aside };
+            }
         }
-        catch (Exception e) when (e is JsonException or IOException) { }
-        return new();
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new() { IsUnreadable = true }; }
     }
 
     public void Save(AppPaths paths)
     {
+        if (IsUnreadable) return;
         Directory.CreateDirectory(paths.DataDir);
-        File.WriteAllText(paths.StateFile, JsonSerializer.Serialize(this, Json));
+        Installer.WriteWhole(paths.StateFile, JsonSerializer.Serialize(this, Json));
     }
 }

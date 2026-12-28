@@ -54,13 +54,12 @@ def rows(text):
 games = {}
 for site in ("vogons", "fandom"):
     for cells in rows(load(site)):
-        cells += [""] * (8 - len(cells))
+        cells += [""] * (7 - len(cells))
         name = cells[0].split("|")[-1].strip()
         if not name:
             continue
         eax = [i for i in range(1, 6) if cells[i].lower().startswith("x")]
         note = cells[6]
-        alchemy = cells[7].lower().startswith("x") or "supported by alchemy" in note.lower()
         year = re.search(r"\((\d{4})\)", name)
         name = re.sub(r"\s*\((?:\d{4}|.*video game)\)", "", name).strip()
         if re.search(r"[a-z]\.$", name):
@@ -70,18 +69,14 @@ for site in ("vogons", "fandom"):
         if g is None:
             if site == "fandom" and not name[0].isalnum():
                 continue
-            g = games[k] = {"name": name, "eax": [], "api": None, "alchemy": False, "a3d": False, "note": ""}
+            g = games[k] = {"name": name, "eax": [], "api": None, "note": ""}
         g["eax"] = sorted(set(g["eax"]) | set(eax))
-        g["alchemy"] |= alchemy
         if site == "vogons":
             low = note.lower()
             if "openal" in low:
                 g["api"] = "openal"
             elif "eax unified" in low:
                 g["api"] = "dsound"
-            g["a3d"] |= "a3d" in low
-        if year:
-            g["year"] = int(year.group(1))
 
 aliases = json.loads((ROOT / "tools/aliases.json").read_text(encoding="utf-8"))
 for name, extra in aliases.items():

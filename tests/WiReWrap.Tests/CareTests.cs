@@ -222,3 +222,34 @@ public class CareTests
         Assert.True(File.Exists(t["Xidi.ini"]));
     }
 }
+
+public class DamagedSettingsTests
+{
+    [Theory]
+    [InlineData("{ \"Language\": \"d")]
+    [InlineData("null")]
+    [InlineData("")]
+    public void AreSetAsideAndNotOverwritten(string damaged)
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t.Path, t.Path);
+        File.WriteAllText(paths.StateFile, damaged);
+        var s = AppSettings.Load(paths);
+        s.Save(paths);
+        Assert.Equal(damaged, File.ReadAllText(s.SetAside!));
+        Assert.Null(AppSettings.Load(paths).SetAside);
+    }
+
+    [Fact]
+    public void AreLeftAloneWhileTheyCannotBeRead()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t.Path, t.Path);
+        new AppSettings { Language = "fr" }.Save(paths);
+        AppSettings s;
+        using (new FileStream(paths.StateFile, FileMode.Open, FileAccess.Read, FileShare.None)) s = AppSettings.Load(paths);
+        Assert.True(s.IsUnreadable);
+        s.Save(paths);
+        Assert.Equal("fr", AppSettings.Load(paths).Language);
+    }
+}

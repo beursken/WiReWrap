@@ -49,11 +49,11 @@ public static class VcRuntime
             if (!IsFromMicrosoft(file)) throw new UserException(Texts.T("The downloaded runtime does not carry a valid signature by Microsoft. It was thrown away."));
             using var p = Process.Start(new ProcessStartInfo(file, "/install /norestart") { UseShellExecute = true })!;
             await p.WaitForExitAsync(stop);
-            return Judge(p.ExitCode) ?? throw new UserException(p.ExitCode is 1602 or 1223
+            return Judge(p.ExitCode) ?? throw new UserException(p.ExitCode is 1602 or Elevation.Declined
                 ? Texts.T("The installation of the Visual C++ runtime was cancelled.")
                 : Texts.F("Microsoft’s setup reports an error ({0}). The Visual C++ runtime was not installed.", p.ExitCode));
         }
-        catch (Win32Exception e) when (e.NativeErrorCode == 1223)
+        catch (Win32Exception e) when (e.NativeErrorCode == Elevation.Declined)
         {
             throw new UserException(Texts.T("The installation of the Visual C++ runtime was cancelled."), e);
         }

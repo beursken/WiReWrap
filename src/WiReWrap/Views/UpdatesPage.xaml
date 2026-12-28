@@ -22,7 +22,7 @@
                         <StackPanel>
                             <TextBlock Text="WiReWrap" FontSize="16" FontWeight="SemiBold" />
                             <TextBlock Text="{Binding VersionText}" Margin="0,6,0,0" />
-                            <TextBlock Style="{StaticResource Subtle}" Text="{Binding LatestText}" />
+                            <TextBlock Style="{StaticResource Latest}" Text="{Binding LatestText}" />
                         </StackPanel>
                     </DockPanel>
                     <ContentControl Content="{Binding Job}" Focusable="False" />
@@ -42,7 +42,7 @@
                                         <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" />
                                         <TextBlock Style="{StaticResource Subtle}" Text="{Binding About}" Margin="0,2,10,0" />
                                         <TextBlock Text="{Binding InstalledText}" Margin="0,6,0,0" />
-                                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding LatestText}" />
+                                        <TextBlock Style="{StaticResource Latest}" Text="{Binding LatestText}" />
                                     </StackPanel>
                                 </DockPanel>
                                 <ContentControl Content="{Binding Job}" Focusable="False" />
@@ -74,13 +74,13 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Margin="0,10,0,0" Visibility="{Binding HasOutdated, Converter={StaticResource Visible}}">
+            <ContentControl Style="{StaticResource Hint}" Margin="0,10,0,0" Visibility="{Binding HasOutdated, Converter={StaticResource Visible}}">
                 <DockPanel>
                     <ContentControl DockPanel.Dock="Bottom" Content="{Binding GamesJob}" Focusable="False" />
                     <Button DockPanel.Dock="Right" Command="{Binding UpdateGames}" Content="{l:T 'Update games'}" />
                     <TextBlock Text="{Binding OutdatedText}" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
-            </Border>
+            </ContentControl>
         </StackPanel>
         </Grid>
     </ScrollViewer>

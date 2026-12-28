@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
@@ -40,7 +42,11 @@ public sealed class MainViewModel : ObservableObject
         Updates = new UpdatesViewModel(this);
         Profiles = new ProfilesViewModel(this);
         About = new AboutViewModel(this);
-        CloseMessage = new Command(CloseMessageNow);
+        CloseMessage = new Command(() => (Message, IsError) = (null, false));
+        if (Settings.SetAside is { } file)
+            Tell(Texts.F("The settings of WiReWrap were damaged, so it starts with the default ones. What is set up in your games stays. Games and folders that you added yourself have to be added again. The damaged file is kept as {0}.", file), true);
+        else if (Settings.IsUnreadable)
+            Tell(Texts.F("{0} cannot be read at the moment, so WiReWrap starts with the default settings and does not save any until it is started again.", paths.StateFile), true);
     }
 
     public async Task StartAsync()
@@ -110,11 +116,22 @@ public sealed class MainViewModel : ObservableObject
         if (!IsError) Message = null;
     }
 
-    private void CloseMessageNow() => (Message, IsError) = (null, false);
-
     /// <summary>A question to answer with yes or no: text, title, image, and whether "yes" is what Enter means.</summary>
     public Func<string, string, MessageBoxImage, bool, bool> Ask { get; set; } = (text, title, image, yes) =>
         MessageBox.Show(text, title, MessageBoxButton.YesNo, image, yes ? MessageBoxResult.Yes : MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    /// <summary>What Windows says about it. The exception's own text puts a long English sentence before that.</summary>
+    internal static string ReasonOf(Win32Exception e) => new Win32Exception(e.NativeErrorCode).Message;
+
+    /// <summary>Opens a page, file or folder. Windows can take its time for that.</summary>
+    public async void Open(string target)
+    {
+        try { await Task.Run(() => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose()); }
+        catch (Win32Exception e)
+        {
+            if (e.NativeErrorCode != Elevation.Declined) Tell(Texts.F("{0} could not be opened: {1}", target, ReasonOf(e)), true);
+        }
+    }
 
     // ---------------------------------------------------------------- shared by the jobs
 
