@@ -96,7 +96,9 @@ public static class Installer
         var loaders = ModLoader.Names.Where(n => HasLoader(Path.Combine(dir, n), n == "dsound.dll" ? RealBackup : AlBackup)).ToList();
         var manifest = ReadManifest(dir) ?? [];
         var ours = manifest.Where(e => IsHash(Path.Combine(dir, e.Key), e.Value.Sha256)).ToList();
-        var lost = manifest.Except(ours).Where(e => e.Key != RealNote && e.Value.Engine != Engines.None && ((e.Value.Engine & Engines.Marks) == 0 || IsProgram(e.Key))).Select(e => (Name: e.Key, e.Value.Engine)).ToList();
+        // (marks are those of this program file, not of another one in the folder)
+        bool IsHere(KeyValuePair<string, Entry> e) => (e.Value.Engine & Engines.Marks) == 0 || e.Key.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase);
+        var lost = manifest.Except(ours).Where(e => e.Key != RealNote && e.Value.Engine != Engines.None && IsHere(e)).Select(e => (Name: e.Key, e.Value.Engine)).ToList();
         if (manifest.TryGetValue(RealNote, out var note))
         {
             if (real is null) lost.Add(("dsound.dll", Engines.Real));
@@ -104,13 +106,11 @@ public static class Installer
         }
         // (a file that cannot be read just now is not gone)
         lost.RemoveAll(f => Path.Combine(dir, f.Name) is var path && File.Exists(path) && FileMarks.ReadAll(path) is null);
-        bool IsProgram(string name) => name.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase);
         string? Version(Engines engine) => ours.Where(e => (e.Value.Engine & engine) != 0).Select(e => e.Value.Version).Order(VersionComparer.Instance).FirstOrDefault();
         return new InstallState(real, FileMarks.RealVersion(mm) is not null, Version(Engines.OpenAlSoft),
             ForeignDsound(dir, loaders.Contains("dsound.dll")))
         {
-            Wrappers = ours.Where(e => (e.Value.Engine & Engines.Marks) == 0 || IsProgram(e.Key))
-                .Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
+            Wrappers = ours.Where(IsHere).Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
             DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
                 && !(n == "winmm.dll" && FileMarks.RealVersion(mm) is not null))),
@@ -222,8 +222,9 @@ public static class Installer
                 WriteManifest(dir, manifest);
             }
         }
-        if (request.Dsound is not null) manifest[RealNote] = new Entry("", "") { Engine = Engines.Real | (request.Winmm is null ? 0 : Engines.RealWinmm) };
-        if (request.Dsound is not null || manifest.Remove(RealNote)) WriteManifest(dir, manifest);
+        if (request.Dsound is null) manifest.Remove(RealNote);
+        else manifest[RealNote] = new Entry("", "") { Engine = Engines.Real | (request.Winmm is null ? 0 : Engines.RealWinmm) };
+        WriteManifest(dir, manifest);
         LetXidiLoadMods(dir, slots);
         if (request.Dsound is null && manifest.Remove(Gothic.Autorun))
         {
@@ -320,11 +321,11 @@ public static class Installer
             if (File.Exists(s.Path))
             {
                 Unlock(s.Path);
-                if (!s.IsOurs(s.Path)) older = KeepOlder(s);
-                if (!s.IsOurs(s.Path) && !File.Exists(backup))
+                if (!s.IsOurs(s.Path))
                 {
-                    File.Move(s.Path, backup);
-                    setAside = true;
+                    older = KeepOlder(s);
+                    setAside = !File.Exists(backup);
+                    if (setAside) File.Move(s.Path, backup);
                 }
             }
             File.Move(temp, s.Path, true);
@@ -348,8 +349,9 @@ public static class Installer
         if (!s.WasPut || !File.Exists(backup) || SameFile(s.Path, backup)) return null;
         var n = 1;
         while (File.Exists($"{backup}-{n}")) n++;
-        File.Move(backup, $"{backup}-{n}");
-        return $"{backup}-{n}";
+        var older = $"{backup}-{n}";
+        File.Move(backup, older);
+        return older;
     }
 
     private static void Remove(Slot s)

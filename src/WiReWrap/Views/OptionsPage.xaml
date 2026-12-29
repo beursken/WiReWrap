@@ -67,7 +67,7 @@
                 <StackPanel>
                     <ItemsControl ItemsSource="{Binding View}" Focusable="False">
                         <ItemsControl.GroupStyle>
-                            <GroupStyle>
+                            <GroupStyle ContainerStyle="{StaticResource Group}">
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" Margin="0,16,0,8" />

@@ -42,7 +42,7 @@ jobs:
             Copy-Item LICENSE, THIRD-PARTY-NOTICES.md, README.md, README.de.md "out/$($kind.Key)"
             Compress-Archive "out/$($kind.Key)/*" "release/$($kind.Value).zip"
           }
-          Get-ChildItem release/*.zip | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)" } | Set-Content release/SHA256SUMS.txt
+          Get-ChildItem release/*.zip | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)`n" } | Set-Content -NoNewline release/SHA256SUMS.txt
 
       # (GitHub offers this for private repositories only in its Enterprise plan)
       - uses: actions/attest-build-provenance@v4

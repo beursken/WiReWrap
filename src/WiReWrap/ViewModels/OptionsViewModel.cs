@@ -28,7 +28,7 @@ public sealed class OptionsViewModel : ObservableObject
     public string Title => ComponentStore.NameOf(Kind);
     public string Intro => Kind switch
     {
-        ComponentKind.DgVoodoo => Texts.T("For old games with Glide, DirectDraw or Direct3D up to 9. On rendering errors, first try the GeForce 9800 GT as virtual graphics card, with suitable video memory."),
+        ComponentKind.DgVoodoo => Texts.T("For old games with Glide, DirectDraw or Direct3D up to 9."),
         ComponentKind.Xidi => Texts.T("For Xbox controllers in games with DirectInput or WinMM. The usual settings suit most games."),
         ComponentKind.DxWnd => Texts.T("Runs old fullscreen games in a window and works around quirks. DxWnd has far more settings than these: they stand in the file, which its own program can also write."),
         ComponentKind.DxWrapper => Texts.T("For old games with DirectDraw or Direct3D up to 9, if dgVoodoo 2 does not help. With DDrawCompat, only the settings under “Compatibility” and “Log” take effect."),

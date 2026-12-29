@@ -177,6 +177,14 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!-- (the usual one indents what is below the heading) -->
+            <Style x:Key="Group" TargetType="GroupItem">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="GroupItem"><StackPanel><ContentPresenter /><ItemsPresenter /></StackPanel></ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <Style x:Key="LinkButton" TargetType="Button">
                 <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                 <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />

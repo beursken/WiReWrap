@@ -415,10 +415,9 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         catch (TaskCanceledException e) when (!stop.IsCancellationRequested) { throw NoAnswer(host, e); }
         if (r.IsSuccessStatusCode) return r;
         r.Dispose();
-        var cause = new HttpRequestException(null, null, r.StatusCode);
         throw new UserException(host == "GitHub" && r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests
             ? Texts.T("GitHub takes no more requests at the moment. Please try again in an hour.")
-            : Texts.F("{0} reports an error ({1}).", host, (int)r.StatusCode), cause);
+            : Texts.F("{0} reports an error ({1}).", host, (int)r.StatusCode), new HttpRequestException($"Status {(int)r.StatusCode}", null, r.StatusCode));
     }
 
     internal sealed record SfAnswer([property: JsonPropertyName("release")] SfRelease? Release);

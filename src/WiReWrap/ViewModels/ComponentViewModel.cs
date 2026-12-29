@@ -153,7 +153,7 @@ public sealed class ComponentViewModel : ObservableObject
             return;
         }
         finally { _main.Updates.Refresh(); }
-        _main.Tell((Texts.F("{0} {1} has been downloaded.", Name, Installed) + " " + _main.Updates.OutdatedText).TrimEnd());
+        _main.Tell(Texts.F("{0} {1} has been downloaded.", Name, Installed));
     }
 
     public void Refresh()

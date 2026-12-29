@@ -265,7 +265,7 @@ public sealed class GameViewModel : ObservableObject
     }
 
     public bool HasLost => State.Lost != Engines.None;
-    public string LostText => HasLost ? Texts.F("These files of WiReWrap are gone or were replaced: {0}. An update or a repair of the game can do that, or a virus scanner. Set it up again if you still want it; “Restore original” removes the rest.", string.Join(", ", Parts(State.LostFiles))) : "";
+    public string LostText => Texts.F("These files of WiReWrap are gone or were replaced: {0}. An update or a repair of the game can do that, or a virus scanner.", string.Join(", ", Parts(State.LostFiles)));
 
     public string Foreign => State.ForeignDsound is { } f && UseReal && !State.Lost.HasFlag(Engines.Real) ? Texts.F("The folder already contains another dsound.dll ({0}). It does not work as long as reAL is set up: it is backed up and put back when you restore the original.", Texts.T(f)) : "";
     public bool HasForeign => Foreign.Length > 0;
@@ -565,8 +565,7 @@ public sealed class GameViewModel : ObservableObject
             Recommended.Drop();
             ResetChoice();
         }
-        RaiseAll(nameof(Analysis), nameof(Reason), nameof(State), nameof(IsInstalled), nameof(Group), nameof(GroupOrder), nameof(BitsText), nameof(Status), nameof(HasLost), nameof(LostText), nameof(Foreign), nameof(HasForeign), nameof(Folder), nameof(CanUseOpenAl), nameof(HasLastRun), nameof(Is32Bit), nameof(CanUseWrappers), nameof(CanUseLargeAddress), nameof(HasLargeAddress), nameof(CanUseOneCore), nameof(Seen),
-            nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd), nameof(HasDxWrapper), nameof(HasChanges), nameof(HasNoChanges));
+        Raise("");
         Recommended.Refresh();
         await LookAsync();
     }

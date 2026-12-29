@@ -16,7 +16,7 @@
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
             <Button DockPanel.Dock="Right" VerticalAlignment="Center" Command="{Binding RemoveAll}" Margin="8,0,0,0" Visibility="{Binding HasInstalled, Converter={StaticResource Visible}}"
                     Content="{l:T 'Reset all'}" ToolTip="{l:T 'Brings back the original files in every game that is set up'}" />
-            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Style="{DynamicResource AccentButtonStyle}" Command="{Binding InstallAll}"
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Command="{Binding InstallAll}"
                     Content="{l:T 'Set up all'}" ToolTip="{l:T 'Sets up every game found as recommended'}" />
             <StackPanel>
                 <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Games'}" />
@@ -53,7 +53,7 @@
                 </Grid>
                 <Grid>
                     <ListBox ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             HorizontalContentAlignment="Stretch" AutomationProperties.Name="{l:T 'Games found'}">
+                             HorizontalContentAlignment="Stretch" Padding="4,0" AutomationProperties.Name="{l:T 'Games found'}">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource Item}">
                                 <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
@@ -61,10 +61,10 @@
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.GroupStyle>
-                            <GroupStyle>
+                            <GroupStyle ContainerStyle="{StaticResource Group}">
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" Style="{StaticResource SmallTitle}" Margin="8,12,0,4" />
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource SmallTitle}" Margin="12,12,0,4" />
                                     </DataTemplate>
                                 </GroupStyle.HeaderTemplate>
                             </GroupStyle>
@@ -149,7 +149,7 @@
                                     <TextBlock Text="{Binding State}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding State}" Visibility="{Binding HasState, Converter={StaticResource Visible}}" />
                                     <WrapPanel Margin="0,8,0,0">
                                         <Button Command="{Binding Take}" Content="{l:T 'Take over recommendation'}" Margin="0,0,12,0" Visibility="{Binding CanTake, Converter={StaticResource Visible}}" />
-                                        <Button Style="{StaticResource LinkButton}" Command="{Binding OpenSource}" Content="{l:T 'Open source'}" VerticalAlignment="Center" Visibility="{Binding HasSource, Converter={StaticResource Visible}}" />
+                                        <Button Style="{StaticResource LinkButton}" Command="{Binding OpenSource}" Content="{l:T 'Show source'}" VerticalAlignment="Center" Visibility="{Binding HasSource, Converter={StaticResource Visible}}" />
                                     </WrapPanel>
                                 </StackPanel>
                             </ContentControl>
@@ -163,7 +163,7 @@
                                     <CheckBox IsChecked="{Binding UseOneCore}" IsEnabled="{Binding CanUseOneCore}" Content="{l:T 'Run the game on one processor core'}"
                                               ToolTip="{l:T 'For games from before about 2005 that crash, stutter or run too fast on several cores. Newer games become slower.'}" />
                                     <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0"
-                                               Text="{l:T 'Both are marks in the program file and need no wrapper; “Restore original” undoes them exactly. Not for games with copy protection or anti-cheat: they may then not start.'}" />
+                                               Text="{l:T 'Both only change marks in the program file. Not for games with copy protection or anti-cheat: they may then not start.'}" />
                             </StackPanel>
                             <TextBlock Style="{StaticResource Subtle}" Text="{Binding Reason}" Margin="0,0,0,8" />
                             <CheckBox IsChecked="{Binding UseReal}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'reAL for DirectSound3D and EAX 1 to 4'}" />
@@ -272,12 +272,15 @@
                             </StackPanel>
 
                             <Separator Margin="0,16,0,12" />
-                            <Button Style="{StaticResource LinkButton}" Command="{Binding RealSettings}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'reAL options for this game'}" />
-                            <Button Style="{StaticResource LinkButton}" Command="{Binding AlsoftSettings}" IsEnabled="{Binding CanUseOpenAl}" Content="{l:T 'OpenAL Soft options for this game'}" />
-                            <Button Style="{StaticResource LinkButton}" Command="{Binding DgVoodooSettings}" Content="{l:T 'dgVoodoo 2 options for this game'}" Visibility="{Binding HasDgVoodoo, Converter={StaticResource Visible}}" />
-                            <Button Style="{StaticResource LinkButton}" Command="{Binding XidiSettings}" Content="{l:T 'Xidi options for this game'}" Visibility="{Binding HasXidi, Converter={StaticResource Visible}}" />
-                            <Button Style="{StaticResource LinkButton}" Command="{Binding DxWndSettings}" Content="{l:T 'DxWnd options for this game'}" Visibility="{Binding HasDxWnd, Converter={StaticResource Visible}}" />
-                            <Button Style="{StaticResource LinkButton}" Command="{Binding DxWrapperSettings}" Content="{l:T 'dxwrapper options for this game'}" Visibility="{Binding HasDxWrapper, Converter={StaticResource Visible}}" />
+                            <TextBlock Text="{l:T 'Options for this game'}" Style="{StaticResource SmallTitle}" />
+                            <WrapPanel Margin="0,4,0,12">
+                                <Button Style="{StaticResource LinkButton}" Command="{Binding RealSettings}" Content="reAL" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" IsEnabled="{Binding Is32Bit}" />
+                                <Button Style="{StaticResource LinkButton}" Command="{Binding AlsoftSettings}" Content="OpenAL Soft" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" IsEnabled="{Binding CanUseOpenAl}" />
+                                <Button Style="{StaticResource LinkButton}" Command="{Binding DgVoodooSettings}" Content="dgVoodoo 2" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" Visibility="{Binding HasDgVoodoo, Converter={StaticResource Visible}}" />
+                                <Button Style="{StaticResource LinkButton}" Command="{Binding XidiSettings}" Content="Xidi" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" Visibility="{Binding HasXidi, Converter={StaticResource Visible}}" />
+                                <Button Style="{StaticResource LinkButton}" Command="{Binding DxWndSettings}" Content="DxWnd" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" Visibility="{Binding HasDxWnd, Converter={StaticResource Visible}}" />
+                                <Button Style="{StaticResource LinkButton}" Command="{Binding DxWrapperSettings}" Content="dxwrapper" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" Visibility="{Binding HasDxWrapper, Converter={StaticResource Visible}}" />
+                            </WrapPanel>
                             <Button Style="{StaticResource LinkButton}" Command="{Binding OpenFolder}" Content="{l:T 'Open folder'}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding OpenWiki}" Content="{l:T 'Look up on PCGamingWiki'}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Save}" Content="{l:T 'Save this configuration'}" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}" />

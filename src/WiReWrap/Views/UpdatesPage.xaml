@@ -48,7 +48,7 @@
                             <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                                 <StackPanel>
                                     <DockPanel>
-                                        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Download}" Content="{Binding ButtonText}" AutomationProperties.HelpText="{Binding Name}" Style="{DynamicResource AccentButtonStyle}"
+                                        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Download}" Content="{Binding ButtonText}" AutomationProperties.HelpText="{Binding Name}"
                                                 Visibility="{Binding CanDownload, Converter={StaticResource Visible}}" />
                                         <StackPanel>
                                             <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" />
@@ -71,7 +71,7 @@
                 <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{Binding Runtime}">
                     <StackPanel>
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Install}" Content="{l:T 'Download and install'}" Style="{DynamicResource AccentButtonStyle}"
+                            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Install}" Content="{l:T 'Download and install'}"
                                     Visibility="{Binding IsMissing, Converter={StaticResource Visible}}" />
                             <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Install}" Content="{l:T 'Update'}" Visibility="{Binding IsComplete, Converter={StaticResource Visible}}" />
                             <StackPanel>
