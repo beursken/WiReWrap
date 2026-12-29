@@ -36,10 +36,7 @@ public sealed class FixesViewModel : ObservableObject
     }
 
     public IReadOnlyList<FixViewModel> Rows { get; private set; } = [];
-    public string Heading => Rows.Count == 0 ? Texts.T("The game’s own settings") : Texts.F("The game’s own settings ({0})", Rows.Count);
-
-    private bool _isOpen;
-    public bool IsOpen { get => _isOpen; set => Set(ref _isOpen, value); }
+    public string Heading => Rows.Count == 0 ? Texts.T("Settings") : Texts.F("Settings ({0})", Rows.Count);
 
     /// <summary>What was carried out for this program file.</summary>
     public IReadOnlyList<AppliedFix> Applied => [.. _main.Settings.Fixes.Where(IsHere)];
@@ -130,7 +127,6 @@ public sealed class FixesViewModel : ObservableObject
             var found = all.Zip(looks, (f, l) => (f, l, IsOwn: own.Contains(f), Applied: applied.FirstOrDefault(a => a.Fix.IsSamePlace(f) && a.Fix.Value == f.Value))).ToList();
             if (found.SequenceEqual(_found)) return;
             _found = found;
-            IsOpen |= Rows.Count == 0 && applied.Count > 0;
             Rows = [.. found.Select(r => new FixViewModel(this, r.f, r.l, r.IsOwn, r.Applied))];
             foreach (var gone in _wanted.Keys.Except(all).ToList()) _wanted.Remove(gone);
             Refresh();
@@ -159,7 +155,6 @@ public sealed class FixesViewModel : ObservableObject
     public void Tick(IEnumerable<GameFix> fixes)
     {
         foreach (var r in Rows.Where(r => fixes.Contains(r.Fix) && r.CanChange).ToList()) Want(r, true);
-        IsOpen |= HasChanges;
     }
 
     public void Drop() => _wanted.Clear();

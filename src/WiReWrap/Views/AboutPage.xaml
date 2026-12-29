@@ -14,7 +14,7 @@
             <TextBlock Style="{StaticResource Prose}" Text="{l:T 'Since Windows Vista, older games no longer have access to 3D sound and EAX through DirectSound. WiReWrap puts a free replacement DLL into the game’s folder that computes both itself. Output goes through WASAPI and therefore through any device Windows knows, including Realtek chips on the mainboard.'}" />
 
             <TextBlock Style="{StaticResource H}" Text="{l:T 'If you hear no difference'}" />
-            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'Many games need EAX or “3D hardware” turned on in their audio options. Start the game from the page “Games” and play a moment: “Last run” there says whether the sound came through and whether the game used EAX.'}" />
+            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'Many games need EAX or “3D hardware” turned on in their audio options. Start the game from the page “Games” and play a moment: “Last run” under “Logs” then says whether the sound came through and whether the game used EAX.'}" />
 
             <TextBlock Style="{StaticResource H}" Text="{l:T 'If something does not work'}" />
             <TextBlock Style="{StaticResource Prose}" Text="{l:T 'A report collects versions, settings and logs in a text file for a bug report. Nothing is sent. For trouble with one game, create it on the page of that game.'}" />

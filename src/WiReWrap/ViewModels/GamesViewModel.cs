@@ -10,6 +10,8 @@ using WiReWrap.Core;
 
 namespace WiReWrap.ViewModels;
 
+public enum GamePart { SetUp, Settings, Logs }
+
 public sealed class GamesViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
@@ -61,6 +63,10 @@ public sealed class GamesViewModel : ObservableObject
 
     private string _filter = "";
     public string Filter { get => _filter; set { if (Set(ref _filter, value)) View.Refresh(); } }
+
+    private GamePart _part;
+    /// <summary>Which part of the selected game is shown. It stays the same from game to game.</summary>
+    public GamePart Part { get => _part; set => Set(ref _part, value); }
 
     private GameViewModel? _selected;
     public GameViewModel? Selected { get => _selected; set { Set(ref _selected, value); Raise(nameof(HasSelection)); value?.LookAsync().Go(); } }

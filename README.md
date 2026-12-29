@@ -61,14 +61,14 @@ For some games WiReWrap turns EAX on itself, if their settings file already has 
 the first start): many Unreal Engine 1 and 2 games, Doom 3, Quake 4, Prey, Jedi Outcast and Jedi Academy, Knights of the
 Old Republic 1 and 2, Battle for Middle-earth, S.T.A.L.K.E.R., Spider-Man 2 and The Matrix: Path of Neo.
 
-“The game’s own settings” on the page of a game changes single values in its settings files and its part of the registry:
+The page of a game has three parts: “Set up”, “Settings” and “Logs”. “Settings” changes single values in its settings files and its part of the registry:
 recommended ones from the list, and entries of your own with a description. You see the old and the new value and tick what
 you want; “Restore original” puts back what stood there, except where the game or you have changed it since. Possible are
 settings files (`.ini`, `.cfg`, `.conf`, `.ltx`, `.txt`) in the folder of the game, Documents or AppData, and keys of games
 under `HKCU\Software` and `HKLM\SOFTWARE`. “Save this configuration” writes all of it into a file to pass on. A file from
 somebody else can change nothing that does not seem to belong to the game.
 
-“Last run” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft, also the one in DSOAL, then write a log, for that start
+“Last run” under “Logs” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft, also the one in DSOAL, then write a log, for that start
 only. A launcher that starts the game anew can prevent it.
 
 You can also drag program files, shortcuts and folders into the window.

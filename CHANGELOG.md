@@ -36,6 +36,7 @@ First version.
 - A package without a checksum on GitHub is downloaded only after asking
 - “Restore all” brings back the original files and settings in every game that is set up
 - Programs, shortcuts and folders can be dragged into the window
+- The page of a game has three parts: setting it up, its settings, and its logs with what the last run has shown
 - Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request
 - Sets up dxwrapper, with its main options, as another way for games with DirectDraw or Direct3D up to 9; only after asking
 - Recommended configurations for 87 games, with their source; configurations can be saved, passed on and loaded

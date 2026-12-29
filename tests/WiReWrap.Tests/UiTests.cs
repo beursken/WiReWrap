@@ -54,16 +54,23 @@ public class UiTests(Ui ui)
         main.Language = main.Languages.First(l => l.Code == language);
         var (game, _) = await AddGameAsync(main, t);
         await game.Fixes.PutAsync(null, Ini("x", "5"));
+        File.WriteAllText(t[@"Game\game.log"], "a line");
+        await game.LookAsync();
+        game.ShowLog.Execute(game.Logs[0]);
         foreach (var page in Enum.GetValues<Page>())
         {
             main.ShownPage = page;
-            await Ui.ShownAsync();
-            foreach (var x in Ui.All<Expander>(window)) x.IsExpanded = true;
-            await Ui.ShownAsync();
-            var controls = Ui.All<Control>(window).Where(c => c.IsVisible && c is ButtonBase or TextBox or ComboBox or ListBox && (c.TemplatedParent is null or ContentPresenter)).ToList();
-            Assert.NotEmpty(controls);
-            // (the sign on a button is no name)
-            Assert.All(controls, c => Assert.True(UIElementAutomationPeer.CreatePeerForElement(c).GetName().Any(char.IsLetterOrDigit), $"{page}: {c}"));
+            foreach (var part in page == Page.Games ? Enum.GetValues<GamePart>() : [default])
+            {
+                main.Games.Part = part;
+                await Ui.ShownAsync();
+                foreach (var x in Ui.All<Expander>(window)) x.IsExpanded = true;
+                await Ui.ShownAsync();
+                var controls = Ui.All<Control>(window).Where(c => c.IsVisible && c is ButtonBase or TextBox or ComboBox or ListBox or TabItem && (c.TemplatedParent is null or ContentPresenter)).ToList();
+                Assert.NotEmpty(controls);
+                // (the sign on a button is no name)
+                Assert.All(controls, c => Assert.True(UIElementAutomationPeer.CreatePeerForElement(c).GetName().Any(char.IsLetterOrDigit), $"{page}, {part}: {c}"));
+            }
         }
     });
 
@@ -72,7 +79,7 @@ public class UiTests(Ui ui)
     {
         var (game, file) = await AddGameAsync(main, t);
         await game.Fixes.PutAsync(null, Ini("x", "5"));
-        game.Fixes.IsOpen = true;
+        main.Games.Part = GamePart.Settings;
         await Ui.ShownAsync();
         var note = Ui.All<TextBox>(window).Single(b => b.IsVisible && b.AcceptsReturn && !b.IsReadOnly);
         note.Text = "half a no";
@@ -86,9 +93,28 @@ public class UiTests(Ui ui)
         await Ui.ShownAsync();
         Assert.Contains("3 → 5", game.Fixes.Rows[0].Details);
         Assert.Equal("half a no", note.Text);
+        // (and when its window comes to the front)
+        await game.RefreshAsync();
+        await Ui.ShownAsync();
+        Assert.Equal("half a no", note.Text);
 
         note.GetBindingExpression(TextBox.TextProperty).UpdateSource();
         Assert.Equal("half a no", game.Fixes.Note);
+    });
+
+    [Fact]
+    public Task ANoteIsKeptWhenAnotherPartIsShown() => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, _) = await AddGameAsync(main, t);
+        main.Games.Part = GamePart.Settings;
+        await Ui.ShownAsync();
+        var note = Ui.All<TextBox>(window).Single(b => b.IsVisible && b.AcceptsReturn);
+        note.Focus();
+        note.Text = "a note";
+        // (as with Ctrl+Tab: the field goes without having been left)
+        main.Games.Part = GamePart.Logs;
+        await Ui.ShownAsync();
+        Assert.Equal("a note", game.Fixes.Note);
     });
 
     [Fact]

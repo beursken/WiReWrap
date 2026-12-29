@@ -42,14 +42,14 @@ die Variante `standalone` läuft für sich. Die Sprache (Deutsch, Englisch, Fran
 1. „Spiele“ zeigt, was gefunden wurde: Steam, GOG, Epic, Ubisoft Connect, die Registrierung und übliche Spieleordner.
 2. Spiel auswählen, „Einrichten“.
 3. Im Spiel EAX oder „3D-Hardware“ einschalten.
-4. Das Spiel aus WiReWrap heraus starten. „Letzter Spielstart“ zeigt danach, ob es EAX wirklich verwendet hat.
+4. Das Spiel aus WiReWrap heraus starten. „Protokolle“ zeigt danach unter „Letzter Spielstart“, ob es EAX wirklich verwendet hat.
    Startet ein Launcher das Spiel neu, kann das Protokoll fehlen.
 
 Bei einigen Spielen schaltet WiReWrap EAX selbst ein, wenn der Eintrag in ihrer Einstellungsdatei schon steht (meist
 nach dem ersten Start): bei vielen Spielen mit Unreal Engine 1 und 2, Doom 3, Quake 4, Prey, Jedi Outcast und Jedi
 Academy, Knights of the Old Republic 1 und 2, Schlacht um Mittelerde, S.T.A.L.K.E.R., Spider-Man 2 und Path of Neo.
 
-„Einstellungen des Spiels selbst“ ändert beim jeweiligen Spiel einzelne Werte in seinen Einstellungsdateien und seinem Teil
+Die Seite eines Spiels hat drei Bereiche: „Einrichten“, „Einstellungen“ und „Protokolle“. „Einstellungen“ ändert beim jeweiligen Spiel einzelne Werte in seinen Einstellungsdateien und seinem Teil
 der Registrierung: empfohlene aus der Liste und eigene Einträge mit Beschreibung. Du siehst den alten und den neuen Wert und
 kreuzt an, was du möchtest. „Original wiederherstellen“ setzt den früheren Wert zurück, außer das Spiel oder du habt ihn
 seitdem geändert. Möglich sind Einstellungsdateien (`.ini`, `.cfg`, `.conf`, `.ltx`, `.txt`) im Ordner des Spiels, unter

@@ -187,6 +187,47 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!-- the parts of a card, like the selector bar of Windows 11: the names in a row, a stroke under the shown one -->
+            <Style x:Key="Parts" TargetType="TabControl">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabControl">
+                            <DockPanel KeyboardNavigation.TabNavigation="Local">
+                                <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="8,0">
+                                    <WrapPanel IsItemsHost="True" KeyboardNavigation.TabIndex="1" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                </Border>
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local" />
+                            </DockPanel>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="Part" TargetType="TabItem">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="FocusVisualStyle" Value="{StaticResource ItemFocus}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabItem">
+                            <Border x:Name="B" Background="Transparent" CornerRadius="4" Margin="0,0,0,1">
+                                <Grid>
+                                    <ContentPresenter x:Name="Name" ContentSource="Header" Margin="8,8,8,10" />
+                                    <Rectangle x:Name="Mark" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="8,0" VerticalAlignment="Bottom" Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden" />
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger SourceName="B" Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" /></Trigger>
+                                <Trigger Property="IsSelected" Value="False"><Setter TargetName="Name" Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" /></Trigger>
+                                <Trigger Property="IsSelected" Value="True"><Setter TargetName="Mark" Property="Visibility" Value="Visible" /></Trigger>
+                                <DataTrigger Binding="{Binding (SystemParameters.HighContrast)}" Value="True">
+                                    <Setter TargetName="B" Property="Background" Value="Transparent" />
+                                    <Setter TargetName="Name" Property="TextElement.Foreground" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" />
+                                    <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}" />
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <!-- (the usual one indents what is below the heading) -->
             <Style x:Key="Group" TargetType="GroupItem">
                 <Setter Property="Template">

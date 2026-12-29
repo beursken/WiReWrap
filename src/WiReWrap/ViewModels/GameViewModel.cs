@@ -129,7 +129,7 @@ public sealed class GameViewModel : ObservableObject
             if (id != _look) return;
             if (logs.SequenceEqual(Logs)) return;
             Logs = logs;
-            RaiseAll(nameof(Logs), nameof(HasLogs), nameof(LogsText), nameof(HasOwnLogs));
+            RaiseAll(nameof(Logs), nameof(HasLogs), nameof(HasNoLogs), nameof(LogsText), nameof(HasOwnLogs));
             await ShowLogAsync(logs.Any(l => l.Log.File == ShownLog) ? ShownLog : null);
         }
         finally { _looking--; }
@@ -142,7 +142,8 @@ public sealed class GameViewModel : ObservableObject
     public bool HasLogs => Logs.Count > 0;
     /// <summary>Whether there are logs of what was set up here: only those go all at once.</summary>
     public bool HasOwnLogs => Logs.Count(l => l.Log.Source is not null) > 1;
-    public string LogsText => Texts.F("Logs ({0})", Logs.Count);
+    public string LogsText => HasLogs ? Texts.F("Logs ({0})", Logs.Count) : Texts.T("Logs");
+    public bool HasNoLogs => !HasLogs && !HasLastRun;
     public string? ShownLog { get; private set; }
     public string? ShownLogName => Path.GetFileName(ShownLog);
     public string LogText { get; private set; } = "";
@@ -200,7 +201,7 @@ public sealed class GameViewModel : ObservableObject
                 SoundState.Eax => Texts.F("{0}: the game has used EAX ({1:g}).", name, c.When),
                 SoundState.A3d => Texts.F("{0}: the game has used A3D ({1:g}).", name, c.When),
                 // (the note says why, or what to do for it)
-                SoundState.Plain when _game.Info?.Note?.Contains("EAX") == true => Texts.F("{0} played the sound, but the game has not used EAX ({1:g}). See the note above.", name, c.When),
+                SoundState.Plain when _game.Info?.Note?.Contains("EAX") == true => Texts.F("{0} played the sound, but the game has not used EAX ({1:g}). See the note under “Set up”.", name, c.When),
                 SoundState.Plain => Texts.F("{0} played the sound, but the game has not used EAX ({1:g}). Is EAX turned on in its audio options?", name, c.When),
                 SoundState.DeviceFailed => Texts.F("{0} could not open the sound device ({1:g}).", name, c.When),
                 _ => Texts.F("{0} was loaded, but the game has not opened any sound ({1:g}).", name, c.When),
@@ -670,7 +671,12 @@ public sealed class GameViewModel : ObservableObject
                 }
             }
         }))) _started = null;
-        if (game is not null) WatchAsync(game, start).Go();
+        if (game is not null)
+        {
+            WatchAsync(game, start).Go();
+            // (what came of it is what counts when the user comes back)
+            if (HasLastRun) _main.Games.Part = GamePart.Logs;
+        }
         await LookAsync();
     }
 }

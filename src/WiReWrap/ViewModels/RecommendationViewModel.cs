@@ -53,7 +53,7 @@ public sealed class RecommendationViewModel : ObservableObject
     private bool _isFollowed;
     public bool CanTake => !IsPlanned && (Engines != Engines.None && !_isFollowed || _game.Fixes.CanTake(Fixes));
     private bool IsAllThere => (Engines != Engines.None || Fixes.Count > 0) && (Engines == Engines.None || _isFollowed) && (Fixes.Count == 0 || _game.Fixes.AreInPlace(Fixes));
-    public string State => IsPlanned ? Texts.T("Ticked below. Nothing is changed until you set up the game.") : IsAllThere ? Texts.T("The game is set up this way.") : "";
+    public string State => IsPlanned ? Texts.T("Ticked. Nothing is changed until you set up the game.") : IsAllThere ? Texts.T("The game is set up this way.") : "";
     public bool HasState => State.Length > 0;
 
     /// <summary>Taken over into the choice, but not carried out yet.</summary>
