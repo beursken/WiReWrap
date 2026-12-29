@@ -134,9 +134,12 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     }
 
     /// <summary>The newest version of WiReWrap itself, in the variant that is running.</summary>
-    public async Task<Release> GetLatestAsync(AppBuild app, CancellationToken stop = default)
+    /// <returns>Null as long as no version is published.</returns>
+    public async Task<Release?> GetLatestAsync(AppBuild app, CancellationToken stop = default)
     {
-        var gh = await AskGitHubAsync(app.Repository, stop);
+        GhRelease gh;
+        try { gh = await AskGitHubAsync(app.Repository, stop); }
+        catch (UserException e) when (e.InnerException is HttpRequestException { StatusCode: HttpStatusCode.NotFound }) { return null; }
         return Pick(app.Repository, a => a.Equals(app.AssetOf(gh.Tag.TrimStart('v')), StringComparison.OrdinalIgnoreCase), gh);
     }
 
@@ -412,9 +415,10 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         catch (TaskCanceledException e) when (!stop.IsCancellationRequested) { throw NoAnswer(host, e); }
         if (r.IsSuccessStatusCode) return r;
         r.Dispose();
+        var cause = new HttpRequestException(null, null, r.StatusCode);
         throw new UserException(host == "GitHub" && r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests
             ? Texts.T("GitHub takes no more requests at the moment. Please try again in an hour.")
-            : Texts.F("{0} reports an error ({1}).", host, (int)r.StatusCode));
+            : Texts.F("{0} reports an error ({1}).", host, (int)r.StatusCode), cause);
     }
 
     internal sealed record SfAnswer([property: JsonPropertyName("release")] SfRelease? Release);

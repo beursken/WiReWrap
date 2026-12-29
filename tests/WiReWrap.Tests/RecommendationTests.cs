@@ -14,7 +14,7 @@ public class RecommendationTests
     [Fact]
     public void EveryEntryOfTheListIsUsable()
     {
-        Assert.True(Recommendation.All.Count >= 20);
+        Assert.True(Recommendation.All.Count >= 75);
         foreach (var r in Recommendation.All)
         {
             Assert.StartsWith("https://", r.Source);
@@ -25,6 +25,14 @@ public class RecommendationTests
             var e = r.EnginesFor(Game(), Engines.None);
             Assert.Equal(e, Recommendation.Merge(Engines.None, e));
         }
+    }
+
+    [Fact]
+    public void EveryEntryIsForAGameOfTheList()
+    {
+        var games = GameDatabase.LoadEmbedded();
+        // (Emperor has no EAX and is therefore not in the list; its entry is found by title)
+        Assert.All(Recommendation.All.Where(r => !r.Name.StartsWith("Emperor", StringComparison.Ordinal)), r => Assert.NotNull(games.Match(r.Name)));
     }
 
     [Theory]

@@ -45,6 +45,12 @@ public sealed class GamesViewModel : ObservableObject
         timer.Start();
     }
 
+    /// <summary>A store may have updated or repaired the shown game while another window was in front.</summary>
+    public void LookForUpdate()
+    {
+        if (Selected is { Job.IsIdle: true } g && !_main.IsWriting) g.RefreshAsync().Go();
+    }
+
     private async void LookAgain()
     {
         if (_main.ShownPage != Page.Games || Selected is not { IsLooking: false } g || System.Windows.Application.Current.MainWindow is { WindowState: System.Windows.WindowState.Minimized }) return;

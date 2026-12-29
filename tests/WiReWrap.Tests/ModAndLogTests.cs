@@ -47,9 +47,9 @@ public class ModTests
         Loader(t, @"g\dsound.dll");
         // reAL's winmm.dll needs reAL as dsound.dll itself
         Installer.Apply(new InstallRequest(exe, real, winmm, null));
-        Assert.Equal(["dsound.dll", "dsound.dll.reAL-backup", "game.exe", "winmm.dll"], t.Names("g"));
+        Assert.Equal(["dsound.dll", "dsound.dll.reAL-backup", "game.exe", "winmm.dll", "WiReWrap.json"], t.Names("g"));
         Installer.Apply(new InstallRequest(exe, real, null, null));
-        Assert.Equal(["dsound.dll", "dsoundHooked.dll", "game.exe"], t.Names("g"));
+        Assert.Equal(["dsound.dll", "dsoundHooked.dll", "game.exe", "WiReWrap.json"], t.Names("g"));
         Assert.True(ModLoader.Is(t[@"g\dsound.dll"]));
     }
 

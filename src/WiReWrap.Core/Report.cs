@@ -47,6 +47,7 @@ public static partial class Report
             Line("Recognised", $"graphics {a.Graphics}, input {a.Input}, OpenGL {a.OpenGl}, 4 GB {a.LargeAddress}, one core {a.OneCore}");
             Line("Recommended", a.Recommended);
             Line("Set up", s.Engines);
+            if (s.Lost != Engines.None) Line("Gone or replaced", $"{s.Lost} ({s.LostFiles})");
             Line("Folder can be written to", Installer.CanWrite(dir));
 
             Head("DLLs in the game's folder");

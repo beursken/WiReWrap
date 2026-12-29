@@ -27,6 +27,7 @@ public partial class MainWindow
         base.OnActivated(e);
         TextScale.Current.Refresh();
         FitText();
+        (DataContext as MainViewModel)?.Games.LookForUpdate();
     }
 
     protected override void OnDragOver(DragEventArgs e)

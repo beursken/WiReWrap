@@ -107,7 +107,7 @@ public sealed class UpdatesViewModel : ObservableObject
     public string OutdatedText => Outdated.Count() is var n and > 0 ? Texts.N(n, "{0} game still uses an older version.", "{0} games still use an older version.") : "";
     public bool HasOutdated => Outdated.Any();
 
-    public Task UpdateGamesAsync() => _main.Games.ApplyManyAsync(Outdated.Select(g => (g, g.State.Engines)).ToList(), GamesJob, n => Texts.N(n, "{0} game updated.", "{0} games updated."));
+    public Task UpdateGamesAsync() => _main.Games.ApplyManyAsync(Outdated.Select(g => (g, g.State.Wanted)).ToList(), GamesJob, n => Texts.N(n, "{0} game updated.", "{0} games updated."));
 
     public void Refresh()
     {

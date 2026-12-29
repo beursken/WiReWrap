@@ -112,6 +112,12 @@
                                         <Button Command="{Binding Undo}" Content="{l:T 'Undo the last change'}" Margin="0,8,0,0" Visibility="{Binding CanUndo, Converter={StaticResource Visible}}" />
                                     </StackPanel>
                                 </ContentControl>
+                                <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding HasLost, Converter={StaticResource Visible}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding LostText}" TextWrapping="Wrap" />
+                                        <Button Command="{Binding Repair}" Content="{l:T 'Set up again'}" Margin="0,8,0,0" />
+                                    </StackPanel>
+                                </ContentControl>
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding IsLocked, Converter={StaticResource Visible}}">
                                     <TextBlock TextWrapping="Wrap" Text="{l:T 'The folder of this game is write-protected. DxWnd has to create a file there first and probably stays without effect. It helps to install the game outside “Program Files”.'}" />
                                 </ContentControl>
@@ -197,10 +203,14 @@
 
                             <!-- (one main button: what is ticked but not carried out goes before starting the game) -->
                             <WrapPanel Margin="0,8,0,0">
-                                <Button Command="{Binding Start}" Content="{l:T 'Start game'}" Style="{DynamicResource AccentButtonStyle}" Margin="0,8,8,0" Visibility="{Binding HasNoChanges, Converter={StaticResource Visible}}" />
-                                <Button Command="{Binding Start}" Content="{l:T 'Start game'}" Margin="0,8,8,0" Visibility="{Binding HasChanges, Converter={StaticResource Visible}}" />
-                                <Button Command="{Binding Apply}" Content="{Binding ApplyText}" Style="{DynamicResource AccentButtonStyle}" Margin="0,8,8,0" />
-                                <Button Command="{Binding Remove}" Content="{l:T 'Restore original'}" Margin="0,8,0,0" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}"
+                                <WrapPanel.Resources>
+                                    <!-- (a little narrower than usual, so that all three fit in one row in German) -->
+                                    <Thickness x:Key="Narrow">9,5,9,6</Thickness>
+                                </WrapPanel.Resources>
+                                <Button Padding="{StaticResource Narrow}" Command="{Binding Start}" Content="{l:T 'Start game'}" Style="{DynamicResource AccentButtonStyle}" Margin="0,8,8,0" Visibility="{Binding HasNoChanges, Converter={StaticResource Visible}}" />
+                                <Button Padding="{StaticResource Narrow}" Command="{Binding Start}" Content="{l:T 'Start game'}" Margin="0,8,8,0" Visibility="{Binding HasChanges, Converter={StaticResource Visible}}" />
+                                <Button Padding="{StaticResource Narrow}" Command="{Binding Apply}" Content="{Binding ApplyText}" Style="{DynamicResource AccentButtonStyle}" Margin="0,8,8,0" />
+                                <Button Padding="{StaticResource Narrow}" Command="{Binding Remove}" Content="{l:T 'Restore original'}" Margin="0,8,0,0" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}"
                                         ToolTip="{l:T 'Takes out everything that WiReWrap has set up here and brings back the original files. The game itself stays installed.'}" />
                             </WrapPanel>
 

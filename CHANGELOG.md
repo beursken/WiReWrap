@@ -19,6 +19,7 @@ First version.
 - Downloads a project, in its current version, only once it is set up for a game; nothing is bundled
 - Uses packages or unpacked folders of the projects that you already have, after comparing them with the project's checksums
 - Update check once a day for the projects in use and for WiReWrap itself, which can replace and restart itself
+- Notices when an update or a repair of a game, or a virus scanner, has replaced or removed its files, and offers to set the game up again
 - Offers to undo the last change if a game ends right after its start
 - Report for bug reports, without folders, user name or computer name
 - “Restore original” also deletes the settings files made by WiReWrap, if wanted
@@ -36,7 +37,7 @@ First version.
 - Programs, shortcuts and folders can be dragged into the window
 - Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request
 - Sets up dxwrapper, with its main options, as another way for games with DirectDraw or Direct3D up to 9; only after asking
-- Recommended configurations for 22 games, with their source; configurations can be saved, passed on and loaded
+- Recommended configurations for 82 games, with their source; configurations can be saved, passed on and loaded
 - Runs a 32-bit game on one processor core by a mark in its program file, without a wrapper
 - Works together with mods: behind Ultimate ASI Loader, and Xidi loads the DirectInput DLL it replaces
 - Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`)

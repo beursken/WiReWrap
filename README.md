@@ -90,6 +90,9 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 | A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw` and `dxwrapper.ini` next to its program file |
 | Backups | `*.reAL-backup` and `*.WiReWrap-backup` in the game's folder |
 
+If an update or a repair of a game has replaced these files, or a virus scanner has removed them, the game's page says
+so. "Set up again" puts them back and backs up the game's new files.
+
 The environment variable `WIREWRAP_HOME` moves everything that does not belong to a game into a folder of its own.
 
 ## Antivirus and winmm.dll

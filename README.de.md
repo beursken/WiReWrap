@@ -54,6 +54,9 @@ Academy, Knights of the Old Republic 1 und 2, Schlacht um Mittelerde, S.T.A.L.K.
 WiReWrap für das Spiel angelegt hat. Eigene DLLs des Spiels bleiben als
 `*.reAL-backup` oder `*.WiReWrap-backup` daneben liegen, solange etwas eingerichtet ist.
 
+Hat ein Update oder eine Reparatur des Spiels die Dateien ersetzt, oder ein Virenscanner sie entfernt, dann steht das
+oben beim Spiel. „Erneut einrichten“ setzt sie wieder ein und sichert dabei die neuen Dateien des Spiels.
+
 „Alle zurücksetzen“ macht das für alle eingerichteten Spiele auf einmal, zum Beispiel bevor du WiReWrap löschst.
 Programmdateien, Verknüpfungen und Ordner lassen sich auch ins Fenster ziehen.
 

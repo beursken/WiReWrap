@@ -32,6 +32,10 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     public string ForeignWrappers { get; init; } = "";
     /// <summary>Names under which a mod loader is there that lets a wrapper work behind it, separated by "|".</summary>
     public string Loaders { get; init; } = "";
+    /// <summary>What WiReWrap has set up, but whose files are gone or replaced: by an update of the game, say, or a virus scanner.</summary>
+    public Engines Lost { get; init; }
+    /// <summary>The names of these files, separated by "|".</summary>
+    public string LostFiles { get; init; } = "";
     /// <summary>Whether ReShade is there as one of the old graphics DLLs.</summary>
     public bool ReShade { get; init; }
 
@@ -49,6 +53,8 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     };
 
     public Engines Engines => Wrappers | (RealVersion is null ? 0 : Engines.Real) | (Winmm ? Engines.RealWinmm : 0) | (OpenAlSoftVersion is null ? 0 : Engines.OpenAlSoft);
+    /// <summary>How the user has set up the game, whatever has become of it since.</summary>
+    public Engines Wanted => Engines | Lost;
 }
 
 /// <summary>
@@ -60,6 +66,8 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
 public static class Installer
 {
     public const string ManifestName = "WiReWrap.json";
+    // (reAL's files are known by their marks; only that they were put here has to be noted)
+    private const string RealNote = "reAL";
     private const string RealBackup = ".reAL-backup", AlBackup = ".WiReWrap-backup";
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -74,6 +82,8 @@ public static class Installer
     private sealed record Slot(string Path, string Backup, SourceFile? Source, Func<string, bool> IsOurs, WrapperFile? Wrapper = null)
     {
         public byte[]? Data { get; set; }
+        /// <summary>WiReWrap has put a file here before. If there is another one now, that one is newer than the backup.</summary>
+        public bool WasPut { get; set; }
         public string Name => System.IO.Path.GetFileName(Path);
     }
 
@@ -84,17 +94,29 @@ public static class Installer
         var inPlace = FileMarks.RealVersion(ds);
         var real = inPlace ?? FileMarks.RealVersion(Path.Combine(dir, ModLoader.HookedName(ds)));
         var loaders = ModLoader.Names.Where(n => HasLoader(Path.Combine(dir, n), n == "dsound.dll" ? RealBackup : AlBackup)).ToList();
-        var ours = (ReadManifest(dir) ?? []).Where(e => IsHash(Path.Combine(dir, e.Key), e.Value.Sha256)).ToList();
+        var manifest = ReadManifest(dir) ?? [];
+        var ours = manifest.Where(e => IsHash(Path.Combine(dir, e.Key), e.Value.Sha256)).ToList();
+        var lost = manifest.Except(ours).Where(e => e.Key != RealNote && e.Value.Engine != Engines.None && ((e.Value.Engine & Engines.Marks) == 0 || IsProgram(e.Key))).Select(e => (Name: e.Key, e.Value.Engine)).ToList();
+        if (manifest.TryGetValue(RealNote, out var note))
+        {
+            if (real is null) lost.Add(("dsound.dll", Engines.Real));
+            if (note.Engine.HasFlag(Engines.RealWinmm) && FileMarks.RealVersion(mm) is null) lost.Add(("winmm.dll", Engines.RealWinmm));
+        }
+        // (a file that cannot be read just now is not gone)
+        lost.RemoveAll(f => Path.Combine(dir, f.Name) is var path && File.Exists(path) && FileMarks.ReadAll(path) is null);
+        bool IsProgram(string name) => name.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase);
         string? Version(Engines engine) => ours.Where(e => (e.Value.Engine & engine) != 0).Select(e => e.Value.Version).Order(VersionComparer.Instance).FirstOrDefault();
         return new InstallState(real, FileMarks.RealVersion(mm) is not null, Version(Engines.OpenAlSoft),
             ForeignDsound(dir, loaders.Contains("dsound.dll")))
         {
-            Wrappers = ours.Where(e => (e.Value.Engine & Engines.Marks) == 0 || e.Key.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase))
+            Wrappers = ours.Where(e => (e.Value.Engine & Engines.Marks) == 0 || IsProgram(e.Key))
                 .Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
             DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
                 && !(n == "winmm.dll" && FileMarks.RealVersion(mm) is not null))),
             Loaders = string.Join('|', loaders),
+            Lost = lost.Aggregate(Engines.None, (all, f) => all | f.Engine),
+            LostFiles = string.Join('|', lost.Select(f => f.Name)),
             ReShade = new[] { "D3D8.dll", "D3D9.dll", "opengl32.dll" }.Select(n => Path.Combine(dir, n)).Any(f => File.Exists(f) && FileMarks.Describe(f).Contains("ReShade", StringComparison.OrdinalIgnoreCase)),
         };
     }
@@ -155,6 +177,10 @@ public static class Installer
             Add(name, AlBackup, w?.Source, OursByHash, w, mayFollow: w is not null && Core.Wrappers.MayFollow(w.Engine));
         }
 
+        var realBefore = manifest.TryGetValue(RealNote, out var note) ? note.Engine : Engines.None;
+        foreach (var s in slots)
+            s.WasPut = s.Backup == AlBackup ? manifest.ContainsKey(s.Name) : realBefore.HasFlag(s.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase) ? Engines.RealWinmm : Engines.Real);
+
         // everything is looked at before anything is touched
         foreach (var s in slots.Where(s => s.Source is not null))
         {
@@ -162,7 +188,7 @@ public static class Installer
             if (Hash(s.Data) != s.Source.Sha256) throw new UserException(Texts.F("{0} was changed and is not installed.", s.Source.Path));
             if (PeFile.Read(s.Source.Path).Bits is var b && b != bits)
                 throw new UserException(Texts.F("{0} does not fit the architecture of the game.", s.Name));
-            if (File.Exists(s.Path) && !s.IsOurs(s.Path) && File.Exists(s.Path + s.Backup) && !SameFile(s.Path, s.Path + s.Backup))
+            if (!s.WasPut && File.Exists(s.Path) && !s.IsOurs(s.Path) && File.Exists(s.Path + s.Backup) && !SameFile(s.Path, s.Path + s.Backup))
                 throw new UserException(Texts.F("{0} and {1} both belong to the game. Please remove one of them; WiReWrap does not choose here.", s.Name, s.Name + s.Backup));
         }
 
@@ -196,6 +222,8 @@ public static class Installer
                 WriteManifest(dir, manifest);
             }
         }
+        if (request.Dsound is not null) manifest[RealNote] = new Entry("", "") { Engine = Engines.Real | (request.Winmm is null ? 0 : Engines.RealWinmm) };
+        if (request.Dsound is not null || manifest.Remove(RealNote)) WriteManifest(dir, manifest);
         LetXidiLoadMods(dir, slots);
         if (request.Dsound is null && manifest.Remove(Gothic.Autorun))
         {
@@ -285,12 +313,14 @@ public static class Installer
         var backup = s.Path + s.Backup;
         var temp = s.Path + ".WiReWrap-new";
         var setAside = false;
+        string? older = null;
         try
         {
             File.WriteAllBytes(temp, s.Data!);
             if (File.Exists(s.Path))
             {
                 Unlock(s.Path);
+                if (!s.IsOurs(s.Path)) older = KeepOlder(s);
                 if (!s.IsOurs(s.Path) && !File.Exists(backup))
                 {
                     File.Move(s.Path, backup);
@@ -303,8 +333,23 @@ public static class Installer
         {
             File.Delete(temp);
             if (setAside && !File.Exists(s.Path)) File.Move(backup, s.Path);
+            if (older is not null && !File.Exists(backup)) File.Move(older, backup);
             throw;
         }
+    }
+
+    /// <summary>
+    /// An update of the game has put its DLL in the place of ours: that is now the one of the game, and the backup is from
+    /// before. It is kept under a further name, because the new one may as well be from a mod.
+    /// </summary>
+    private static string? KeepOlder(Slot s)
+    {
+        var backup = s.Path + s.Backup;
+        if (!s.WasPut || !File.Exists(backup) || SameFile(s.Path, backup)) return null;
+        var n = 1;
+        while (File.Exists($"{backup}-{n}")) n++;
+        File.Move(backup, $"{backup}-{n}");
+        return $"{backup}-{n}";
     }
 
     private static void Remove(Slot s)
@@ -314,6 +359,12 @@ public static class Installer
         {
             Unlock(s.Path);
             File.Delete(s.Path);
+        }
+        else if (File.Exists(s.Path) && s.WasPut)
+        {
+            // (a repair of the game has brought back the very same file)
+            if (SameFile(s.Path, backup)) File.Delete(backup);
+            else KeepOlder(s);
         }
         if (File.Exists(backup) && !File.Exists(s.Path)) File.Move(backup, s.Path);
     }

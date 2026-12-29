@@ -37,6 +37,7 @@ public sealed class GameViewModel : ObservableObject
         Recommended = new RecommendationViewModel(main, this, game.Info);
         Apply = new Command(() => ApplyClickedAsync().Go(), () => Job.IsIdle && HasChanges);
         Remove = new Command(() => RunAsync(Engines.None).Go(), () => Job.IsIdle);
+        Repair = new Command(() => RunAsync(State.Wanted).Go(), () => Job.IsIdle && HasLost);
         Undo = new Command(() => UndoAsync().Go(), () => Job.IsIdle && CanUndo);
         MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
         Start = new Command(() => StartGameAsync().Go(), () => Job.IsIdle);
@@ -204,6 +205,7 @@ public sealed class GameViewModel : ObservableObject
     public ICommand Remove { get; }
     public ICommand Start { get; }
     public ICommand Undo { get; }
+    public ICommand Repair { get; }
     public ICommand MakeReport { get; }
     public ICommand OpenFolder { get; }
     public ICommand OpenWiki { get; }
@@ -231,7 +233,7 @@ public sealed class GameViewModel : ObservableObject
     public GameAnalysis Analysis { get; private set; }
     public string Reason => Texts.T(Analysis.Reason);
     public InstallState State { get; private set; }
-    public bool IsInstalled => State.Engines != Engines.None;
+    public bool IsInstalled => State.Wanted != Engines.None;
     public bool HasDgVoodoo => (State.Engines & Engines.DgVoodoo) != 0;
     public bool HasXidi => State.Engines.HasFlag(Engines.Xidi);
     public bool HasDxWrapper => (State.Engines & Engines.DxWrapper) != 0;
@@ -257,11 +259,15 @@ public sealed class GameViewModel : ObservableObject
             if (State.Engines.HasFlag(Engines.D3drm)) parts.Add("D3DRM");
             if (State.Engines.HasFlag(Engines.LargeAddress)) parts.Add("4 GB");
             if (State.Engines.HasFlag(Engines.OneCore)) parts.Add(Texts.T("one core"));
+            if (HasLost) parts.Add(Texts.T("incomplete"));
             return parts.Count > 0 ? string.Join(" + ", parts) : Analysis.Supported ? Texts.F("{0} recommended", Name(Analysis.Recommended)) : BitsText;
         }
     }
 
-    public string Foreign => State.ForeignDsound is { } f && UseReal ? Texts.F("The folder already contains another dsound.dll ({0}). It does not work as long as reAL is set up: it is backed up and put back when you restore the original.", Texts.T(f)) : "";
+    public bool HasLost => State.Lost != Engines.None;
+    public string LostText => HasLost ? Texts.F("These files of WiReWrap are gone or were replaced: {0}. An update or a repair of the game can do that, or a virus scanner. Set it up again if you still want it; “Restore original” removes the rest.", string.Join(", ", Parts(State.LostFiles))) : "";
+
+    public string Foreign => State.ForeignDsound is { } f && UseReal && !State.Lost.HasFlag(Engines.Real) ? Texts.F("The folder already contains another dsound.dll ({0}). It does not work as long as reAL is set up: it is backed up and put back when you restore the original.", Texts.T(f)) : "";
     public bool HasForeign => Foreign.Length > 0;
 
     private static string RealName(string version) => "reAL " + (version.Length > 0 ? version : Texts.T("(old)"));
@@ -380,7 +386,7 @@ public sealed class GameViewModel : ObservableObject
     {
         get
         {
-            var hit = Wrappers.Names(Choice, Analysis).Intersect(Parts(State.ForeignWrappers), StringComparer.OrdinalIgnoreCase).Except(BehindLoader, StringComparer.OrdinalIgnoreCase).ToList();
+            var hit = Wrappers.Names(Choice, Analysis).Intersect(Parts(State.ForeignWrappers), StringComparer.OrdinalIgnoreCase).Except(Parts(State.LostFiles), StringComparer.OrdinalIgnoreCase).Except(BehindLoader, StringComparer.OrdinalIgnoreCase).ToList();
             if (hit.Count == 0) return "";
             // (only this way round: the mod gets what is left over by Xidi)
             var xidi = UseXidi ? hit.Where(n => n.StartsWith("dinput", StringComparison.OrdinalIgnoreCase)).ToList() : [];
@@ -413,7 +419,7 @@ public sealed class GameViewModel : ObservableObject
 
     public string ApplyText => IsInstalled ? Texts.T("Apply changes") : Texts.T("Set up");
 
-    private Engines Usual => IsInstalled ? State.Engines : Analysis.Recommended;
+    private Engines Usual => IsInstalled ? State.Wanted : Analysis.Recommended;
     internal static bool NeedsWrappers(Engines e) => (e & ~(Engines.Sound | Engines.Marks)) != 0;
 
     private void ResetChoice()
@@ -475,7 +481,7 @@ public sealed class GameViewModel : ObservableObject
         if (engines.HasFlag(Engines.Real)) await _main.EnsureAsync(ComponentKind.Real, Job);
         if (engines.HasFlag(Engines.OpenAlSoft)) await _main.EnsureAsync(ComponentKind.OpenAlSoft, Job);
         if (engines.HasFlag(Engines.RealWinmm)) await _main.EnsureWinmmAsync(Job.Stop);
-        var (store, bits, exe, info, analysis, old) = (_main.Store, Analysis.Bits, Exe, _game.Info, Analysis, State.Engines);
+        var (store, bits, exe, info, analysis, old) = (_main.Store, Analysis.Bits, Exe, _game.Info, Analysis, State.Wanted);
         engines &= Engines.Sound | Wrappers.Possible(bits);
         var (sound, hadSound) = ((engines & Engines.Sound) != 0, (old & Engines.Sound) != 0);
         if (engines.HasFlag(Engines.Xidi)) VcRuntime.Check(bits);
@@ -559,7 +565,7 @@ public sealed class GameViewModel : ObservableObject
             Recommended.Drop();
             ResetChoice();
         }
-        RaiseAll(nameof(Analysis), nameof(Reason), nameof(State), nameof(IsInstalled), nameof(Group), nameof(GroupOrder), nameof(BitsText), nameof(Status), nameof(Foreign), nameof(HasForeign), nameof(Folder), nameof(CanUseOpenAl), nameof(HasLastRun), nameof(Is32Bit), nameof(CanUseWrappers), nameof(CanUseLargeAddress), nameof(HasLargeAddress), nameof(CanUseOneCore), nameof(Seen),
+        RaiseAll(nameof(Analysis), nameof(Reason), nameof(State), nameof(IsInstalled), nameof(Group), nameof(GroupOrder), nameof(BitsText), nameof(Status), nameof(HasLost), nameof(LostText), nameof(Foreign), nameof(HasForeign), nameof(Folder), nameof(CanUseOpenAl), nameof(HasLastRun), nameof(Is32Bit), nameof(CanUseWrappers), nameof(CanUseLargeAddress), nameof(HasLargeAddress), nameof(CanUseOneCore), nameof(Seen),
             nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(HasDgVoodoo), nameof(HasXidi), nameof(HasDxWnd), nameof(HasDxWrapper), nameof(HasChanges), nameof(HasNoChanges));
         Recommended.Refresh();
         await LookAsync();

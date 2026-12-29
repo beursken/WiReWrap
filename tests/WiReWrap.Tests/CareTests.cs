@@ -36,9 +36,23 @@ public class CareTests
         byte[] program = [1, 2, 3], zip = Fake.Zip(program, "WiReWrap.exe");
         var store = Offering(t, zip, Convert.ToHexString(SHA256.HashData(zip)));
         var r = await store.GetLatestAsync(Build);
-        Assert.Equal(("1.1.0", "WiReWrap-1.1.0-win-x64.zip"), (r.Version, r.AssetName));
+        Assert.Equal(("1.1.0", "WiReWrap-1.1.0-win-x64.zip"), (r!.Version, r.AssetName));
         Assert.Equal(program, await store.FetchAppAsync(r));
-        Assert.EndsWith("-standalone.zip", (await store.GetLatestAsync(Build with { Standalone = true })).AssetName);
+        Assert.EndsWith("-standalone.zip", (await store.GetLatestAsync(Build with { Standalone = true }))!.AssetName);
+    }
+
+    [Fact]
+    public async Task NoPublishedVersionIsNoErrorAndIsAskedForOnceADay()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t["data"], t["roaming"]);
+        Assert.Null(await new ComponentStore(paths, new Fake(_ => null)).GetLatestAsync(Build));
+        var s = new AppSettings();
+        s.Remember("WiReWrap", null);
+        s.Save(paths);
+        var again = AppSettings.Load(paths);
+        Assert.Null(again.Checked["WiReWrap"].Release);
+        Assert.False(again.IsDue("WiReWrap", DateTime.Now));
     }
 
     [Fact]
@@ -46,7 +60,7 @@ public class CareTests
     {
         using var t = new TempDir();
         var zip = Fake.Zip([1], "WiReWrap.exe");
-        async Task Refused(ComponentStore s) => await Assert.ThrowsAsync<UserException>(async () => await s.FetchAppAsync(await s.GetLatestAsync(Build)));
+        async Task Refused(ComponentStore s) => await Assert.ThrowsAsync<UserException>(async () => await s.FetchAppAsync((await s.GetLatestAsync(Build))!));
         await Refused(Offering(t, zip, null));
         await Refused(Offering(t, zip, new string('0', 64)));
         await Refused(Offering(t, zip, Convert.ToHexString(SHA256.HashData(zip)), "https://github.com/other/WiReWrap/x.zip"));

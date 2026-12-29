@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace WiReWrap.Core;
 
 /// <summary>What a project offered when it was last asked.</summary>
-public sealed record CheckedRelease(Release Release, DateTimeOffset At);
+public sealed record CheckedRelease(Release? Release, DateTimeOffset At);
 
 /// <summary>What the program itself remembers.</summary>
 public sealed class AppSettings
@@ -34,7 +34,7 @@ public sealed class AppSettings
     /// <summary>Whether a project has not been asked today.</summary>
     public bool IsDue(string name, DateTime now) => !Checked.TryGetValue(name, out var c) || c.At.LocalDateTime.Date != now.Date;
 
-    public void Remember(string name, Release release) => Checked[name] = new CheckedRelease(release, DateTimeOffset.Now);
+    public void Remember(string name, Release? release) => Checked[name] = new CheckedRelease(release, DateTimeOffset.Now);
 
     public bool IsOwn(string file) => OwnFiles.Contains(file, StringComparer.OrdinalIgnoreCase);
     public void SetOwn(string file, bool own)

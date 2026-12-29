@@ -40,7 +40,8 @@ public sealed class AppUpdateViewModel : ObservableObject
     public bool IsOffered { get; }
     public bool HasUpdate => IsOffered && _latest is not null && VersionComparer.Instance.Compare(_build.Version, _latest.Version) < 0;
     public string VersionText => Texts.F("Version {0}", _build.Version);
-    public string LatestText => ComponentViewModel.Describe(_latest, HasUpdate);
+    public string LatestText => _latest is null && _main.Settings.Checked.ContainsKey(Name) ? Texts.T("No version has been published on GitHub yet")
+        : ComponentViewModel.Describe(_latest, HasUpdate);
 
     public async Task CheckAsync(CancellationToken stop)
     {
