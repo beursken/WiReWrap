@@ -81,6 +81,36 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
             if (File.Exists(file)) CopyTo(realDsound, file);
     }
 
+    /// <summary>Whether DirectSound over COM leads to the copy made here, whether that is still there or not.</summary>
+    public bool IsRedirectedHere => Classes.Any(c => LeadsHere(c.Clsid));
+
+    private bool LeadsHere(string clsid) => Dsound.Equals(Target(clsid), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Takes the redirection back if its file is gone: programs that open DirectSound this way would find none at all.
+    /// True if there was something to take back.
+    /// </summary>
+    public bool RemoveDeadRedirect()
+    {
+        if (!IsRedirectedHere || File.Exists(Dsound)) return false;
+        RemoveRedirect();
+        return true;
+    }
+
+    /// <summary>Takes back only what leads here; somebody else's redirection stays.</summary>
+    private void RemoveRedirect()
+    {
+        foreach (var (clsid, _) in Classes.Where(c => LeadsHere(c.Clsid))) Registry.CurrentUser.DeleteSubKeyTree($@"{classesRoot}\{clsid}", false);
+        ErrorLog.TryDelete(Dsound);
+    }
+
+    /// <summary>Takes back both registrations.</summary>
+    public void RemoveAll()
+    {
+        if (IsRedirectedHere) RemoveRedirect();
+        SetReDm(false, "");
+    }
+
     private string? Target(string clsid)
     {
         using var k = Registry.CurrentUser.OpenSubKey($@"{classesRoot}\{clsid}\InprocServer32");

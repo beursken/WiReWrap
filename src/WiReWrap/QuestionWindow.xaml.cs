@@ -10,6 +10,8 @@ public sealed record Question(string Title, string Text, string Do, string Dont)
     public bool IsWarning { get; init; }
     /// <summary>Whether Enter means "Do".</summary>
     public bool IsDoDefault { get; init; }
+    /// <summary>A third answer that leaves everything as it is, where "Dont" already decides something.</summary>
+    public string? Back { get; init; }
 }
 
 /// <summary>A question or an error in a window of its own, in the design of the program.</summary>
@@ -36,13 +38,24 @@ public partial class QuestionWindow
         else dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
     }
 
-    public static bool Ask(Question q)
+    private bool? _answer;
+
+    public static bool Ask(Question q) => AskOrBack(q) == true;
+
+    /// <summary>Null if the user has taken the way back.</summary>
+    public static bool? AskOrBack(Question q)
     {
         var w = new QuestionWindow(q.Title, q.Text, q.Dont);
         w.SetSign(q.IsWarning ? "\uE7BA" : "\uE9CE", q.IsWarning ? "SystemFillColorCautionBrush" : SystemParameters.HighContrast ? SystemColors.WindowTextBrushKey : "AccentFillColorDefaultBrush");
         w.Do.Content = q.Do;
         w.SetDefault(q.IsDoDefault ? w.Do : w.Dont);
-        return w.ShowDialog() == true;
+        if (q.Back is not null)
+        {
+            (w.Back.Content, w.Back.Visibility) = (q.Back, Visibility.Visible);
+            (w.Dont.IsCancel, w.Back.IsCancel) = (false, true);
+        }
+        w.ShowDialog();
+        return w._answer;
     }
 
     /// <summary>Tells of an error. If this window cannot be shown either, Windows' own is.</summary>
@@ -76,5 +89,12 @@ public partial class QuestionWindow
         Loaded += (_, _) => button.Focus();
     }
 
-    private void OnDo(object sender, RoutedEventArgs e) => DialogResult = true;
+    private void OnDo(object sender, RoutedEventArgs e) => Close(true);
+    private void OnDont(object sender, RoutedEventArgs e) => Close(false);
+
+    private void Close(bool answer)
+    {
+        _answer = answer;
+        DialogResult = answer;
+    }
 }

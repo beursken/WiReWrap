@@ -56,6 +56,7 @@ Windows 10 or 11, 64-bit. Download a file from the releases:
 
 Pick a game, choose “Set up”, then turn on EAX or “3D hardware” in the audio options of the game.
 “Restore original” takes out everything WiReWrap has set up, brings back the original files of the game and, if you like, deletes the settings files WiReWrap has made for the game.
+“Restore all” does that for every game, for example before you delete WiReWrap, and turns off the redirection of DirectSound over COM and reDM as well.
 
 For some games WiReWrap turns EAX on itself, if their settings file already has the entry (it is usually written at
 the first start): many Unreal Engine 1 and 2 games, Doom 3, Quake 4, Prey, Jedi Outcast and Jedi Academy, Knights of the

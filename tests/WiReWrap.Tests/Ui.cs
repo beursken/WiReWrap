@@ -67,7 +67,7 @@ public sealed class Ui : IDisposable
         {
             _errors.Lines.Clear();
             var paths = new AppPaths(games["data"], games["roaming"]);
-            var main = new MainViewModel(paths, new ComponentStore(paths, new Fake(_ => null))) { Ask = q => throw new InvalidOperationException("Not expected: " + q.Text) };
+            var main = new MainViewModel(paths, new ComponentStore(paths, new Fake(_ => null))) { Ask = q => throw new InvalidOperationException("Not expected: " + q.Text), AskOrBack = q => throw new InvalidOperationException("Not expected: " + q.Text) };
             main.Language = main.Languages.First(l => l.Code == "en");
             var window = new MainWindow { DataContext = main, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = -8000 };
             Application.Current.MainWindow = window;
@@ -80,6 +80,8 @@ public sealed class Ui : IDisposable
             }
             finally
             {
+                main.AskOrBack = _ => false;
+                await main.SettleOptionsAsync();
                 window.Close();
                 // (the last settings are being written)
                 await main.WriteAsync(() => { });

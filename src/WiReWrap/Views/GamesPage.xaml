@@ -15,7 +15,7 @@
     </UserControl.Resources>
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Command="{Binding RemoveAll}" Margin="8,0,0,0" Visibility="{Binding HasInstalled, Converter={StaticResource Visible}}"
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Command="{Binding RemoveAll}" Margin="8,0,0,0" Visibility="{Binding CanRestoreAll, Converter={StaticResource Visible}}"
                     Content="{l:T 'Restore all'}" ToolTip="{l:T 'Brings back the original files and settings in every game that is set up'}" />
             <Button DockPanel.Dock="Right" VerticalAlignment="Center" Command="{Binding InstallAll}"
                     Content="{l:T 'Set up all'}" ToolTip="{l:T 'Sets up every game found as recommended'}" />
@@ -38,6 +38,22 @@
                     <Button Margin="0,8,8,0" Command="{Binding Add}" Content="{l:T 'Add game'}" ToolTip="{l:T 'You can also drag a program file, a shortcut or a folder into the window'}" />
                     <Button Margin="0,8,8,0" Command="{Binding AddFolder}" Content="{l:T 'Search a folder'}" />
                 </WrapPanel>
+                <Expander DockPanel.Dock="Bottom" Margin="0,8,0,0" Header="{Binding FoldersText}" Visibility="{Binding HasFolders, Converter={StaticResource Visible}}">
+                    <ScrollViewer MaxHeight="{l:Fit 140}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding Folders}" Focusable="False" AutomationProperties.Name="{Binding FoldersText}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" VerticalAlignment="Center" Margin="8,0,0,0" Content="&#xE711;" CommandParameter="{Binding}"
+                                                Command="{Binding DataContext.RemoveFolder, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                ToolTip="{l:T 'No longer search this folder'}" AutomationProperties.Name="{l:T 'No longer search this folder'}" AutomationProperties.HelpText="{Binding}" />
+                                        <TextBlock Text="{Binding}" ToolTip="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Expander>
                 <ContentControl DockPanel.Dock="Bottom" Content="{Binding Job}" Focusable="False" />
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                     <TextBox x:Name="FilterBox" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnFilterKey"

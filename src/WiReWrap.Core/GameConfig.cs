@@ -216,8 +216,8 @@ public sealed class EaxSwitch
         return values.All(v => v.Value is null || (v.Setting.Off is { } off ? !v.Value.Equals(off, StringComparison.OrdinalIgnoreCase) : v.Value.Equals(v.Setting.On, StringComparison.OrdinalIgnoreCase)));
     }
 
-    /// <summary>Changes the file and returns the values it had, for <see cref="Restore"/>.</summary>
-    public Dictionary<string, string> Turn(bool on)
+    /// <summary>What has to be changed for it, with the values that stand there now, for <see cref="Restoring"/>.</summary>
+    public (IReadOnlyList<FixEdit> Edits, Dictionary<string, string> Before) Turning(bool on)
     {
         var file = new SettingsFile(File);
         var before = new Dictionary<string, string>();
@@ -230,16 +230,18 @@ public sealed class EaxSwitch
             before[s.Key] = now;
             edits.Add(Edit(s.Key, value));
         }
-        Elevation.Edit(_folders.Exe, edits);
-        return before;
+        return (edits, before);
     }
 
-    /// <summary>Puts back what <see cref="Turn"/> has changed, except where it was changed again since.</summary>
-    public void Restore(IReadOnlyDictionary<string, string> before)
+    /// <summary>What puts back the values from before, except where they were changed again since.</summary>
+    public IReadOnlyList<FixEdit> Restoring(IReadOnlyDictionary<string, string> before)
     {
         var file = new SettingsFile(File);
-        Elevation.Edit(_folders.Exe, [.. _rule.Settings.Where(s => before.ContainsKey(s.Key) && file.Get(_rule.Style, _rule.Section, s.Key) == s.On).Select(s => Edit(s.Key, before[s.Key]))]);
+        return [.. _rule.Settings.Where(s => before.ContainsKey(s.Key) && file.Get(_rule.Style, _rule.Section, s.Key) == s.On).Select(s => Edit(s.Key, before[s.Key]))];
     }
+
+    /// <summary>Changes the file by itself.</summary>
+    public void Turn(bool on) => Elevation.Edit(_folders.Exe, Turning(on).Edits);
 
     private FixEdit Edit(string key, string value) => new(_rule.Style, File, _rule.Section, key, value);
 }

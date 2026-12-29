@@ -5,8 +5,10 @@ using System.Text.Json;
 namespace WiReWrap.Core;
 
 /// <summary>What the program does with administrator's rights, and nothing else.</summary>
-public sealed record ElevatedJob(InstallRequest? Install, string? IniPath, byte[]? IniData)
+public sealed record ElevatedJob(InstallRequest? Install)
 {
+    /// <summary>Settings files of the wrappers, as they are to be.</summary>
+    public IReadOnlyList<SettingsData> Settings { get; init; } = [];
     /// <summary>Values to change in what the game of <see cref="Exe"/> itself keeps.</summary>
     public IReadOnlyList<FixEdit> Edits { get; init; } = [];
     public string? Exe { get; init; }
@@ -14,6 +16,9 @@ public sealed record ElevatedJob(InstallRequest? Install, string? IniPath, byte[
     public IReadOnlyList<string> Delete { get; init; } = [];
     public string Language { get; init; } = Texts.Current.Code;
 }
+
+/// <summary>A settings file and what is to stand in it. Without content the file goes.</summary>
+public sealed record SettingsData(string Path, byte[] Data);
 
 /// <summary>
 /// Writes into a game's folder; where that needs an administrator (Program Files), this program starts itself again
@@ -27,16 +32,16 @@ public static class Elevation
     /// <summary>ERROR_CANCELLED: the user has said no to administrator's rights.</summary>
     public const int Declined = 1223;
 
-    /// <param name="settings">A settings file to write along with it, so that Windows asks only once.</param>
+    /// <param name="settings">Settings files to write along with it, so that Windows asks only once.</param>
     /// <param name="delete">Names of settings files beside the game that go with it.</param>
     /// <param name="edits">Values to change in what the game itself keeps.</param>
-    public static void Install(InstallRequest request, OptionFile? settings = null, IReadOnlyList<string>? delete = null, IReadOnlyList<FixEdit>? edits = null)
+    public static void Install(InstallRequest request, IReadOnlyList<OptionFile>? settings = null, IReadOnlyList<string>? delete = null, IReadOnlyList<FixEdit>? edits = null)
     {
         var (admin, own) = Split(edits ?? []);
         Explain(() => Rollback.Guard([], own, () =>
         {
-            Execute(new ElevatedJob(null, null, null) { Edits = own });
-            Run(new ElevatedJob(request, settings?.Path, settings?.ToBytes()) { Delete = delete ?? [], Edits = admin, Exe = request.Exe }, Path.GetDirectoryName(request.Exe)!);
+            Execute(new ElevatedJob(null) { Edits = own });
+            Run(new ElevatedJob(request) { Settings = [.. (settings ?? []).Select(s => new SettingsData(s.Path, s.ToBytes()))], Delete = delete ?? [], Edits = admin, Exe = request.Exe }, Path.GetDirectoryName(request.Exe)!);
         }));
     }
 
@@ -46,8 +51,8 @@ public static class Elevation
         var (admin, own) = Split(edits);
         Explain(() => Rollback.Guard([], own, () =>
         {
-            Execute(new ElevatedJob(null, null, null) { Edits = own });
-            if (admin.Count > 0) Run(new ElevatedJob(null, null, null) { Edits = admin, Exe = Path.Combine(gameFolder, "game.exe") }, gameFolder);
+            Execute(new ElevatedJob(null) { Edits = own });
+            if (admin.Count > 0) Run(new ElevatedJob(null) { Edits = admin, Exe = Path.Combine(gameFolder, "game.exe") }, gameFolder);
         }));
     }
 
@@ -58,11 +63,11 @@ public static class Elevation
         return (admin, [.. edits.Except(admin)]);
     }
 
-    public static void SaveIni(string path, IniFile ini) => Run(new ElevatedJob(null, path, ini.ToBytes()), Path.GetDirectoryName(path)!);
+    public static void SaveIni(string path, IniFile ini) => Run(new ElevatedJob(null) { Settings = [new(path, ini.ToBytes())] }, Path.GetDirectoryName(path)!);
 
     private static void Run(ElevatedJob job, string dir)
     {
-        if (job.IniPath is not null) Directory.CreateDirectory(dir);
+        if (job.Settings.Count > 0) Directory.CreateDirectory(dir);
         if (job.Edits.Count == 0 && Installer.CanWrite(dir))
         {
             Execute(job);
@@ -105,20 +110,20 @@ public static class Elevation
         static string FolderOf(string file) => Path.GetDirectoryName(Path.GetFullPath(file)) ?? "";
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
         var game = job.Install is { } i ? FolderOf(i.Exe) : null;
-        var settings = job.IniPath is { } ini ? FolderOf(ini) : null;
-        var folders = new[] { game, settings, job.Exe is { } exe ? FolderOf(exe) : null }.OfType<string>();
+        var settings = job.Settings.Select(s => FolderOf(s.Path)).ToList();
+        var folders = new[] { game, job.Exe is { } exe ? FolderOf(exe) : null }.OfType<string>().Concat(settings);
         if (folders.Any(f => (f + "\\").StartsWith(windows, StringComparison.OrdinalIgnoreCase))
             || job.Edits.Any(e => job.Exe is null || !e.IsAllowedFor(job.Exe))
-            || settings is not null && !(game is not null ? settings.Equals(game, StringComparison.OrdinalIgnoreCase) : Directory.EnumerateFiles(settings, "*.exe").Any()))
+            || settings.Any(s => !(game is not null ? s.Equals(game, StringComparison.OrdinalIgnoreCase) : Directory.EnumerateFiles(s, "*.exe").Any())))
             throw new UserException(Texts.T("Administrator rights are used only in the folder of a game. Nothing was changed."));
     }
 
     private static void Execute(ElevatedJob job) => Explain(() =>
     {
         if (job.Delete.Any(n => !OptionFile.IsName(n)) || job.Delete.Count > 0 && job.Install is null) throw new UserException(Texts.T("Unexpected file."));
-        if (job.IniPath is { } name && !OptionFile.IsName(Path.GetFileName(name))) throw new UserException(Texts.T("Unexpected file."));
+        if (job.Settings.Any(s => !OptionFile.IsName(Path.GetFileName(s.Path)))) throw new UserException(Texts.T("Unexpected file."));
         var delete = job.Delete.Select(n => Path.Combine(Path.GetDirectoryName(job.Install!.Exe)!, n)).ToList();
-        IEnumerable<string> touched = [.. job.Install is { } r ? Installer.Touched(r) : [], .. delete, .. job.IniPath is { } p ? [p] : Array.Empty<string>()];
+        IEnumerable<string> touched = [.. job.Install is { } r ? Installer.Touched(r) : [], .. delete, .. job.Settings.Select(s => s.Path)];
         Rollback.Guard(touched, job.Edits, () =>
         {
             if (job.Install is { } i) Installer.ApplySteps(i);
@@ -128,9 +133,11 @@ public static class Elevation
                 File.Delete(f);
             }
             foreach (var e in job.Edits) e.Write();
-            if (job.IniPath is not { } path || job.IniData is not { } ini) return;
-            if (ini.Length == 0) File.Delete(path);
-            else File.WriteAllBytes(path, ini);
+            foreach (var (path, content) in job.Settings)
+            {
+                if (content.Length == 0) File.Delete(path);
+                else File.WriteAllBytes(path, content);
+            }
         });
     });
 

@@ -37,7 +37,7 @@ public sealed class GameViewModel : ObservableObject
         Job = new Job(main);
         Recommended = new RecommendationViewModel(main, this, game.Info);
         Apply = new Command(() => ApplyClickedAsync().Go(), () => Job.IsIdle && HasChanges);
-        Remove = new Command(() => RunAsync(Engines.None, All).Go(), () => Job.IsIdle);
+        Remove = new Command(() => RestoreAsync().Go(), () => Job.IsIdle);
         Repair = new Command(() => RunAsync(State.Wanted, FixPlan.None).Go(), () => Job.IsIdle && HasLost);
         Undo = new Command(() => UndoAsync().Go(), () => Job.IsIdle && CanUndo);
         MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
@@ -52,7 +52,7 @@ public sealed class GameViewModel : ObservableObject
         XidiSettings = Settings(() => main.Xidi, Page.Xidi);
         DxWndSettings = Settings(() => main.DxWnd, Page.DxWnd);
         DxWrapperSettings = Settings(() => main.DxWrapper, Page.DxWrapper);
-        Forget = new Command(() => main.Games.Forget(this), () => Job.IsIdle);
+        Forget = new Command(() => main.Games.ForgetAsync(this).Go(), () => Job.IsIdle);
         ShowLog = new Command(p => ShowLogAsync(((LogLine)p!).Log.File == ShownLog ? null : ((LogLine)p).Log.File).Go());
         OpenLog = new Command(() => main.Open(ShownLog!), () => ShownLog is not null);
         DeleteLog = new Command(p => DeleteLogsAsync([((LogLine)p!).Log]).Go());
@@ -467,6 +467,8 @@ public sealed class GameViewModel : ObservableObject
     /// <summary>For the original state: everything is taken back.</summary>
     private FixPlan All => new([], Fixes.Applied);
 
+    internal Task RestoreAsync() => RunAsync(Engines.None, All);
+
     private async Task RunAsync(Engines engines, FixPlan fixes, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
     {
         if (Job.IsRunning) return;
@@ -513,19 +515,33 @@ public sealed class GameViewModel : ObservableObject
         Job.CanCancel = false;
         var before = _main.Settings.EaxBefore.ToDictionary(e => e.Key, e => e.Value);
         (string File, Dictionary<string, string>? Before)? eax = null;
-        var made = new List<string>();
+        List<string> made = [];
         var (result, isDone) = (FixResult.None, false);
         try
         {
             await _main.WriteAsync(() =>
             {
                 var files = Wrappers.Settings(exe, old, engines, store, wanted ?? []);
-                var isNew = files.Where(f => !File.Exists(f.Path)).ToHashSet();
+                var isNew = files.Select(f => f.Path).Where(f => !File.Exists(f)).ToList();
                 var change = new FixChange(exe, bits, fixes.On, fixes.Off, fixes.Again);
+                var (edits, turned) = (change.Edits, eax);
+                if (EaxSwitch.Find(exe, info) is { } s)
+                {
+                    IReadOnlyList<FixEdit> more = [];
+                    if (!sound && before.TryGetValue(s.File, out var values)) (more, turned) = (s.Restoring(values), (s.File, null));
+                    // (only when it is set up: later on the user may have turned EAX off on purpose)
+                    else if (sound && !hadSound && !s.IsOn)
+                    {
+                        (more, var now) = s.Turning(true);
+                        turned = (s.File, now);
+                    }
+                    // (what the list or the user wants for the same value goes first)
+                    edits = [.. edits, .. more.ExceptBy(edits.Select(e => e.Where), e => e.Where)];
+                }
                 try
                 {
                     // (for the game's own settings alone, its folder may stay locked)
-                    if ((engines | old) == Engines.None && delete.Count == 0) Elevation.Edit(Path.GetDirectoryName(exe)!, change.Edits);
+                    if ((engines | old) == Engines.None && delete.Count == 0 && files.Count == 0) Elevation.Edit(Path.GetDirectoryName(exe)!, edits);
                     else Elevation.Install(new InstallRequest(exe,
                         engines.HasFlag(Engines.Real) ? SourceFile.Of(store.RealDsound) : null,
                         engines.HasFlag(Engines.RealWinmm) ? SourceFile.Of(store.RealWinmm) : null,
@@ -533,23 +549,10 @@ public sealed class GameViewModel : ObservableObject
                     {
                         Wrappers = Wrappers.Files(engines, analysis, store),
                         Marks = engines & Engines.Marks,
-                    }, files.FirstOrDefault(), [.. delete.Select(f => Path.GetFileName(f))], change.Edits);
+                    }, files, [.. delete.Select(f => Path.GetFileName(f))], edits);
                 }
                 finally { result = change.Settle(); }
-                foreach (var f in files)
-                {
-                    if (f != files[0]) f.Save();
-                    if (isNew.Contains(f)) made.Add(f.Path);
-                }
-                if (EaxSwitch.Find(exe, info) is not { } s) return;
-                if (!sound)
-                {
-                    if (!before.TryGetValue(s.File, out var values)) return;
-                    s.Restore(values);
-                    eax = (s.File, null);
-                }
-                // (only when it is set up: later on the user may have turned EAX off on purpose)
-                else if (!hadSound && !s.IsOn) eax = (s.File, s.Turn(true));
+                (made, eax) = (isNew, turned);
             });
             foreach (var f in delete) _main.Settings.SetOwn(f, false);
             if (undo || engines == Engines.None && fixes.On.Count == 0) _main.Settings.Before.Remove(exe);

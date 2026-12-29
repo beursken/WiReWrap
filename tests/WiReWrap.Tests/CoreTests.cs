@@ -242,6 +242,39 @@ public class SystemTests
         }
         finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(root, false); }
     }
+
+    [Fact]
+    public void ARedirectWithoutItsFileIsTakenBack()
+    {
+        using var t = new TempDir();
+        var root = $@"Software\WiReWrapTest-{Guid.NewGuid():N}";
+        var src = t.Pe("dsound.dll", text: "reAL_winmm_bind reAL-version:3.2.2\0");
+        var s = new SystemIntegration(new AppPaths(t["data"], t["roaming"]), root);
+        try
+        {
+            s.SetComRedirect(true, src);
+            Assert.False(s.RemoveDeadRedirect());
+            File.Delete(t[@"data\registered\dsound.dll"]);
+            Assert.True(s.IsRedirectedHere);
+            Assert.True(s.RemoveDeadRedirect());
+            Assert.Empty(Left());
+
+            // what another program has redirected stays, even if its file is gone
+            s.SetComRedirect(true, src);
+            var theirs = $@"{root}\{Left()[0]}\InprocServer32";
+            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(theirs, true)!) k.SetValue(null, @"C:\other\dsound.dll");
+            s.RemoveAll();
+            Assert.Single(Left());
+            Assert.False(s.IsRedirectedHere);
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(root, false); }
+
+        string[] Left()
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(root);
+            return k?.GetSubKeyNames() ?? [];
+        }
+    }
 }
 
 public class ComponentTests

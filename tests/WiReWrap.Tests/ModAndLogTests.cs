@@ -203,12 +203,12 @@ public class PlaceTests
         using var t = new TempDir();
         var (exe, windows) = (t.Pe(@"g\game.exe"), Environment.GetFolderPath(Environment.SpecialFolder.Windows));
         Directory.CreateDirectory(t["other"]);
-        Elevation.CheckPlaces(new ElevatedJob(new InstallRequest(exe, null, null, null), t[@"g\reAL.ini"], []));
-        Elevation.CheckPlaces(new ElevatedJob(null, t[@"g\reAL.ini"], []));
-        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(new InstallRequest(exe, null, null, null), t[@"other\reAL.ini"], [])));
-        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(null, t[@"other\reAL.ini"], [])));
-        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(null, Path.Combine(windows, "reAL.ini"), [])));
-        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(new InstallRequest(Path.Combine(windows, "SysWOW64", "x.exe"), null, null, null), null, null)));
+        Elevation.CheckPlaces(new ElevatedJob(new InstallRequest(exe, null, null, null)) { Settings = [new(t[@"g\reAL.ini"], [])] });
+        Elevation.CheckPlaces(new ElevatedJob(null) { Settings = [new(t[@"g\reAL.ini"], [])] });
+        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(new InstallRequest(exe, null, null, null)) { Settings = [new(t[@"other\reAL.ini"], [])] }));
+        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(null) { Settings = [new(t[@"other\reAL.ini"], [])] }));
+        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(null) { Settings = [new(Path.Combine(windows, "reAL.ini"), [])] }));
+        Assert.Throws<UserException>(() => Elevation.CheckPlaces(new ElevatedJob(new InstallRequest(Path.Combine(windows, "SysWOW64", "x.exe"), null, null, null))));
     }
 
     [Fact]

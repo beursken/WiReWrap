@@ -25,11 +25,12 @@ public class EaxSwitchTests
         Write(t, "Default.ini", System.Text.Encoding.Latin1.GetBytes(before));
         var s = Find(t, exe: "UT2004")!;
         Assert.Equal((file, false), (s.File, s.IsOn));
-        var old = s.Turn(true);
+        var old = s.Turning(true).Before;
+        s.Turn(true);
         Assert.Equal(before.Replace("\nUseEAX=False ;x\r\nUse3DSound=False", "\nUseEAX=True ;x\r\nUse3DSound=True"), File.ReadAllText(file, System.Text.Encoding.Latin1));
         s = Find(t, exe: "UT2004")!;
         Assert.True(s.IsOn);
-        s.Restore(old);
+        Elevation.Edit(t.Path, s.Restoring(old));
         Assert.Equal(before, File.ReadAllText(file, System.Text.Encoding.Latin1));
     }
 
@@ -66,7 +67,7 @@ public class EaxSwitchTests
         var file = Write(t, "swkotor.ini", "[Sound Options]\r\nEAX=2\r\n"u8.ToArray());
         var s = Find(t, "Star Wars: Knights of the Old Republic")!;
         Assert.True(s.IsOn);
-        Assert.Empty(s.Turn(true));
+        Assert.Empty(s.Turning(true).Edits);
         Assert.Equal("[Sound Options]\r\nEAX=2\r\n", File.ReadAllText(file));
         Assert.Null(Find(t, "Gothic 2"));
         Assert.Null(Find(t));

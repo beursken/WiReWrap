@@ -20,7 +20,7 @@ First version.
 - Downloads a project, in its current version, only once it is set up for a game; nothing is bundled
 - Uses packages or unpacked folders of the projects that you already have, after comparing them with the project's checksums
 - Update check once a day for the projects in use and for WiReWrap itself, which can replace and restart itself
-- Changes a game as a whole or not at all: if a file is in the way, all that was done so far is taken back, and what was ticked stays
+- Changes a game as a whole or not at all: if a file is in the way, all that was done so far is taken back, the EAX switch and the settings files included, and what was ticked stays
 - Notices when an update or a repair of a game, or a virus scanner, has replaced or removed its files, and offers to set the game up again
 - Offers to undo the last change if a game ends right after its start
 - Report for bug reports, without folders, user name or computer name
@@ -35,7 +35,10 @@ First version.
 - If animations are turned off in Windows, nothing in the window moves any more
 - Searches and downloads can be cancelled; a download that stands still is given up after 30 seconds
 - A package without a checksum on GitHub is downloaded only after asking
-- “Restore all” brings back the original files and settings in every game that is set up
+- “Restore all” brings back the original files and settings in every game that is set up, and turns off what was set for all of Windows
+- Takes a redirection of DirectSound over COM back if its file is gone
+- Asks before unsaved settings are lost, and before a game that is still set up is taken off the list
+- Folders of your own that are searched are shown and can be removed again
 - Programs, shortcuts and folders can be dragged into the window
 - The page of a game has three parts: setting it up, its settings, and its logs with what the last run has shown
 - Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request

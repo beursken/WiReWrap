@@ -52,7 +52,7 @@ public sealed class MainViewModel : ObservableObject
 
     public async Task StartAsync()
     {
-        await Task.WhenAll(Games.ScanAsync(), Updates.StartAsync());
+        await Task.WhenAll(Real.CheckSystemAsync(), Games.ScanAsync(), Updates.StartAsync());
         await WriteAsync(Store.RemoveOld);
     }
 
@@ -141,6 +141,36 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public Func<Question, bool> Ask { get; set; } = QuestionWindow.Ask;
+
+    /// <summary>The same with a way back: null if the user wants neither.</summary>
+    public Func<Question, bool?> AskOrBack { get; set; } = QuestionWindow.AskOrBack;
+
+    public bool HasUnsaved => OptionPages.Any(p => p.IsDirty);
+
+    /// <summary>Before the program ends: asks what becomes of settings that are not saved. False if it is not to end.</summary>
+    public async Task<bool> SettleOptionsAsync()
+    {
+        var open = OptionPages.Where(p => p.IsDirty).ToList();
+        if (open.Count == 0) return true;
+        if (AskOrBack(new(Texts.T("Save the settings?"),
+                Texts.T("These settings are changed but not saved:") + "\n\n" + string.Join("\n", open.Select(p => $"• {p.Title} ({p.Scope?.Label})")),
+                Texts.T("Save"), Texts.T("Do not save")) { IsDoDefault = true, Back = Texts.T("Cancel") }) is not { } save) return false;
+        foreach (var p in open)
+        {
+            if (!save)
+            {
+                p.Load();
+                await p.Loading;
+            }
+            else if (!await p.SaveAsync())
+            {
+                // (the page says at the value what is wrong with it)
+                ShownPage = Page.Real + OptionPages.ToList().IndexOf(p);
+                return false;
+            }
+        }
+        return true;
+    }
 
     /// <summary>Lets the user fill in an entry. True if it is to be kept.</summary>
     public Func<FixEditorViewModel, bool> AskFix { get; set; } = e => new FixWindow(e).ShowDialog() == true;

@@ -90,7 +90,18 @@ public partial class MainWindow
             m.Settings.Window = place;
             m.SaveSettings();
         }
-        if (e.Cancel || DataContext is not MainViewModel { IsWriting: true } main) return;
+        if (e.Cancel || DataContext is not MainViewModel main) return;
+        // (what is being typed counts only once its field is left)
+        FocusManager.SetFocusedElement(this, null);
+        if (main.HasUnsaved)
+        {
+            e.Cancel = true;
+            // (a window cannot be closed anew while it is closing)
+            await Dispatcher.Yield();
+            if (await main.SettleOptionsAsync()) Close();
+            return;
+        }
+        if (!main.IsWriting) return;
         e.Cancel = true;
         IsEnabled = false;
         await main.WriteAsync(() => { });

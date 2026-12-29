@@ -90,7 +90,7 @@ public class RollbackTests
         var before = Look(t["g"]);
         FixEdit[] edits = [new(FixStyle.Ini, t[@"g\game.ini"], "A", "x", "2"), new(FixStyle.Ini, t[@"g\game.ini"], "A", "new", "3")];
         using (new FileStream(t[@"g\reAL.ini"], FileMode.Open, FileAccess.Read, FileShare.Read))
-            Assert.Throws<UserException>(() => Elevation.Install(full, OptionFile.ForGame(ComponentKind.Real, exe), null, edits));
+            Assert.Throws<UserException>(() => Elevation.Install(full, [OptionFile.ForGame(ComponentKind.Real, exe)], null, edits));
         Assert.Equal(before, Look(t["g"]));
         File.SetAttributes(t[@"g\dsound.dll"], FileAttributes.Normal);
     }

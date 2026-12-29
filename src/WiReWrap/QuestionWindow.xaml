@@ -20,7 +20,8 @@
         </Border>
         <UniformGrid x:Name="Buttons" Grid.Row="1" Rows="1" Margin="20,24">
             <Button x:Name="Do" HorizontalAlignment="Stretch" Margin="4,0" Click="OnDo" />
-            <Button x:Name="Dont" HorizontalAlignment="Stretch" Margin="4,0" IsCancel="True" />
+            <Button x:Name="Dont" HorizontalAlignment="Stretch" Margin="4,0" IsCancel="True" Click="OnDont" />
+            <Button x:Name="Back" HorizontalAlignment="Stretch" Margin="4,0" Visibility="Collapsed" />
         </UniformGrid>
     </Grid>
 </Window>

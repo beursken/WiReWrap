@@ -26,6 +26,7 @@ public sealed class GamesViewModel : ObservableObject
     public ICommand AddFolder { get; }
     public ICommand InstallAll { get; }
     public ICommand RemoveAll { get; }
+    public ICommand RemoveFolder { get; }
 
     public GamesViewModel(MainViewModel main)
     {
@@ -41,6 +42,7 @@ public sealed class GamesViewModel : ObservableObject
         AddFolder = new Command(AddSearchFolder, () => Job.IsIdle);
         InstallAll = new Command(() => InstallAllAsync().Go(), () => Job.IsIdle && Pending.Any());
         RemoveAll = new Command(() => RemoveAllAsync().Go(), () => Job.IsIdle);
+        RemoveFolder = new Command(p => RemoveFolderAsync((string)p!).Go(), () => Job.IsIdle);
         // (a running game writes its log while this window is open)
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         timer.Tick += (_, _) => LookAgain();
@@ -102,7 +104,15 @@ public sealed class GamesViewModel : ObservableObject
     public bool HasSelection => Selected is not null;
 
     public string Summary => Games.Count == 0 ? "" : Texts.N(Games.Count, "{0} game found, {1} set up", "{0} games found, {1} set up", Games.Count(g => g.IsInstalled));
-    public bool HasInstalled => Games.Any(g => g.IsInstalled);
+    /// <summary>Whether anything is set up, in a game or for all of Windows.</summary>
+    public bool CanRestoreAll => Games.Any(g => g.IsInstalled) || _main.Real.ForAllOfWindows.Count > 0;
+    internal void RefreshRestoreAll() => Raise(nameof(CanRestoreAll));
+
+    /// <summary>Folders of the user's own that are searched as well.</summary>
+    public IReadOnlyList<string> Folders => [.. _main.Settings.ExtraFolders];
+    public bool HasFolders => Folders.Count > 0;
+    public string FoldersText => Texts.F("Own folders ({0})", Folders.Count);
+    private void RefreshFolders() => RaiseAll(nameof(Folders), nameof(HasFolders), nameof(FoldersText));
     private bool _isEmpty;
     public bool IsEmpty { get => _isEmpty; private set => Set(ref _isEmpty, value); }
 
@@ -160,7 +170,7 @@ public sealed class GamesViewModel : ObservableObject
         IsEmpty = Games.Count == 0;
         Raise(nameof(HasNoMatch));
         Raise(nameof(Summary));
-        Raise(nameof(HasInstalled));
+        RefreshRestoreAll();
         foreach (var p in _main.OptionPages) p.RefreshScopes();
         _main.Updates.Refresh();
     }
@@ -168,6 +178,7 @@ public sealed class GamesViewModel : ObservableObject
     public void RefreshTexts()
     {
         foreach (var g in Games) g.RefreshTexts();
+        RefreshFolders();
         Update();
     }
 
@@ -203,6 +214,18 @@ public sealed class GamesViewModel : ObservableObject
         var known = _main.Settings.ExtraFolders;
         known.AddRange(folders.Except(known, StringComparer.OrdinalIgnoreCase).ToList());
         _main.SaveSettings();
+        RefreshFolders();
+        return ScanAsync();
+    }
+
+    /// <summary>The folder is not searched any more. Games that are set up there stay in the list, or nobody could restore them.</summary>
+    private Task RemoveFolderAsync(string folder)
+    {
+        var inside = Path.TrimEndingDirectorySeparator(folder) + "\\";
+        _main.Settings.ManualGames.AddRange(Games.Where(g => g.IsInstalled && !IsManual(g.Exe) && g.Exe.StartsWith(inside, StringComparison.OrdinalIgnoreCase)).Select(g => g.Exe));
+        _main.Settings.ExtraFolders.Remove(folder);
+        _main.SaveSettings();
+        RefreshFolders();
         return ScanAsync();
     }
 
@@ -224,8 +247,19 @@ public sealed class GamesViewModel : ObservableObject
         if (folders.Count > 0) await SearchFoldersAsync(folders);
     }
 
-    public void Forget(GameViewModel g)
+    public async Task ForgetAsync(GameViewModel g)
     {
+        if (g.IsInstalled)
+        {
+            if (_main.AskOrBack(new(g.Title,
+                    Texts.T("This game is still set up. Bring back its original files and settings first?\n\nIf not, its folder stays as it is now, and “Restore all” no longer covers this game."),
+                    Texts.T("Restore"), Texts.T("Leave as it is")) { IsDoDefault = true, Back = Texts.T("Cancel") }) is not { } restore) return;
+            if (restore)
+            {
+                await g.RestoreAsync();
+                if (g.IsInstalled) return;
+            }
+        }
         _main.Settings.ManualGames.RemoveAll(x => x.Equals(g.Exe, StringComparison.OrdinalIgnoreCase));
         _main.SaveSettings();
         Games.Remove(g);
@@ -247,14 +281,18 @@ public sealed class GamesViewModel : ObservableObject
     private async Task RemoveAllAsync()
     {
         var games = Games.Where(g => g.IsInstalled).ToList();
-        if (!_main.Ask(new(Texts.T("Restore all"),
-                Texts.F("Bring back the original files and settings in these games ({0})?\n\n{1}\n\nAfterwards no DLL of WiReWrap is left in their folders. Logs stay, and settings files as well if you keep them.", games.Count, Titles(games)),
-                Texts.T("Restore all"), Texts.T("Cancel")))) return;
+        var windows = _main.Real.ForAllOfWindows;
+        var parts = new List<string>();
+        if (games.Count > 0) parts.Add(Texts.F("Bring back the original files and settings in these games ({0})?\n\n{1}\n\nAfterwards no DLL of WiReWrap is left in their folders. Logs stay, and settings files as well if you keep them.", games.Count, Titles(games)));
+        if (windows.Count > 0) parts.Add(Texts.T("This is turned off again for all of Windows:") + "\n\n" + string.Join("\n", windows.Select(w => "• " + w)));
+        if (!_main.Ask(new(Texts.T("Restore all"), string.Join("\n\n", parts), Texts.T("Restore all"), Texts.T("Cancel")))) return;
         var own = games.Sum(g => g.OwnFiles().Count);
         var delete = own > 0 && _main.Ask(new(Texts.T("Restore all"),
                 Texts.N(own, "Also delete the {0} settings file that WiReWrap has made for these games?", "Also delete the {0} settings files that WiReWrap has made for these games?"),
                 Texts.T("Delete"), Texts.T("Keep")));
-        await ApplyManyAsync(games.Select(g => (g, Engines.None)).ToList(), Job, n => Texts.N(n, "{0} game: the original files are back in place.", "{0} games: the original files are back in place."), delete);
+        var isDone = windows.Count == 0 || await Job.RunAsync(Texts.T("Adjusting Windows …"), _main.Real.RestoreSystemAsync);
+        if (games.Count > 0) await ApplyManyAsync(games.Select(g => (g, Engines.None)).ToList(), Job, n => Texts.N(n, "{0} game: the original files are back in place.", "{0} games: the original files are back in place."), delete);
+        else if (isDone) _main.Tell(Texts.T("What was set for all of Windows is turned off again."));
     }
 
     /// <summary>Several games one after the other: one that fails does not stop the rest.</summary>

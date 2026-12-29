@@ -52,7 +52,7 @@ public sealed class AppUpdateViewModel : ObservableObject
 
     private async Task InstallAsync()
     {
-        if (_latest is not { } release) return;
+        if (_latest is not { } release || !await _main.SettleOptionsAsync()) return;
         if (!await Job.RunAsync(Texts.F("Downloading {0} …", Name), async () =>
         {
             var (store, progress, stop) = (_main.Store, Job.Reporter, Job.Stop);

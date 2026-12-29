@@ -227,7 +227,7 @@ public class GameFixTests
     {
         using var t = new TempDir();
         var exe = t.Pe(@"Games\Game\Bin\game.exe");
-        ElevatedJob Job(FixEdit e, string? game) => new(null, null, null) { Edits = [e], Exe = game };
+        ElevatedJob Job(FixEdit e, string? game) => new(null) { Edits = [e], Exe = game };
         FixEdit File(string path) => new(FixStyle.Ini, path, null, "a", "1");
         FixEdit Key(string path) => new(FixStyle.Text, path, null, "a", "1");
         Elevation.CheckPlaces(Job(File(t[@"Games\Game\x.ini"]), exe));

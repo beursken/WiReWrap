@@ -68,7 +68,7 @@ WiReWrap für das Spiel angelegt hat. Eigene DLLs des Spiels bleiben als
 Hat ein Update oder eine Reparatur des Spiels die Dateien ersetzt, oder ein Virenscanner sie entfernt, dann steht das
 oben beim Spiel. „Erneut einrichten“ setzt sie wieder ein und sichert dabei die neuen Dateien des Spiels.
 
-„Alle wiederherstellen“ macht das für alle eingerichteten Spiele auf einmal, zum Beispiel bevor du WiReWrap löschst.
+„Alle wiederherstellen“ macht das für alle eingerichteten Spiele auf einmal, zum Beispiel bevor du WiReWrap löschst. Auch die Umleitung von DirectSound über COM und reDM werden dann ausgeschaltet.
 Programmdateien, Verknüpfungen und Ordner lassen sich auch ins Fenster ziehen. Strg+F führt zum Filter, F5 sucht erneut nach Spielen
 oder unter „Updates“ nach neuen Versionen.
 

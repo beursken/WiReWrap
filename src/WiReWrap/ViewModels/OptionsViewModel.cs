@@ -93,7 +93,7 @@ public sealed class OptionsViewModel : ObservableObject
         set
         {
             if (value is null || value == _scope) return;
-            if (IsDirty && Options.All(o => o.Error is null)) SaveAsync().Go();
+            if (IsDirty) SaveAsync().Go();
             Set(ref _scope, value);
             Load();
         }
@@ -170,10 +170,10 @@ public sealed class OptionsViewModel : ObservableObject
 
     internal void Changed() => IsDirty = Options.Any(o => o.IsDirty);
 
-    private async Task SaveAsync()
+    internal async Task<bool> SaveAsync()
     {
         var (kind, path, store, game) = (Kind, FilePath, _main.Store, Scope?.Game);
-        if (path.Length == 0) return;
+        if (path.Length == 0 || Options.Any(o => o.HasError)) return false;
         var isNew = false;
         var changes = Options.Where(o => o.IsDirty).Select(o => (o.Option, o.Value)).ToList();
         if (!await Job.RunAsync(Texts.T("Saving …"), () => _main.WriteAsync(() =>
@@ -183,7 +183,7 @@ public sealed class OptionsViewModel : ObservableObject
             foreach (var (option, value) in changes) file.Set(option, value);
             isNew = !File.Exists(path);
             file.Save();
-        }))) return;
+        }))) return false;
         if (isNew && game is not null)
         {
             _main.Settings.SetOwn(path, true);
@@ -196,6 +196,7 @@ public sealed class OptionsViewModel : ObservableObject
             await Loading;
         }
         _main.Tell(Texts.F("Saved in {0}. The change takes effect the next time the game starts.", path));
+        return true;
     }
 
     // ---------------------------------------------------------------- reAL only
@@ -225,7 +226,41 @@ public sealed class OptionsViewModel : ObservableObject
             if (needsReal) await _main.EnsureAsync(ComponentKind.Real, Job);
             await _main.WriteAsync(change);
         });
+        RefreshSystem();
+    }
+
+    private void RefreshSystem()
+    {
         RaiseAll(nameof(ComRedirect), nameof(ReDmServer));
+        _main.Games.RefreshRestoreAll();
+    }
+
+    /// <summary>What is set here for all of Windows, by its label.</summary>
+    internal IReadOnlyList<string> ForAllOfWindows
+    {
+        get
+        {
+            var list = new List<string>();
+            if (_system.IsRedirectedHere) list.Add(Texts.T("Redirect DirectSound over COM to reAL"));
+            if (_system.ReDmRegistered) list.Add(Texts.T("Register reDM as DirectMusic"));
+            return list;
+        }
+    }
+
+    internal async Task RestoreSystemAsync()
+    {
+        try { await _main.WriteAsync(_system.RemoveAll); }
+        finally { RefreshSystem(); }
+    }
+
+    /// <summary>At the start: a redirection to a file that is gone would leave programs without sound.</summary>
+    internal async Task CheckSystemAsync()
+    {
+        var isDead = false;
+        await _main.WriteAsync(() => isDead = _system.RemoveDeadRedirect());
+        if (!isDead) return;
+        RefreshSystem();
+        _main.Tell(Texts.T("The redirection of DirectSound over COM is turned off again: its file was gone, and programs could have been left without sound. You can turn it on again under “reAL”."), true);
     }
 
     public Task RefreshSystemCopiesAsync() => _main.WriteAsync(() => _system.Refresh(_main.Store.RealDsound));

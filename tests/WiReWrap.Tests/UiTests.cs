@@ -300,20 +300,129 @@ public class UiTests(Ui ui)
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task EaxIsTurnedOnTogetherWithTheFilesOrNothingIs() => ui.RunAsync(async (main, window, t) =>
+    {
+        var dir = Path.Combine(main.Paths.ComponentsDir, "reAL", "3.2.2");
+        t.Pe("r.dll", text: "reAL_winmm_bind reAL-version:3.2.2\0");
+        Directory.CreateDirectory(dir);
+        File.Copy(t["r.dll"], Path.Combine(dir, "dsound.dll"));
+        File.WriteAllText(Path.Combine(dir, "release.json"), System.Text.Json.JsonSerializer.Serialize(new Release("3.2.2", "a.zip", "", null, default, "", "")));
+        const string Off = "[ALAudio.ALAudioSubsystem]\r\nUseEAX=False\r\nUse3DSound=False\r\n";
+        var (game, file) = await AddGameAsync(main, t);
+        File.WriteAllText(file, Off);
+        (game.UseOpenAl, game.UseReal) = (false, true);
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read)) await DoAsync(game, game.Apply);
+        Assert.True(main.IsError);
+        main.CloseMessage.Execute(null);
+        Assert.Equal(["game.exe", "game.ini"], t.Names("Game"));
+        Assert.Empty(main.Settings.EaxBefore);
+        Assert.True(game.UseReal);
+
+        await DoAsync(game, game.Apply);
+        Assert.Equal(Off.Replace("False", "True"), File.ReadAllText(file));
+        await DoAsync(game, game.Remove);
+        Assert.Equal(Off, File.ReadAllText(file));
+        Assert.Empty(main.Settings.EaxBefore);
+    });
+
+    [Fact]
+    public Task SettingsThatAreNotSavedAreAskedForAtTheEnd() => ui.RunAsync(async (main, window, t) =>
+    {
+        await main.Real.Loading;
+        var option = main.Real.Options.First(o => o.Option.Type == OptionType.Bool);
+        option.IsOn = !option.IsOn;
+        var asked = 0;
+        bool? answer = null;
+        main.AskOrBack = _ =>
+        {
+            asked++;
+            return answer;
+        };
+        window.Close();
+        await Ui.ShownAsync();
+        Assert.Equal((1, true, true), (asked, window.IsVisible, main.Real.IsDirty));
+
+        answer = true;
+        window.Close();
+        for (var i = 0; window.IsVisible && i < 200; i++) await Task.Delay(10);
+        Assert.Equal((2, false, false), (asked, window.IsVisible, main.Real.IsDirty));
+        Assert.True(File.Exists(main.Real.FilePath));
+    });
+
+    [Fact]
+    public Task ANoteBeingWrittenIsKeptAtTheEnd() => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, _) = await AddGameAsync(main, t);
+        main.Games.Part = GamePart.Settings;
+        await Ui.ShownAsync();
+        var box = Ui.All<TextBox>(window).Single(b => b.Name == "Note");
+        FocusManager.SetFocusedElement(window, box);
+        box.Text = "half a sentence";
+        Assert.Equal("", game.Fixes.Note);
+        window.Close();
+        Assert.Equal("half a sentence", game.Fixes.Note);
+    });
+
+    [Theory]
+    [InlineData(null, 1, true)]
+    [InlineData(false, 0, true)]
+    [InlineData(true, 0, false)]
+    public Task AGameThatIsSetUpDoesNotLeaveTheListUnasked(bool? answer, int games, bool isSetUp) => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, _) = await AddGameAsync(main, t);
+        game.UseOneCore = true;
+        await DoAsync(game, game.Apply);
+        main.AskOrBack = _ => answer;
+        await DoAsync(game, game.Forget);
+        Assert.Equal((games, isSetUp), (main.Games.Games.Count, File.Exists(t[@"Game\WiReWrap.json"])));
+    });
+
+    [Fact]
+    public Task AFolderIsNoLongerSearchedButItsSetUpGamesStay() => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, _) = await AddGameAsync(main, t);
+        game.UseOneCore = true;
+        await DoAsync(game, game.Apply);
+        // (as if the search had found it there)
+        main.Settings.ManualGames.Clear();
+        main.Settings.ExtraFolders.AddRange([t.Path, @"X:\other"]);
+        main.Games.RefreshTexts();
+        Assert.Equal(2, main.Games.Folders.Count);
+        main.Games.RemoveFolder.Execute(t.Path);
+        main.Games.Job.Cancel();
+        while (main.Games.Job.IsRunning) await Task.Delay(10);
+        Assert.Equal([@"X:\other"], main.Games.Folders);
+        Assert.Equal([game.Exe], main.Settings.ManualGames);
+    });
+
+    [Theory]
+    [InlineData("Do it", true)]
+    [InlineData("Leave it", false)]
+    [InlineData("Back", null)]
+    public Task AQuestionCanHaveAWayBack(string button, bool? answer) => ui.RunAsync(async (main, window, t) =>
+    {
+        Press(window, button);
+        Assert.Equal(answer, QuestionWindow.AskOrBack(new("Title", "Text", "Do it", "Leave it") { Back = "Back" }));
+        await Ui.ShownAsync();
+    });
+
+    private static void Press(Window window, string button) => window.Dispatcher.InvokeAsync(async () =>
+    {
+        await Ui.ShownAsync();
+        var dialog = Application.Current.Windows.OfType<QuestionWindow>().Single();
+        Assert.Same(window, dialog.Owner);
+        var b = Ui.All<Button>(dialog).Single(b => button.Equals(b.Content));
+        b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        if (dialog.IsVisible) dialog.Close();
+    });
+
     [Theory]
     [InlineData("Do it", true)]
     [InlineData("Leave it", false)]
     public Task AQuestionIsAnswered(string button, bool answer) => ui.RunAsync(async (main, window, t) =>
     {
-        _ = window.Dispatcher.InvokeAsync(async () =>
-        {
-            await Ui.ShownAsync();
-            var dialog = Application.Current.Windows.OfType<QuestionWindow>().Single();
-            Assert.Same(window, dialog.Owner);
-            var b = Ui.All<Button>(dialog).Single(b => button.Equals(b.Content));
-            b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            if (dialog.IsVisible) dialog.Close();
-        });
+        Press(window, button);
         Assert.Equal(answer, QuestionWindow.Ask(new("Title", "Text", "Do it", "Leave it")));
         await Ui.ShownAsync();
     });
