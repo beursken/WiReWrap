@@ -267,4 +267,50 @@ public class PlaceTests
         file.Save();
         Assert.Equal("[general]\r\nchannels=quad # my headset\r\n# more\r\n", File.ReadAllText(t["alsoft.ini"]));
     }
+
+    [Theory]
+    [InlineData("[General]\r\nstereo-encoding=hrtf\r\n", "[General]\r\n")]
+    [InlineData("stereo-encoding=hrtf\r\n", "")]
+    [InlineData("[general]\r\nstereo-encoding = \"hrtf\"\r\n", "[general]\r\n")]
+    public void OpenAlSoftsWaysOfWritingAreUnderstood(string text, string without)
+    {
+        using var t = new TempDir();
+        var file = t["alsoft.ini"];
+        var stereo = AlsoftOptions.All.First(o => o.Key == "stereo-encoding");
+        string? After(string? value)
+        {
+            File.WriteAllText(file, text);
+            var f = new OptionFile(ComponentKind.OpenAlSoft, file);
+            Assert.Equal("hrtf", f.Get(stereo));
+            f.Set(stereo, value);
+            f.Save();
+            return File.Exists(file) ? File.ReadAllText(file) : "";
+        }
+        Assert.DoesNotContain("hrtf", After("uhj"));
+        Assert.Equal("uhj", new OptionFile(ComponentKind.OpenAlSoft, file).Get(stereo));
+        Assert.Equal(without, After(null));
+    }
+
+    [Fact]
+    public void AnEmptyValueOfOpenAlSoftMeansTheUsualOne()
+    {
+        using var t = new TempDir();
+        File.WriteAllText(t["alsoft.ini"], "[General]\r\nperiods=4\r\nperiods=\r\n[Decoder]\r\nhq-mode=false\r\n");
+        var file = new OptionFile(ComponentKind.OpenAlSoft, t["alsoft.ini"]);
+        Assert.Equal("3", file.Get(AlsoftOptions.All.First(o => o.Key == "periods")));
+        // (the other sections it knows only as they are written)
+        Assert.Null(file.Get(AlsoftOptions.All.First(o => o.Key == "hq-mode")));
+    }
+
+    [Fact]
+    public void AFileThatCannotBeWrittenWholeIsNotThere()
+    {
+        using var t = new TempDir();
+        void Write() => Installer.WriteWhole(t["a.dll"], s => { s.Write("half"u8); throw new IOException(); });
+        Assert.Throws<IOException>(Write);
+        Assert.Empty(Directory.GetFiles(t.Path));
+        File.WriteAllText(t["a.dll"], "old");
+        Assert.Throws<IOException>(Write);
+        Assert.Equal("old", File.ReadAllText(t["a.dll"]));
+    }
 }

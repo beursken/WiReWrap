@@ -417,14 +417,16 @@ public static class Installer
     }
 
     /// <summary>Writes a file so that it is never there by half, even if the computer goes off meanwhile.</summary>
-    internal static void WriteWhole(string file, string text)
+    internal static void WriteWhole(string file, string text) => WriteWhole(file, s => s.Write(Encoding.UTF8.GetBytes(text)));
+
+    internal static void WriteWhole(string file, Action<Stream> write)
     {
         var temp = file + ".new";
         try
         {
             using (var s = new FileStream(temp, FileMode.Create, FileAccess.Write))
             {
-                s.Write(Encoding.UTF8.GetBytes(text));
+                write(s);
                 // (else the new name may reach the disk before what is in the file)
                 s.Flush(true);
             }

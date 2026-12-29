@@ -356,7 +356,20 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     private static UserException Blocked(string file, Exception? inner) => new(
         Texts.F("Antivirus software has blocked {0}. WiReWrap does not work around that: without this file, what it is for cannot be set up.", file), inner);
 
-    private static void Extract(ZipArchiveEntry e, string to) => Guard(e.Name, () => e.ExtractToFile(to, true));
+    /// <summary>Whole or not at all: what is there counts as complete.</summary>
+    private static void Extract(ZipArchiveEntry e, string to) => Guard(e.Name, () =>
+    {
+        try
+        {
+            Installer.WriteWhole(to, s =>
+            {
+                using var from = e.Open();
+                from.CopyTo(s);
+            });
+        }
+        // (antivirus software may take the file away before it has its name)
+        catch (FileNotFoundException x) { throw Blocked(e.Name, x); }
+    });
 
     internal static void Guard(string name, Action write)
     {

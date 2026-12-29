@@ -226,11 +226,10 @@ public sealed class OptionFile
         Kind = kind;
         Path = path;
         _headless = kind == ComponentKind.Real;
-        // (only OpenAL Soft knows comments behind a value)
-        var (ignoreCase, encoding, comment) = kind == ComponentKind.OpenAlSoft ? (false, IniFile.Utf8, '#') : (true, IniFile.Ansi, (char?)null);
-        _ini = File.Exists(path) ? IniFile.Load(path, ignoreCase, encoding, comment)
+        var (ignoreCase, encoding, alsoft) = kind == ComponentKind.OpenAlSoft ? (false, IniFile.Utf8, true) : (true, IniFile.Ansi, false);
+        _ini = File.Exists(path) ? IniFile.Load(path, ignoreCase, encoding, alsoft)
             : kind == ComponentKind.DxWnd ? IniFile.Parse(DxWndOptions.Template, ignoreCase, encoding)
-            : IniFile.Load(template ?? path, ignoreCase, encoding, comment);
+            : IniFile.Load(template ?? path, ignoreCase, encoding, alsoft);
     }
 
     public static IReadOnlyList<Option> OptionsOf(ComponentKind kind) => kind switch
@@ -280,6 +279,8 @@ public sealed class OptionFile
         var v = _ini.Get(o.Section, o.Key, _headless);
         if (o.Bit != 0 && v is not null) v = (Number(v) & o.Bit) != 0 ? "true" : "false";
         if (o.With.Any(w => (Number(_ini.Get(o.Section, w.Key)) & w.Bit) == 0)) return null;
+        // (to OpenAL Soft an empty value takes back what an earlier file says)
+        if (v is "" && Kind == ComponentKind.OpenAlSoft) return o.Default;
         return Complete && v is not null && v.Equals(o.Default, StringComparison.OrdinalIgnoreCase) ? null : v;
     }
 

@@ -8,11 +8,11 @@ public sealed class IniFile
     private readonly List<string> _lines;
     private readonly StringComparison _cmp;
     private readonly Encoding _encoding;
-    private readonly char? _comment;
+    private readonly bool _alsoft;
 
-    private IniFile(IEnumerable<string> lines, bool ignoreCase, Encoding encoding, char? comment)
+    private IniFile(IEnumerable<string> lines, bool ignoreCase, Encoding encoding, bool alsoft)
     {
-        _comment = comment;
+        _alsoft = alsoft;
         _lines = [.. lines];
         _cmp = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         _encoding = encoding;
@@ -28,18 +28,21 @@ public sealed class IniFile
         return Encoding.GetEncoding(0);
     }
 
-    /// <param name="comment">What begins a comment behind a value as well, where the program that reads the file has such comments.</param>
-    public static IniFile Parse(string text, bool ignoreCase, Encoding? encoding = null, char? comment = null) =>
-        new(text.Length == 0 ? [] : text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n'), ignoreCase, encoding ?? Utf8, comment);
+    /// <param name="alsoft">
+    /// Whether to read as OpenAL Soft does: “#” also begins a comment behind a value, a value may stand in quotes, and
+    /// "general" is written in any case (its own settings program writes "[General]") or left out above the first section.
+    /// </param>
+    public static IniFile Parse(string text, bool ignoreCase, Encoding? encoding = null, bool alsoft = false) =>
+        new(text.Length == 0 ? [] : text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n'), ignoreCase, encoding ?? Utf8, alsoft);
 
-    public static IniFile Load(string path, bool ignoreCase, Encoding encoding, char? comment = null)
+    public static IniFile Load(string path, bool ignoreCase, Encoding encoding, bool alsoft = false)
     {
-        if (!File.Exists(path)) return Parse("", ignoreCase, encoding, comment);
+        if (!File.Exists(path)) return Parse("", ignoreCase, encoding, alsoft);
         var bytes = File.ReadAllBytes(path);
         var text = bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF])
             ? Utf8.GetString(bytes, 3, bytes.Length - 3)
             : encoding.GetString(bytes);
-        return Parse(text, ignoreCase, encoding, comment);
+        return Parse(text, ignoreCase, encoding, alsoft);
     }
 
     /// <summary>
@@ -76,7 +79,7 @@ public sealed class IniFile
         }
         var last = -1;
         foreach (var (i, sec) in Walk(includeHeaders: true))
-            if (sec is not null && sec.Equals(section, _cmp) && _lines[i].Trim().Length > 0) last = i;
+            if (sec is not null && InSection(sec, section, headless) && _lines[i].Trim().Length > 0) last = i;
         if (last >= 0)
         {
             _lines.Insert(last + 1, line);
@@ -92,7 +95,8 @@ public sealed class IniFile
     public byte[] ToBytes() => _encoding.GetBytes(ToString());
 
     private bool InSection(string? actual, string wanted, bool headless) =>
-        actual is null ? headless : actual.Equals(wanted, _cmp);
+        _alsoft && wanted == "general" ? actual is null || actual.Equals(wanted, StringComparison.OrdinalIgnoreCase)
+            : actual is null ? headless : actual.Equals(wanted, _cmp);
 
     private IEnumerable<(int Index, string? Section)> Walk(bool includeHeaders = false)
     {
@@ -112,7 +116,7 @@ public sealed class IniFile
 
     /// <summary>The comment behind a value, with the space before it.</summary>
     private string CommentOf(string line) =>
-        _comment is { } c && line.IndexOf(c) is >= 0 and var at ? line[line[..at].TrimEnd().Length..] : "";
+        _alsoft && line.IndexOf('#') is >= 0 and var at ? line[line[..at].TrimEnd().Length..] : "";
 
     private bool TryKey(string line, out string key, out string value)
     {
@@ -123,6 +127,7 @@ public sealed class IniFile
         if (eq <= 0) return false;
         key = t[..eq].Trim();
         value = t[(eq + 1)..].Trim();
+        if (_alsoft && value.Length > 1 && value[0] is '"' or '\'' && value[^1] == value[0]) value = value[1..^1];
         return true;
     }
 }
