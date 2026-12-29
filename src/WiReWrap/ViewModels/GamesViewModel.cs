@@ -124,6 +124,7 @@ public sealed class GamesViewModel : ObservableObject
     {
         var s = _main.Settings;
         string[] extra = [.. s.ExtraFolders], manual = [.. s.ManualGames];
+        var titles = new Dictionary<string, string>(s.ManualTitles, s.ManualTitles.Comparer);
         var fixes = s.Fixes;
         var chosen = new Dictionary<string, string>(s.ChosenExe, s.ChosenExe.Comparer);
         var known = Games.ToList();
@@ -144,9 +145,9 @@ public sealed class GamesViewModel : ObservableObject
         {
             var list = _scanner.Value.Scan(extra, progress, stop).ToList();
             foreach (var exe in manual.Where(File.Exists))
-                if (list.Find(g => Covers(chosen.GetValueOrDefault(g.Folder) ?? g.Exe, g.Executables, exe)) is not { } same) list.Add(_scanner.Value.FromExe(exe));
+                if (list.Find(g => Covers(chosen.GetValueOrDefault(g.Folder) ?? g.Exe, g.Executables, exe)) is not { } same) list.Add(_scanner.Value.FromExe(exe, titles.GetValueOrDefault(exe)));
                 // (what is set up for that program has to stay in view)
-                else if (!chosen.TryAdd(same.Folder, exe) && !exe.Equals(chosen[same.Folder], StringComparison.OrdinalIgnoreCase) && HasOwn(exe, fixes)) list.Add(_scanner.Value.FromExe(exe));
+                else if (!chosen.TryAdd(same.Folder, exe) && !exe.Equals(chosen[same.Folder], StringComparison.OrdinalIgnoreCase) && HasOwn(exe, fixes)) list.Add(_scanner.Value.FromExe(exe, titles.GetValueOrDefault(exe)));
             return list.AsParallel().AsOrdered().WithCancellation(stop)
                 .Select(g => known.FirstOrDefault(k => k.IsFor(g)) ?? Make(g)).OfType<GameViewModel>().ToList();
         }, stop);
@@ -171,18 +172,37 @@ public sealed class GamesViewModel : ObservableObject
         fixes.Any(f => f.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)) || (Installer.GetState(exe).Engines & Engines.Marks) != 0;
 
     /// <summary>What is set up for a program gets an entry of its own when another one is chosen, or nobody could restore it.</summary>
-    internal async Task KeepAsync(string exe)
+    internal async Task KeepAsync(string exe, string title)
     {
-        if (!IsManual(exe)) _main.Settings.ManualGames.Add(exe);
+        AddFound(exe, title);
         _main.SaveSettings();
         if (Games.Any(g => g.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase))) return;
-        Games.Add(await Task.Run(() => new GameViewModel(_main, _scanner.Value.FromExe(exe), null)));
+        Games.Add(await Task.Run(() => new GameViewModel(_main, _scanner.Value.FromExe(exe, title), null)));
     }
 
     /// <summary>The other way round: an entry that was kept goes when its program is chosen in the game's own again.</summary>
     internal void DropDouble(GameViewModel game)
     {
-        if (Games.FirstOrDefault(g => g != game && g.IsManual && g.Job.IsIdle && g.Exe.Equals(game.Exe, StringComparison.OrdinalIgnoreCase)) is { } same) Games.Remove(same);
+        if (Games.FirstOrDefault(g => g != game && g.IsManual && g.Job.IsIdle && g.Exe.Equals(game.Exe, StringComparison.OrdinalIgnoreCase)) is not { } same) return;
+        Games.Remove(same);
+        // (or it would be back once another program is chosen, with nothing set up)
+        RemoveManual(game.Exe);
+        _main.SaveSettings();
+    }
+
+    /// <summary>Puts a game that a search has found on the list of those that stay without one.</summary>
+    private void AddFound(string exe, string title)
+    {
+        if (IsManual(exe)) return;
+        _main.Settings.ManualGames.Add(exe);
+        _main.Settings.ManualTitles[exe] = title;
+    }
+
+    private void RemoveManual(string exe)
+    {
+        bool IsIt(string x) => x.Equals(exe, StringComparison.OrdinalIgnoreCase);
+        _main.Settings.ManualGames.RemoveAll(IsIt);
+        foreach (var x in _main.Settings.ManualTitles.Keys.Where(IsIt).ToList()) _main.Settings.ManualTitles.Remove(x);
     }
 
     private bool IsManual(string exe) => _main.Settings.ManualGames.Contains(exe, StringComparer.OrdinalIgnoreCase);
@@ -191,6 +211,7 @@ public sealed class GamesViewModel : ObservableObject
     public void Update()
     {
         var selected = Selected;
+        foreach (var g in Games) g.RefreshLabel();
         View.Refresh();
         Selected = selected;
         IsEmpty = Games.Count == 0;
@@ -249,7 +270,7 @@ public sealed class GamesViewModel : ObservableObject
     private Task RemoveFolderAsync(string folder)
     {
         var inside = Path.TrimEndingDirectorySeparator(folder) + "\\";
-        _main.Settings.ManualGames.AddRange(Games.Where(g => g.IsInstalled && !IsManual(g.Exe) && g.Exe.StartsWith(inside, StringComparison.OrdinalIgnoreCase)).Select(g => g.Exe));
+        foreach (var g in Games.Where(g => g.IsInstalled && g.Exe.StartsWith(inside, StringComparison.OrdinalIgnoreCase))) AddFound(g.Exe, g.Title);
         _main.Settings.ExtraFolders.Remove(folder);
         _main.SaveSettings();
         RefreshFolders();
@@ -289,14 +310,14 @@ public sealed class GamesViewModel : ObservableObject
                 if (g.IsInstalled) return;
             }
         }
-        _main.Settings.ManualGames.RemoveAll(x => x.Equals(g.Exe, StringComparison.OrdinalIgnoreCase));
+        RemoveManual(g.Exe);
         _main.SaveSettings();
         Games.Remove(g);
         Selected = View.Cast<GameViewModel>().FirstOrDefault();
         Update();
     }
 
-    private static string Titles(List<GameViewModel> games) => string.Join("\n", games.Take(15).Select(g => "• " + g.Title)) + (games.Count > 15 ? "\n…" : "");
+    private static string Titles(List<GameViewModel> games) => string.Join("\n", games.Take(15).Select(g => "• " + g.Label)) + (games.Count > 15 ? "\n…" : "");
 
     private async Task InstallAllAsync()
     {

@@ -70,15 +70,16 @@ public sealed partial class GameScanner(GameDatabase database)
     }
 
     /// <summary>A game the user points at.</summary>
-    public FoundGame FromExe(string exe)
+    /// <param name="title">The title it is known by from an earlier search.</param>
+    public FoundGame FromExe(string exe, string? title = null)
     {
         var dir = Path.GetDirectoryName(exe)!;
         // (the exe often lies in a folder such as System or bin: the game's name is further up)
-        GameInfo? info = null;
+        var info = database.Match(title);
         var at = dir;
         for (var i = 0; i < 3 && info is null && at is not null; i++, at = Path.GetDirectoryName(at)) info = database.Match(Path.GetFileName(at));
         info ??= database.Match(Path.GetFileNameWithoutExtension(exe));
-        return new FoundGame(info?.Name ?? Path.GetFileNameWithoutExtension(exe), dir, exe, [exe], ByHand, info);
+        return new FoundGame(title ?? info?.Name ?? Path.GetFileNameWithoutExtension(exe), dir, exe, [exe], ByHand, info);
     }
 
     // ---------------------------------------------------------------- the stores

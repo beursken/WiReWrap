@@ -122,7 +122,7 @@ public sealed class OptionsViewModel : ObservableObject
         var dirty = IsDirty;
         while (Scopes.Count > (HasGlobal ? 1 : 0)) Scopes.RemoveAt(Scopes.Count - 1);
         foreach (var g in _main.Games.Games.Where(IsOffered).OrderBy(g => g.Title))
-            Scopes.Add(new Scope(_main.Games.Games.Count(x => x.Title == g.Title) > 1 ? $"{g.Title} ({g.Folder})" : g.Title, g));
+            Scopes.Add(new Scope(g.Label, g));
         // (a game may have another program by now, and what was set up for the former one an entry of its own)
         _scope = Scopes.FirstOrDefault(s => s.Game is not null && s.Game.Exe == exe) ?? Scopes.FirstOrDefault(s => PathOf(s) == FilePath) ?? Scopes.FirstOrDefault();
         RaiseAll(nameof(Scope), nameof(HasScope), nameof(HasNoScope));

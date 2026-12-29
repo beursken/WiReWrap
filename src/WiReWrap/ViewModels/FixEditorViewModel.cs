@@ -98,7 +98,10 @@ public sealed class FixEditorViewModel : ObservableObject
 
     private (FixStyle Style, string Value)? Known => _entries.Where(e => (e.Section ?? "").Equals(Section, StringComparison.OrdinalIgnoreCase) && e.Key.Equals(Key.Trim(), StringComparison.OrdinalIgnoreCase))
         .Select(e => ((FixStyle, string)?)(e.Style, e.Value)).FirstOrDefault();
-    public string Now => Known is { } k ? Texts.F("Now: {0}", k.Value) : Key.Trim().Length > 0 ? Texts.T("Not there yet, is added") : "";
+    /// <summary>The sections that have the setting, while none is chosen: the first of them would be changed, whichever is meant.</summary>
+    private IReadOnlyList<string> Unsettled => Section.Trim().Length > 0 || Known is not null ? []
+        : [.. _entries.Where(e => e.Section is not null && e.Key.Equals(Key.Trim(), StringComparison.OrdinalIgnoreCase)).Select(e => $"[{e.Section}]").Distinct(StringComparer.OrdinalIgnoreCase)];
+    public string Now => Unsettled.Count > 0 ? "" : Known is { } k ? Texts.F("Now: {0}", k.Value) : Key.Trim().Length > 0 ? Texts.T("Not there yet, is added") : "";
 
     private string _value = "";
     public string Value { get => _value; set { if (Set(ref _value, value)) Check(); } }
@@ -134,6 +137,7 @@ public sealed class FixEditorViewModel : ObservableObject
                 : Texts.T("Only settings files (.ini, .cfg, .conf, .ltx, .txt) in the folder of the game or in a subfolder of Documents or AppData are possible.");
         if (fix.Key.Length == 0) return Texts.T("Enter the name of the setting.");
         if (!fix.IsAllowed) return fix.Style == FixStyle.Number ? Texts.T("Enter a whole number.") : Texts.T("This name or value cannot stand in such a file.");
+        if (Unsettled is { Count: > 0 } sections) return Texts.F("Choose a section: this name stands in {0}.", string.Join(", ", sections));
         return fix.Look(_exe, _bits).State switch
         {
             FixState.Missing => IsRegistry ? Texts.T("This key is not there.") : Texts.T("This file or section is not there."),

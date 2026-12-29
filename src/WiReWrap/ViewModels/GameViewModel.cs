@@ -228,6 +228,17 @@ public sealed class GameViewModel : ObservableObject
     public ICommand Forget { get; }
 
     public string Title => _game.Title;
+    /// <summary>The title, and which one it is where several entries bear it.</summary>
+    public string Label
+    {
+        get
+        {
+            var others = _main.Games.Games.Where(g => g != this && g.Title == Title).ToList();
+            var name = Path.GetFileName(Exe);
+            return others.Count == 0 ? Title : $"{Title} ({(others.Any(g => Path.GetFileName(g.Exe).Equals(name, StringComparison.OrdinalIgnoreCase)) ? Exe : name)})";
+        }
+    }
+    internal void RefreshLabel() => Raise(nameof(Label));
     public string Source => Texts.T(_game.Source);
     public bool IsManual => _game.Source == GameScanner.ByHand;
     public string Folder => Path.GetDirectoryName(Exe)!;
@@ -331,7 +342,7 @@ public sealed class GameViewModel : ObservableObject
             var info = _game.Info;
             Analysis = await Task.Run(() => GameAnalyzer.Analyze(exe, info));
             await RefreshAsync(resetChoice: true);
-            if (kept is not null) await _main.Games.KeepAsync(kept);
+            if (kept is not null) await _main.Games.KeepAsync(kept, Title);
         });
         _main.Games.DropDouble(this);
         _main.Games.Update();

@@ -515,6 +515,64 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task AKeptProgramStillKnowsItsGame() => ui.RunAsync(async (main, window, t) =>
+    {
+        string first = t.Pe(@"Neo\one\game.exe"), second = t.Pe(@"Neo\two\other.exe");
+        var ini = t[@"Neo\one\MatrixConfig.ini"];
+        File.WriteAllText(ini, "EAX_ENABLED=1\r\n");
+        var info = GameDatabase.LoadEmbedded().Match("The Matrix: Path of Neo")!;
+        var game = new GameViewModel(main, new FoundGame(info.Name, t["Neo"], first, [first, second], "Steam", info), null);
+        main.Games.Games.Add(game);
+        (game.UseReal, game.UseOneCore) = (false, true);
+        await DoAsync(game, game.Apply);
+        main.Settings.EaxBefore[ini] = new() { ["EAX_ENABLED"] = "0" };
+        main.AskOrBack = _ => false;
+        await ChooseAsync(game, second);
+        // (as after a new start)
+        main.Games.Games.Clear();
+        await main.Games.ScanAsync();
+        var kept = main.Games.Games.Single(g => g.Exe == first);
+        await kept.LookAsync();
+        Assert.Equal((info.Name, true), (kept.Title, kept.HasEaxSwitch));
+        await DoAsync(kept, kept.Remove);
+        Assert.Equal("EAX_ENABLED=0", File.ReadAllText(ini).Trim());
+        await main.Games.ForgetAsync(kept);
+        Assert.Empty(main.Settings.ManualTitles);
+    });
+
+    [Fact]
+    public Task AKeptProgramThatIsChosenAgainDoesNotComeBackEmpty() => ui.RunAsync(async (main, window, t) =>
+    {
+        string first = t.Pe(@"G\one.exe"), second = t.Pe(@"G\bin\two.exe");
+        var game = AddWithTwo(main, first, second);
+        await DoAsync(game, game.Apply);
+        main.AskOrBack = _ => false;
+        await ChooseAsync(game, second);
+        Assert.Equal(["Game (one.exe)", "Game (two.exe)"], main.Games.Games.Select(g => g.Label).Order());
+        await ChooseAsync(game, first);
+        Assert.Equal("Game", game.Label);
+        await DoAsync(game, game.Remove);
+        await ChooseAsync(game, second);
+        Assert.Empty(main.Settings.ManualGames);
+        Assert.Empty(main.Settings.ManualTitles);
+    });
+
+    [Fact]
+    public void ASettingInSeveralSectionsNeedsOne()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"G\game.exe");
+        File.WriteAllText(t[@"G\game.ini"], "Top=1\r\n[Video]\r\nEnabled=1\r\n[Audio]\r\nEnabled=1\r\n");
+        var e = new FixEditorViewModel(exe, Bits.X86, null) { Place = @"{exe}\game.ini", Key = "Enabled", Value = "0" };
+        Assert.Equal((false, ""), (e.IsReady, e.Now));
+        Assert.Contains("[Video], [Audio]", e.Problem);
+        e.Section = "Audio";
+        Assert.True(e.IsReady, e.Problem);
+        (e.Section, e.Key, e.Value) = ("", "Top", "0");
+        Assert.True(e.IsReady, e.Problem);
+    }
+
+    [Fact]
     public Task UnsavedSettingsMoveToTheChosenProgram() => ui.RunAsync(async (main, window, t) =>
     {
         string first = t.Pe(@"G\one.exe"), second = t.Pe(@"G\bin\two.exe");

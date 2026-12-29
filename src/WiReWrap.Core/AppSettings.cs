@@ -20,6 +20,8 @@ public sealed class AppSettings
     public bool CheckUpdatesOnStart { get; set; } = true;
     public List<string> ExtraFolders { get; set; } = [];
     public List<string> ManualGames { get; set; } = [];
+    /// <summary>Titles of those among them that were found by a search before: their folders alone may not tell the game.</summary>
+    public Dictionary<string, string> ManualTitles { get; set; } = [];
     /// <summary>Folder of a game to the program the user picked there.</summary>
     public Dictionary<string, string> ChosenExe { get; set; } = [];
 

@@ -126,6 +126,7 @@
   "Choose a file.": "Wähle eine Datei.",
   "Choose a folder with games": "Ordner mit Spielen wählen",
   "Choose a folder with packages or unpacked wrappers": "Ordner mit Paketen oder entpackten Wrappern auswählen",
+  "Choose a section: this name stands in {0}.": "Wähle einen Abschnitt: Dieser Name steht in {0}.",
   "Choose a settings file of the game": "Einstellungsdatei des Spiels wählen",
   "Choose packages of the wrappers": "Pakete der Wrapper auswählen",
   "Choose the program file of the game": "Programmdatei des Spiels wählen",

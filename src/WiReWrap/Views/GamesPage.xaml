@@ -74,7 +74,7 @@
                              HorizontalContentAlignment="Stretch" Padding="4,0" AutomationProperties.Name="{l:T 'Games found'}">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource Item}">
-                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
                                 <Setter Property="AutomationProperties.HelpText" Value="{Binding Status}" />
                             </Style>
                         </ListBox.ItemContainerStyle>
@@ -90,7 +90,7 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Exe}" />
+                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Exe}" />
                                     <TextBlock FontSize="{l:Font 12}" TextTrimming="CharacterEllipsis">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
