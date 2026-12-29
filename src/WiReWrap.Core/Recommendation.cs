@@ -154,6 +154,7 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         var e = Engines;
         if ((e & Engines.DgVoodoo) == Engines.DgVoodoo) e = e & ~Engines.DgVoodoo | Wrappers.DgVoodooFor(a);
         e &= Wrappers.Possible(a.Bits) | a.Bits switch { Bits.X86 => Engines.Sound, Bits.X64 => Engines.OpenAlSoft, _ => Engines.None };
+        if (e.HasFlag(Engines.Real)) e &= ~Engines.Dsoal;
         var own = (a.LargeAddress ? Engines.LargeAddress : 0) | (a.OneCore ? Engines.OneCore : 0);
         return e & ~(own & ~installed);
     }

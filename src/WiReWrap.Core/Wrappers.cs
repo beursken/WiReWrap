@@ -6,19 +6,21 @@ public sealed record WrapperFile(string Name, SourceFile Source, Engines Engine,
 /// <summary>Which files of the wrappers for graphics and controllers belong into a game's folder, and with which settings.</summary>
 public static class Wrappers
 {
-    /// <summary>The only names the installer writes for wrappers.</summary>
+    internal const string Dsoal = "dsoal-aldrv.dll";
+
+    /// <summary>The only names the installer writes for wrappers, besides DSOAL's dsound.dll.</summary>
     public static IReadOnlyList<string> FileNames { get; } =
     [
         "DDraw.dll", "D3DImm.dll", "D3D8.dll", "D3D9.dll", "Glide.dll", "Glide2x.dll", "Glide3x.dll",
         "dinput.dll", "dinput8.dll", "winmm.dll", "Xidi.32.dll", "Xidi.64.dll", "d3drm.dll", "3dfxspl2.dll", "3dfxspl3.dll",
-        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll",
+        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", Dsoal,
     ];
 
     /// <summary>What a program of this architecture can use.</summary>
     public static Engines Possible(Bits bits) => bits switch
     {
-        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper,
-        Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi,
+        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal,
+        Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi | Engines.Dsoal,
         _ => Engines.None,
     };
 
@@ -36,6 +38,9 @@ public static class Wrappers
     /// <summary>What a choice drags along or rules out, after <paramref name="changed"/> was ticked or not.</summary>
     public static Engines Adjust(Engines choice, Engines changed)
     {
+        // both are the game's dsound.dll (and reAL's winmm.dll needs reAL's)
+        if (changed == Engines.Dsoal && choice.HasFlag(Engines.Dsoal)) choice &= ~(Engines.Real | Engines.RealWinmm);
+        if (changed == Engines.Real) choice &= choice.HasFlag(Engines.Real) ? ~Engines.Dsoal : ~Engines.RealWinmm;
         // both are the game's dinput.dll
         if (changed == Engines.Xidi && choice.HasFlag(Engines.Xidi)) choice &= ~Engines.DInputTo8;
         if (changed == Engines.DInputTo8 && choice.HasFlag(Engines.DInputTo8)) choice &= ~Engines.Xidi;
@@ -77,6 +82,7 @@ public static class Wrappers
         var (ms, glide) = x64 ? (@"MS\x64", @"3Dfx\x64") : (@"MS\x86", @"3Dfx\x86");
         return
         [
+            .. Of(ComponentKind.Dsoal, Engines.Dsoal, x64 ? "Win64" : "Win32", "dsound.dll", Dsoal),
             .. Of(ComponentKind.DgVoodoo, Engines.DgDirectDraw, ms, "DDraw.dll", "D3DImm.dll"),
             .. Of(ComponentKind.DgVoodoo, Engines.DgDirect3D8, ms, "D3D8.dll"),
             .. Of(ComponentKind.DgVoodoo, Engines.DgDirect3D9, ms, "D3D9.dll"),

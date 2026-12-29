@@ -5,7 +5,7 @@ namespace WiReWrap.Core;
 
 public enum SoundState { NoSound, DeviceFailed, Plain, A3d, Eax }
 
-/// <summary>What a game's last run looked like in the log of reAL or OpenAL Soft.</summary>
+/// <summary>What a game's last run looked like in the log of reAL or OpenAL Soft, the one inside DSOAL included.</summary>
 /// <param name="Eax">The highest EAX version used; 0 where the log does not say (OpenAL Soft).</param>
 public sealed record SoundCheck(ComponentKind Kind, SoundState State, int Eax, DateTime When)
 {
@@ -29,7 +29,7 @@ public static partial class SoundLog
         Path.Combine(paths.LogsDir, $"{Path.GetFileNameWithoutExtension(exe)}-{Installer.Hash(Encoding.UTF8.GetBytes(exe.ToUpperInvariant()))[..8]}.log");
 
     /// <summary>
-    /// What makes both write a log for one start, without a change to the game's files. The variables are for the
+    /// What makes them write a log for one start, without a change to the game's files. The variables are for the
     /// game's process only.
     /// </summary>
     public static Dictionary<string, string> Variables(AppPaths paths, string exe, Engines engines)
@@ -42,7 +42,7 @@ public static partial class SoundLog
             var set = OptionFile.ForGame(ComponentKind.Real, exe).Get(log) ?? OptionFile.Global(ComponentKind.Real, paths).Get(log);
             if (set is null or "" or "0") v["REAL_LOG"] = "1";
         }
-        if (engines.HasFlag(Engines.OpenAlSoft))
+        if ((engines & (Engines.OpenAlSoft | Engines.Dsoal)) != 0)
         {
             Directory.CreateDirectory(paths.LogsDir);
             var conf = Path.Combine(paths.LogsDir, "check.ini");

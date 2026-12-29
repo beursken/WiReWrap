@@ -19,7 +19,7 @@ body:
     id: engine
     attributes:
       label: What works? / Was funktioniert?
-      options: [reAL, reAL + winmm.dll, OpenAL Soft, reAL + OpenAL Soft, Nothing / Nichts, Not tested / Nicht getestet]
+      options: [reAL, reAL + winmm.dll, DSOAL, OpenAL Soft, reAL + OpenAL Soft, Nothing / Nichts, Not tested / Nicht getestet]
     validations:
       required: true
   - type: textarea

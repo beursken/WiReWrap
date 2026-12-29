@@ -144,6 +144,7 @@ public sealed class RecommendationViewModel : ObservableObject
     private static IEnumerable<string> NamesOf(Engines e)
     {
         if (e.HasFlag(Engines.Real)) yield return e.HasFlag(Engines.RealWinmm) ? Texts.F("{0} with winmm", "reAL") : "reAL";
+        if (e.HasFlag(Engines.Dsoal)) yield return "DSOAL";
         if (e.HasFlag(Engines.OpenAlSoft)) yield return "OpenAL Soft";
         if ((e & Engines.DgVoodoo) != 0) yield return $"dgVoodoo 2 ({Interfaces(e, Engines.DgDirectDraw, Engines.DgDirect3D8, Engines.DgDirect3D9)}{(e.HasFlag(Engines.DgGlide) ? ((e & Engines.DgVoodoo) == Engines.DgGlide ? "" : ", ") + "Glide" : "")})";
         if ((e & Engines.DxWrapper) != 0) yield return e.HasFlag(Engines.DxDDrawCompat) ? "dxwrapper (DDrawCompat)" : $"dxwrapper ({Interfaces(e, Engines.DxDirectDraw, Engines.DxDirect3D8, Engines.DxDirect3D9)})";

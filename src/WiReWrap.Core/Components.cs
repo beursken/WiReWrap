@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
 
-public enum ComponentKind { Real, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper }
+public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper }
 
 public enum ExtraKind { D3drm, GlideSplash }
 
@@ -59,6 +59,8 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     {
         ComponentKind.Real => new("reAL", "PlayNeth/reAL", "reAL", a => a.StartsWith("reAL", StringComparison.OrdinalIgnoreCase) && a.EndsWith(".zip", StringComparison.OrdinalIgnoreCase), ["dsound.dll"]),
         ComponentKind.OpenAlSoft => new("OpenAL Soft", "kcat/openal-soft", "openal-soft", a => a.EndsWith("-bin.zip", StringComparison.OrdinalIgnoreCase), [@"Win32\soft_oal.dll", @"Win64\soft_oal.dll"]),
+        // (one release collects all builds; "DSOAL.zip" is the newest of them)
+        ComponentKind.Dsoal => new("DSOAL", "kcat/dsoal", "dsoal", a => DsoalZip().IsMatch(a), [@"Win32\dsound.dll", @"Win32\dsoal-aldrv.dll", @"Win64\dsound.dll", @"Win64\dsoal-aldrv.dll"]),
         // (not the packages "_dbg" and "_dev64")
         ComponentKind.DgVoodoo => new("dgVoodoo 2", "dege-diosg/dgVoodoo2", "dgVoodoo2", a => DgVoodooZip().IsMatch(a), [@"MS\x86\DDraw.dll", @"MS\x86\D3D9.dll", @"MS\x64\D3D9.dll", @"3Dfx\x86\Glide2x.dll", "dgVoodoo.conf"]),
         ComponentKind.DInputTo8 => new("dinputto8", "elishacloud/dinputto8", "dinputto8", a => a.Equals("dinput.dll", StringComparison.OrdinalIgnoreCase), ["dinput.dll"]),
@@ -71,6 +73,8 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     };
 
     [GeneratedRegex(@"^v(\d+)_(\d+)_(\d+)(_fx\d+)?_build\.rar$", RegexOptions.IgnoreCase)] private static partial Regex DxWndRar();
+    [GeneratedRegex(@"^DSOAL(_r\d+)?\.zip$", RegexOptions.IgnoreCase)] private static partial Regex DsoalZip();
+    [GeneratedRegex(@"(?<![A-Za-z0-9])r\d+(?![A-Za-z0-9])")] private static partial Regex DsoalBuild();
     [GeneratedRegex(@"^dgVoodoo\d+(_\d+)*\.zip$", RegexOptions.IgnoreCase)] private static partial Regex DgVoodooZip();
 
     public static string NameOf(ComponentKind kind) => Of(kind).Name;
@@ -121,12 +125,23 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     public async Task<Release> GetLatestAsync(ComponentKind kind, CancellationToken stop = default)
     {
         if (kind == ComponentKind.DxWnd) return PickDxWnd(await AskAsync<SfAnswer>($"https://sourceforge.net/projects/{Repository(kind)}/best_release.json", stop));
+        if (kind == ComponentKind.Dsoal) return (await DsoalBuildsAsync(stop)).MaxBy(r => r.Version, VersionComparer.Instance) ?? throw new UserException(Texts.T("GitHub gave an empty answer."));
         // (GitHub leaves drafts and prereleases out here, so OpenAL Soft's nightly builds are never offered)
         return Pick(kind, await AskGitHubAsync(Repository(kind), stop));
     }
 
-    private async Task<GhRelease> AskGitHubAsync(string repository, CancellationToken stop) =>
-        await AskAsync<GhRelease>($"https://api.github.com/repos/{repository}/releases/latest", stop) is { Tag: not null, Assets: not null } answer
+    /// <summary>DSOAL has no releases but this one, to which each build is added under its number.</summary>
+    private async Task<List<Release>> DsoalBuildsAsync(CancellationToken stop)
+    {
+        var all = await AskGitHubAsync(Repository(ComponentKind.Dsoal), stop, "tags/archive");
+        return [.. from a in all.Assets
+                   let build = DsoalBuild().Match(a.Name)
+                   where build.Success && DsoalZip().IsMatch(a.Name)
+                   select Pick(ComponentKind.Dsoal, all with { Tag = build.Value, Published = a.Created, Body = "", Assets = [a] })];
+    }
+
+    private async Task<GhRelease> AskGitHubAsync(string repository, CancellationToken stop, string which = "latest") =>
+        await AskAsync<GhRelease>($"https://api.github.com/repos/{repository}/releases/{which}", stop) is { Tag: not null, Assets: not null } answer
             ? answer : throw new UserException(Texts.T("GitHub gave an empty answer."));
 
     private async Task<T?> AskAsync<T>(string url, CancellationToken stop)
@@ -250,7 +265,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         else if (!release.AssetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) Guard(release.AssetName, () => File.WriteAllBytes(Path.Combine(temp, Of(kind).Needed[0]), data.ToArray()));
         else
         {
-            using var zip = new ZipArchive(data, ZipArchiveMode.Read);
+            using var zip = OpenZip(data);
             foreach (var e in zip.Entries)
             {
                 if (Wanted(kind, e.FullName) is not { } rel) continue;
@@ -262,6 +277,17 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         if (Of(kind).Needed.FirstOrDefault(m => !File.Exists(Path.Combine(temp, m))) is { } missing)
             throw new UserException(Texts.F("The package {0} lacks {1}.", release.AssetName, missing));
         File.WriteAllText(Path.Combine(temp, "release.json"), JsonSerializer.Serialize(release));
+    }
+
+    /// <summary>DSOAL's package holds nothing but another one, with the files in it.</summary>
+    private static ZipArchive OpenZip(MemoryStream data)
+    {
+        var zip = new ZipArchive(data, ZipArchiveMode.Read);
+        if (zip.Entries is not [var only] || !IsPackage(only.Name) || only.Length > MaxPackage) return zip;
+        var inner = new MemoryStream();
+        using (zip)
+        using (var s = only.Open()) s.CopyTo(inner);
+        return new ZipArchive(inner, ZipArchiveMode.Read);
     }
 
     /// <summary>Puts the folder in its place. A virus scanner often still reads new files, so this is patient.</summary>
@@ -343,6 +369,8 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         }
     }
 
+    private const string DsoalVersion = "DSOAL-Version.txt";
+
     /// <summary>Where a file of the package goes, or null if it is not needed.</summary>
     internal static string? Wanted(ComponentKind kind, string entry)
     {
@@ -361,6 +389,8 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         if (kind == ComponentKind.Real)
             return rel is "dsound.dll" or "LICENSE" or "LICENSE-HRTF" or "LICENSE-libmysofa" or "README.md" or "reAL.ini.example" ? rel
                 : rel == "tools/listen.exe" ? "listen.exe" : null;
+        if (kind == ComponentKind.Dsoal)
+            return parts is [_, "Win32" or "Win64", "dsound.dll" or "dsoal-aldrv.dll"] || parts is [_, "Documentation", var doc] && (doc.Contains("License") || doc == DsoalVersion) ? Path.Combine([.. parts.Skip(1)]) : null;
         if (kind == ComponentKind.Xidi)
             return parts is [_, "Win32" or "x64", _] or [_, "LICENSE"] && !parts[^1].Contains("HookModule") ? Path.Combine([.. parts.Skip(1)]) : null;
         return rel switch
@@ -440,10 +470,13 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
 
     internal sealed record GhAsset(
         [property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("browser_download_url")] string Url,
-        [property: JsonPropertyName("digest")] string? Digest);
+        [property: JsonPropertyName("digest")] string? Digest)
+    {
+        [JsonPropertyName("created_at")] public DateTimeOffset Created { get; init; }
+    }
 }
 
-/// <summary>Compares "1.25.2" and "1.9" by their numbers.</summary>
+/// <summary>Compares "1.25.2" and "1.9" by their numbers, and DSOAL's "r699" by its one.</summary>
 public sealed class VersionComparer : IComparer<string?>
 {
     public static readonly VersionComparer Instance = new();
@@ -460,5 +493,5 @@ public sealed class VersionComparer : IComparer<string?>
     }
 
     private static int[] Numbers(string? v) =>
-        [.. (v ?? "").Split('.', '-').Select(p => int.TryParse(p, out var n) ? n : 0)];
+        [.. (v ?? "").Split('.', '-').Select(p => int.TryParse(p.TrimStart('r'), out var n) ? n : 0)];
 }

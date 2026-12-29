@@ -15,7 +15,7 @@ public static partial class Report
     /// <summary>The game the report is about.</summary>
     public sealed record Game(string Title, string Exe, GameAnalysis Analysis);
 
-    private static readonly string[] SoundFiles = ["dsound.dll", "winmm.dll", "OpenAL32.dll", "DefOpenAL32.dll", "soft_oal.dll", "dsoal-aldrv.dll"];
+    private static readonly string[] SoundFiles = ["dsound.dll", "winmm.dll", "OpenAL32.dll", "DefOpenAL32.dll", "soft_oal.dll"];
 
     public static string Create(AppPaths paths, ComponentStore store, string version, Game? game)
     {

@@ -8,7 +8,8 @@ First version.
 
 - Finds 517 games with EAX in Steam, GOG, Epic, Ubisoft Connect, the registry and usual folders
 - Sets up reAL or OpenAL Soft with backup and restore
-- Options of both projects, for all games or a single one
+- DSOAL as another way for games with DirectSound, instead of reAL, where you tick it
+- Options of reAL and OpenAL Soft, for all games or a single one
 - Turns on EAX in the settings file of games where the entry is known, and puts it back
 - Shows whether the last run of a game really used EAX
 - Sound profiles that set both projects at once: headphones, two speakers, 5.1, 7.1

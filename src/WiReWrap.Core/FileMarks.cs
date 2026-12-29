@@ -29,7 +29,7 @@ public static class FileMarks
     {
         var dir = Path.GetDirectoryName(path)!;
         if (Path.GetFileName(path).Equals("dsound.dll", StringComparison.OrdinalIgnoreCase)
-            && File.Exists(Path.Combine(dir, "dsoal-aldrv.dll"))) return "DSOAL";
+            && File.Exists(Path.Combine(dir, Wrappers.Dsoal))) return "DSOAL";
         try
         {
             var v = FileVersionInfo.GetVersionInfo(path);

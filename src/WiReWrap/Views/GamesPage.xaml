@@ -174,6 +174,8 @@
                             <CheckBox IsChecked="{Binding UseReal}" IsEnabled="{Binding Is32Bit}" Content="{l:T 'reAL for DirectSound3D and EAX 1 to 4'}" />
                             <CheckBox IsChecked="{Binding UseWinmm}" IsEnabled="{Binding Is32Bit}" Margin="24,0,0,0" Content="{l:T 'with winmm.dll for waveOut and A3D'}"
                                       ToolTip="{l:T 'Only a few games need this. Antivirus software may block this file.'}" />
+                            <CheckBox IsChecked="{Binding UseDsoal}" IsEnabled="{Binding CanUseOpenAl}" Content="{l:T 'DSOAL instead of reAL, also EAX 1 to 4'}"
+                                      ToolTip="{l:T 'If reAL does not help, or for 64-bit games. Not together with reAL. Its settings are those of OpenAL Soft.'}" />
                             <CheckBox IsChecked="{Binding UseOpenAl}" IsEnabled="{Binding CanUseOpenAl}" Content="{l:T 'OpenAL Soft for OpenAL and EAX up to 5'}" />
                             <Expander Header="{l:T 'Graphics and controllers'}" IsExpanded="{Binding ShowWrappers}" IsEnabled="{Binding CanUseWrappers}" Margin="0,12,0,0">
                                 <StackPanel Margin="4,8,4,4">

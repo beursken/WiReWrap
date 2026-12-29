@@ -148,7 +148,7 @@ public class WrapperTests
         Assert.Equal(Engines.DInputTo8, Wrappers.Adjust(Engines.Xidi | Engines.DInputTo8, Engines.DInputTo8));
         Assert.Equal(Engines.DgDirect3D8, Wrappers.Adjust(Engines.DgDirect3D8 | Engines.GlideSplash, Engines.DgGlide));
         Assert.Equal(["D3D9.dll"], Wrappers.Names(Engines.DgVoodoo | Engines.DInputTo8 | Engines.D3drm, Game(Bits.X64)));
-        Assert.All(Wrappers.Names((Engines)~0 & ~Engines.RealWinmm, Game(Bits.X86, input: InputApis.WinMm)), n => Assert.Contains(n, Wrappers.FileNames));
+        Assert.All(Wrappers.Names((Engines)~0 & ~Engines.RealWinmm, Game(Bits.X86, input: InputApis.WinMm)).Except(["dsound.dll"]), n => Assert.Contains(n, Wrappers.FileNames));
     }
 
     [Fact]

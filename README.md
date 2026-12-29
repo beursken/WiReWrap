@@ -12,9 +12,10 @@ WiReWrap computes no sound itself. It finds your games and sets up the project t
 | Game | What is set up |
 |---|---|
 | 32-bit with DirectSound3D (EAX 1 to 4) | `dsound.dll` from [reAL](https://github.com/PlayNeth/reAL) |
+| The same, if reAL does not help, or 64-bit with DirectSound | [DSOAL](https://github.com/kcat/dsoal) with the OpenAL Soft it brings along, instead of reAL, only where you tick it |
 | 32- or 64-bit with OpenAL (EAX 1 to 5) | `OpenAL32.dll` from [OpenAL Soft](https://github.com/kcat/openal-soft), in the right architecture |
 | 32-bit with waveOut only, or A3D | also reAL's `winmm.dll`, only after asking |
-| 64-bit without OpenAL | nothing; ALchemy cannot do that either |
+| 64-bit without OpenAL | nothing by itself; ALchemy cannot do that either |
 
 For games with trouble beyond sound there are more wrappers, each only where you tick it, since a wrapper can also make a
 game that runs well worse:
@@ -35,7 +36,7 @@ game that runs well worse:
 - Uses packages or unpacked folders that you already have instead of downloading them, compares them with the checksums
   of the project, and asks before it takes anything it cannot verify
 - Knows 517 games with EAX and looks for them in Steam, GOG, Epic, Ubisoft Connect, the registry and usual game folders
-- Shows the options of reAL and OpenAL Soft, for all games or a single one
+- Shows the options of reAL and OpenAL Soft, for all games or a single one; those of OpenAL Soft also apply to DSOAL
 - Shows after a start from WiReWrap whether the game really used EAX
 - Sound profiles (headphones, two speakers, 5.1, 7.1) set reAL and OpenAL Soft at once
 - Looks for updates of the projects you use, and of itself, once a day, and verifies downloads by checksum
@@ -60,7 +61,7 @@ For some games WiReWrap turns EAX on itself, if their settings file already has 
 the first start): many Unreal Engine 1 and 2 games, Doom 3, Quake 4, Prey, Jedi Outcast and Jedi Academy, Knights of the
 Old Republic 1 and 2, Battle for Middle-earth, S.T.A.L.K.E.R., Spider-Man 2 and The Matrix: Path of Neo.
 
-“Last run” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft then write a log, for that start
+“Last run” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft, also the one in DSOAL, then write a log, for that start
 only. A launcher that starts the game anew can prevent it.
 
 You can also drag program files, shortcuts and folders into the window.
@@ -75,7 +76,7 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 |---|---|
 | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), which loads many mods | It stays. The wrapper goes behind it as `<name>Hooked.dll`, and both work. Exceptions: dxwrapper, which takes its place and loads `.asi` mods itself, DxWnd, and reAL with its `winmm.dll` |
 | Another `dinput.dll` or `dinput8.dll`, when you set up Xidi | Xidi takes its place and loads it (`[Import]` in `Xidi.ini`) |
-| Gothic 1 and 2 with Union or SystemPack | Union gets reAL in `System\Autorun` as well; for SystemPack it is named in `pre.load`, and `FixMss` is set to 0. “Restore original” undoes both |
+| Gothic 1 and 2 with Union or SystemPack | Union gets reAL or DSOAL in `System\Autorun` as well; for SystemPack that is named in `pre.load`, and `FixMss` is set to 0. “Restore original” undoes both |
 | `dinput8.dll`, when you set up dinputto8 | It stays; dinputto8 loads it by itself |
 | ReShade, when you set up dgVoodoo 2 | It is backed up and rests. Install ReShade for “Direct3D 10/11/12”, then both work |
 | Anything else | It is backed up and rests until you remove the wrapper |
@@ -86,7 +87,7 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 |---|---|
 | Downloaded components, logs of OpenAL Soft, errors of WiReWrap (`WiReWrap.log`), the last report and the program's settings | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, all games | `%APPDATA%\reAL\reAL.ini` (the same file `reALcfg.exe` uses) |
-| OpenAL Soft, all games | `%APPDATA%\alsoft.ini` |
+| OpenAL Soft and DSOAL, all games | `%APPDATA%\alsoft.ini` |
 | A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw` and `dxwrapper.ini` next to its program file |
 | Backups | `*.reAL-backup` and `*.WiReWrap-backup` in the game's folder |
 

@@ -79,7 +79,7 @@ public sealed partial class ComponentStore
             {
                 try
                 {
-                    using var zip = new ZipArchive(data, ZipArchiveMode.Read);
+                    using var zip = OpenZip(data);
                     var entries = zip.Entries.GroupBy(e => e.FullName.Replace('\\', '/')).ToDictionary(g => g.Key, g => g.First());
                     foreach (var (kind, _, found) in Find([.. entries.Keys]))
                         if (found.Sum(f => entries[f.From].Length) <= MaxPackage) Add(kind, file, sha, temp => CopyAll(found, temp, (from, to) => Extract(entries[from], to)));
@@ -132,7 +132,8 @@ public sealed partial class ComponentStore
                     at = e.IndexOf('/', at) + 1;
                 } while (at > 0);
             }
-            foreach (var top in tops)
+            // (DSOAL's package has the same files twice, once with settings for headphones)
+            foreach (var top in tops.Where(t => !t.EndsWith("+HRTF/", StringComparison.Ordinal)))
             {
                 var files = entries.Where(e => e.StartsWith(top, StringComparison.Ordinal)).Select(e => (From: e, To: Place(kind, e[top.Length..])!)).Where(f => f.To is not null).DistinctBy(f => f.To, StringComparer.OrdinalIgnoreCase).ToList();
                 if (needed.All(n => files.Any(f => f.To.Equals(n, StringComparison.OrdinalIgnoreCase)))) yield return (kind, top, files);
@@ -142,7 +143,7 @@ public sealed partial class ComponentStore
 
     /// <summary>The same as <see cref="Wanted"/> for a path that begins inside the folder some packages have around their files.</summary>
     private static string? Place(ComponentKind kind, string path) =>
-        Wanted(kind, kind is ComponentKind.Real or ComponentKind.OpenAlSoft or ComponentKind.Xidi ? "top/" + path : path);
+        Wanted(kind, kind is ComponentKind.Real or ComponentKind.Dsoal or ComponentKind.OpenAlSoft or ComponentKind.Xidi ? "top/" + path : path);
 
     /// <summary>Whether the files are the project's by what they say about themselves. Many a DLL has the name of one of Windows.</summary>
     private static bool Recognise(ComponentKind kind, string folder, string name, out string? version)
@@ -153,6 +154,8 @@ public sealed partial class ComponentStore
         {
             ComponentKind.Real => FileMarks.RealVersion(file),
             ComponentKind.OpenAlSoft => FileMarks.OpenAlSoftVersion(file),
+            // (the version number is that of the file it was made from)
+            ComponentKind.Dsoal when info.FileDescription == "Wine DirectSound" => Path.Combine(folder, "Documentation", DsoalVersion) is var about && File.Exists(about) ? File.ReadAllText(about) : name,
             // (its version number is that of the DirectX file it replaces)
             ComponentKind.DgVoodoo when info.ProductName == "dgVoodoo" => info.FileDescription,
             ComponentKind.DInputTo8 when info.ProductName?.StartsWith("DirectInput1-7 to 8", StringComparison.Ordinal) == true => info.FileVersion,
@@ -162,7 +165,8 @@ public sealed partial class ComponentStore
             ComponentKind.DxWnd => "",
             _ => null,
         };
-        version = VersionIn(text) ?? (DxWndRar().IsMatch(name) ? DxWndVersion(name) : VersionIn(name));
+        version = kind == ComponentKind.Dsoal ? DsoalBuild().Match(text ?? "") is { Success: true } build ? build.Value : null
+            : VersionIn(text) ?? (DxWndRar().IsMatch(name) ? DxWndVersion(name) : VersionIn(name));
         return text is not null;
     }
 
@@ -174,6 +178,7 @@ public sealed partial class ComponentStore
         if (package.Sha256 is not { } sha) return new(null);
         List<Release> releases;
         if (package.Kind == ComponentKind.DxWnd) releases = [await GetLatestAsync(package.Kind, stop)];
+        else if (package.Kind == ComponentKind.Dsoal) releases = await DsoalBuildsAsync(stop);
         else
             releases = [.. (await AskAsync<GhRelease[]>($"https://api.github.com/repos/{Repository(package.Kind)}/releases?per_page=100", stop) ?? [])
                 .Where(r => r is { IsPrerelease: false, Tag: not null, Assets: not null } && r.Assets.Any(a => Of(package.Kind).IsAsset(a.Name))).Select(r => Pick(package.Kind, r))];

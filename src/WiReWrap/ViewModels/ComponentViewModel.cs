@@ -28,6 +28,7 @@ public sealed class ComponentViewModel : ObservableObject
     public string About => Kind switch
     {
         ComponentKind.Real => Texts.T("3D sound and EAX for games with DirectSound"),
+        ComponentKind.Dsoal => Texts.T("The same another way, through OpenAL Soft, if reAL does not help or the game is 64-bit"),
         ComponentKind.OpenAlSoft => Texts.T("3D sound and EAX for games with OpenAL"),
         ComponentKind.DgVoodoo => Texts.T("Runs old graphics interfaces (Glide, DirectDraw, Direct3D up to 9) on Direct3D 11 and 12. Fetched unchanged from its author Dege, who does not allow passing it on inside other programs."),
         ComponentKind.DInputTo8 => Texts.T("Runs DirectInput 1 to 7 on DirectInput 8, against trouble with mouse, keyboard and controllers"),

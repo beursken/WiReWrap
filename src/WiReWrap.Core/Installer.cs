@@ -23,6 +23,7 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
 {
     /// <summary>The wrappers in the folder, with the version of each.</summary>
     public Engines Wrappers { get; init; }
+    public string? DsoalVersion { get; init; }
     public string? DgVoodooVersion { get; init; }
     public string? DInputTo8Version { get; init; }
     public string? XidiVersion { get; init; }
@@ -44,6 +45,7 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     {
         ComponentKind.Real => RealVersion,
         ComponentKind.OpenAlSoft => OpenAlSoftVersion,
+        ComponentKind.Dsoal => DsoalVersion,
         ComponentKind.DgVoodoo => DgVoodooVersion,
         ComponentKind.DInputTo8 => DInputTo8Version,
         ComponentKind.Xidi => XidiVersion,
@@ -52,7 +54,7 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
-    public Engines Engines => Wrappers | (RealVersion is null ? 0 : Engines.Real) | (Winmm ? Engines.RealWinmm : 0) | (OpenAlSoftVersion is null ? 0 : Engines.OpenAlSoft);
+    public Engines Engines => Wrappers | (RealVersion is null ? 0 : Engines.Real) | (Winmm ? Engines.RealWinmm : 0) | (OpenAlSoftVersion is null ? 0 : Engines.OpenAlSoft) | (DsoalVersion is null ? 0 : Engines.Dsoal);
     /// <summary>How the user has set up the game, whatever has become of it since.</summary>
     public Engines Wanted => Engines | Lost;
 }
@@ -85,6 +87,9 @@ public static class Installer
         /// <summary>WiReWrap has put a file here before. If there is another one now, that one is newer than the backup.</summary>
         public bool WasPut { get; set; }
         public string Name => System.IO.Path.GetFileName(Path);
+        public bool IsAutorun { get; init; }
+        /// <summary>Whether this is the place noted for its name. What is in Autorun is the same file.</summary>
+        public bool IsNoted => Backup == AlBackup || !IsAutorun && !Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase);
     }
 
     public static InstallState GetState(string exe)
@@ -108,10 +113,10 @@ public static class Installer
         lost.RemoveAll(f => Path.Combine(dir, f.Name) is var path && File.Exists(path) && FileMarks.ReadAll(path) is null);
         string? Version(Engines engine) => ours.Where(e => (e.Value.Engine & engine) != 0).Select(e => e.Value.Version).Order(VersionComparer.Instance).FirstOrDefault();
         return new InstallState(real, FileMarks.RealVersion(mm) is not null, Version(Engines.OpenAlSoft),
-            ForeignDsound(dir, loaders.Contains("dsound.dll")))
+            ForeignDsound(dir, loaders.Contains("dsound.dll"), manifest.GetValueOrDefault("dsound.dll")?.Sha256))
         {
             Wrappers = ours.Where(IsHere).Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
-            DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper),
+            DsoalVersion = Version(Engines.Dsoal), DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
                 && !(n == "winmm.dll" && FileMarks.RealVersion(mm) is not null))),
             Loaders = string.Join('|', loaders),
@@ -121,12 +126,12 @@ public static class Installer
         };
     }
 
-    private static string? ForeignDsound(string dir, bool isLoader)
+    private static string? ForeignDsound(string dir, bool isLoader, string? ours)
     {
         var files = new List<string>();
         if (!isLoader) files.Add(Path.Combine(dir, "dsound.dll"));
         if (Gothic.Is(dir)) files.Add(Gothic.AutorunDsound(dir));
-        return files.Find(f => File.Exists(f) && FileMarks.RealVersion(f) is null) is { } foreign ? FileMarks.Describe(foreign) : null;
+        return files.Find(f => File.Exists(f) && FileMarks.RealVersion(f) is null && !(ours is not null && IsHash(f, ours))) is { } foreign ? FileMarks.Describe(foreign) : null;
     }
 
     /// <summary>Whether the DLL of the game under this name, in its place or set aside, is a mod loader.</summary>
@@ -146,8 +151,10 @@ public static class Installer
 
         // (taken for empty, the files named in it would count as the game's own and stay for good)
         var manifest = ReadManifest(dir) ?? throw new UserException(Texts.F("{0} in the folder of the game cannot be read. Without it, WiReWrap cannot tell its own files from those of the game, so nothing was changed.", ManifestName));
-        bool OursByHash(string p) => manifest.TryGetValue(Path.GetFileName(p), out var e) && IsHash(p, e.Sha256);
+        var noted = new Dictionary<string, Entry>(manifest, manifest.Comparer);
+        bool OursByHash(string p) => noted.TryGetValue(Path.GetFileName(p), out var e) && IsHash(p, e.Sha256);
         bool OursByMark(string p) => FileMarks.RealVersion(p) is not null;
+        bool IsDsound(string p) => OursByMark(p) || OursByHash(p);
         var slots = new List<Slot>();
         // (behind a mod loader where there is one; the place that is not used is cleared)
         void Add(string name, string backup, SourceFile? source, Func<string, bool> isOurs, WrapperFile? wrapper = null, bool mayFollow = true)
@@ -157,18 +164,21 @@ public static class Installer
             slots.Add(new Slot(path, backup, follow ? null : source, isOurs, wrapper));
             if (ModLoader.CanCarry(name)) slots.Add(new Slot(Path.Combine(dir, ModLoader.HookedName(name)), backup, follow ? source : null, isOurs, wrapper));
         }
+        var dsoal = request.Wrappers.FirstOrDefault(w => w.Name.Equals("dsound.dll", StringComparison.OrdinalIgnoreCase));
+        if (dsoal is not null && request.Dsound is not null) throw new UserException(Texts.T("reAL and DSOAL cannot both be the dsound.dll of the game."));
+        var dsound = request.Dsound ?? dsoal?.Source;
         // (reAL's winmm.dll looks for reAL under its own name)
-        Add("dsound.dll", RealBackup, request.Dsound, OursByMark, mayFollow: request.Winmm is null);
+        Add("dsound.dll", RealBackup, dsound, IsDsound, dsoal, mayFollow: request.Winmm is null);
         slots.Add(new Slot(Path.Combine(dir, "winmm.dll"), RealBackup, request.Winmm, OursByMark));
         // (beside the game as well: that is where its settings and the version are looked up)
         var hasUnion = Gothic.HasUnion(dir);
-        if (Gothic.Is(dir)) slots.Add(new Slot(Gothic.AutorunDsound(dir), RealBackup, hasUnion ? request.Dsound : null, OursByMark));
+        if (Gothic.Is(dir)) slots.Add(new Slot(Gothic.AutorunDsound(dir), RealBackup, hasUnion ? dsound : null, IsDsound, dsoal) { IsAutorun = true });
         slots.Add(new Slot(Path.Combine(dir, "OpenAL32.dll"), AlBackup, request.OpenAl, OursByHash));
         // Unreal Engine 2 games carry their own OpenAL under this name and prefer it
         var def = Path.Combine(dir, "DefOpenAL32.dll");
         if (File.Exists(def) || File.Exists(def + AlBackup)) slots.Add(new Slot(def, AlBackup, request.OpenAl, OursByHash));
 
-        if (request.Wrappers.Any(w => !Core.Wrappers.FileNames.Contains(w.Name, StringComparer.OrdinalIgnoreCase))) throw new UserException(Texts.T("Unexpected file."));
+        if (request.Wrappers.Any(w => w != dsoal && !Core.Wrappers.FileNames.Contains(w.Name, StringComparer.OrdinalIgnoreCase))) throw new UserException(Texts.T("Unexpected file."));
         if (request.Winmm is not null && request.Wrappers.Any(w => w.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase)))
             throw new UserException(Texts.T("reAL and Xidi cannot both be the winmm.dll of the game."));
         foreach (var name in Core.Wrappers.FileNames)
@@ -179,7 +189,7 @@ public static class Installer
 
         var realBefore = manifest.TryGetValue(RealNote, out var note) ? note.Engine : Engines.None;
         foreach (var s in slots)
-            s.WasPut = s.Backup == AlBackup ? manifest.ContainsKey(s.Name) : realBefore.HasFlag(s.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase) ? Engines.RealWinmm : Engines.Real);
+            s.WasPut = manifest.ContainsKey(s.Name) && (s.IsNoted || s.IsAutorun) || s.Backup == RealBackup && realBefore.HasFlag(s.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase) ? Engines.RealWinmm : Engines.Real);
 
         // everything is looked at before anything is touched
         foreach (var s in slots.Where(s => s.Source is not null))
@@ -202,7 +212,7 @@ public static class Installer
 
         // (a folder made here goes again once it is empty)
         var autorun = Path.Combine(dir, Gothic.Autorun);
-        if (hasUnion && request.Dsound is not null && !Directory.Exists(autorun))
+        if (hasUnion && dsound is not null && !Directory.Exists(autorun))
         {
             manifest[Gothic.Autorun] = new Entry("", "") { Engine = Engines.None };
             WriteManifest(dir, manifest);
@@ -210,14 +220,15 @@ public static class Installer
         }
 
         // (what goes is taken out first: reAL's winmm.dll may make room for Xidi's, or the other way round)
-        foreach (var s in slots.OrderBy(s => s.Data is not null))
+        // (and Autorun while the note on dsound.dll is there: before it is taken back, after it is made)
+        foreach (var s in slots.OrderBy(s => s.Data is not null).ThenBy(s => s.IsAutorun == (s.Data is not null)))
         {
             if (s.Data is null) Remove(s);
             else Put(s);
             // (written after each file: cut short, what is there is still known)
-            if (s.Backup == AlBackup)
+            if (s.IsNoted)
             {
-                if (s.Data is not null) manifest[s.Name] = new Entry(s.Source!.Sha256, s.Wrapper?.Version ?? FileMarks.OpenAlSoftVersion(s.Path) ?? "?") { Engine = s.Wrapper?.Engine ?? Engines.OpenAlSoft };
+                if (s.Data is not null && (s.Backup == AlBackup || s.Wrapper is not null)) manifest[s.Name] = new Entry(s.Source!.Sha256, s.Wrapper?.Version ?? FileMarks.OpenAlSoftVersion(s.Path) ?? "?") { Engine = s.Wrapper?.Engine ?? Engines.OpenAlSoft };
                 else if (!manifest.Remove(s.Name)) continue;
                 WriteManifest(dir, manifest);
             }
@@ -226,12 +237,12 @@ public static class Installer
         else manifest[RealNote] = new Entry("", "") { Engine = Engines.Real | (request.Winmm is null ? 0 : Engines.RealWinmm) };
         WriteManifest(dir, manifest);
         LetXidiLoadMods(dir, slots);
-        if (request.Dsound is null && manifest.Remove(Gothic.Autorun))
+        if (dsound is null && manifest.Remove(Gothic.Autorun))
         {
             if (Directory.Exists(autorun) && !Directory.EnumerateFileSystemEntries(autorun).Any()) Directory.Delete(autorun);
             WriteManifest(dir, manifest);
         }
-        if (Gothic.Is(dir)) Gothic.LetSystemPackLoad(dir, request.Dsound is not null && !hasUnion, manifest, () => WriteManifest(dir, manifest));
+        if (Gothic.Is(dir)) Gothic.LetSystemPackLoad(dir, dsound is not null && !hasUnion, manifest, () => WriteManifest(dir, manifest));
         Mark(request, dir, manifest);
     }
 

@@ -10,9 +10,10 @@ WiReWrap berechnet selbst keinen Klang. Es findet die Spiele und richtet das pas
 | Spiel | Eingerichtet wird |
 |---|---|
 | 32 Bit mit DirectSound3D (EAX 1 bis 4) | `dsound.dll` von [reAL](https://github.com/PlayNeth/reAL) |
+| Dasselbe, wenn reAL nicht hilft, oder 64 Bit mit DirectSound | [DSOAL](https://github.com/kcat/dsoal) mit seinem mitgelieferten OpenAL Soft, anstelle von reAL und nur, wo du es ankreuzt |
 | 32 oder 64 Bit mit OpenAL (EAX 1 bis 5) | `OpenAL32.dll` von [OpenAL Soft](https://github.com/kcat/openal-soft), passend zur Architektur |
 | 32 Bit nur mit waveOut, oder mit A3D | zusätzlich `winmm.dll` von reAL, nur nach Rückfrage |
-| 64 Bit ohne OpenAL | nichts, das kann auch ALchemy nicht |
+| 64 Bit ohne OpenAL | von selbst nichts, das kann auch ALchemy nicht |
 
 Für Spiele, bei denen mehr hakt als der Klang, gibt es weitere Wrapper. Sie werden nur eingerichtet, wo du sie ankreuzt,
 denn ein Wrapper kann ein gut laufendes Spiel auch verschlechtern:
@@ -49,6 +50,7 @@ nach dem ersten Start): bei vielen Spielen mit Unreal Engine 1 und 2, Doom 3, Qu
 Academy, Knights of the Old Republic 1 und 2, Schlacht um Mittelerde, S.T.A.L.K.E.R., Spider-Man 2 und Path of Neo.
 
 „Klang“ stellt reAL und OpenAL Soft gemeinsam ein: Kopfhörer, zwei Lautsprecher, 5.1 oder 7.1.
+Die Einstellungen von OpenAL Soft gelten auch für DSOAL.
 
 „Original wiederherstellen“ nimmt alles heraus, was WiReWrap eingerichtet hat, stellt die Dateien des Spiels wieder her und löscht auf Wunsch auch die Einstellungsdateien, die
 WiReWrap für das Spiel angelegt hat. Eigene DLLs des Spiels bleiben als
@@ -70,7 +72,7 @@ Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper brauch
 |---|---|
 | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), der Lader vieler Mods | Er bleibt. Der Wrapper kommt als `<Name>Hooked.dll` dahinter, beides wirkt. Ausnahmen: dxwrapper, das seinen Platz einnimmt und `.asi`-Mods selbst lädt, DxWnd, und reAL mit seiner `winmm.dll` |
 | Andere `dinput.dll` oder `dinput8.dll`, wenn du Xidi einrichtest | Xidi tritt an die Stelle und lädt sie nach (`[Import]` in `Xidi.ini`) |
-| Gothic 1 und 2 mit Union oder SystemPack | Union bekommt reAL zusätzlich in `System\Autorun`; für SystemPack wird es in `pre.load` eingetragen und `FixMss` auf 0 gesetzt. „Original wiederherstellen“ macht beides rückgängig |
+| Gothic 1 und 2 mit Union oder SystemPack | Union bekommt reAL oder DSOAL zusätzlich in `System\Autorun`; für SystemPack wird die Datei in `pre.load` eingetragen und `FixMss` auf 0 gesetzt. „Original wiederherstellen“ macht beides rückgängig |
 | `dinput8.dll`, wenn du dinputto8 einrichtest | Sie bleibt, dinputto8 lädt sie von selbst |
 | ReShade, wenn du dgVoodoo 2 einrichtest | Es wird gesichert und ruht. ReShade für „Direct3D 10/11/12“ installieren, dann wirkt beides |
 | Alles andere | Es wird gesichert und ruht, bis du den Wrapper entfernst |
@@ -93,7 +95,7 @@ Nach Updates der verwendeten Projekte und von WiReWrap selbst sieht das Programm
 |---|---|
 | Komponenten, Protokolle von OpenAL Soft, eigene Fehler (`WiReWrap.log`), der letzte Bericht und Einstellungen des Programms | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, alle Spiele | `%APPDATA%\reAL\reAL.ini` (dieselbe Datei wie bei `reALcfg.exe`) |
-| OpenAL Soft, alle Spiele | `%APPDATA%\alsoft.ini` |
+| OpenAL Soft und DSOAL, alle Spiele | `%APPDATA%\alsoft.ini` |
 | Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw` und `dxwrapper.ini` neben der Programmdatei |
 
 Mit der Umgebungsvariable `WIREWRAP_HOME` liegt alles, was nicht zu einem Spiel gehört, in einem eigenen Ordner.

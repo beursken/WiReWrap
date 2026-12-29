@@ -33,7 +33,7 @@ public sealed class OptionsViewModel : ObservableObject
         ComponentKind.DxWnd => Texts.T("Runs old fullscreen games in a window and works around quirks. DxWnd has far more settings than these: they stand in the file, which its own program can also write."),
         ComponentKind.DxWrapper => Texts.T("For old games with DirectDraw or Direct3D up to 9, if dgVoodoo 2 does not help. With DDrawCompat, only the settings under “Compatibility” and “Log” take effect."),
         ComponentKind.Real => Texts.T("For games with DirectSound3D: EAX 1 to 4, HRTF, surround and DirectMusic."),
-        _ => Texts.T("For games with OpenAL: EAX 1 to 5 and HRTF. The values for all games also apply to other programs that use OpenAL Soft."),
+        _ => Texts.T("For games with OpenAL: EAX 1 to 5 and HRTF. DSOAL uses these settings too. The values for all games also apply to other programs that use OpenAL Soft."),
     };
 
     public ObservableCollection<Scope> Scopes { get; } = [];

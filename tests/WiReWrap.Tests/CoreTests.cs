@@ -275,5 +275,6 @@ public class ComponentTests
     [InlineData("1.25.2", "1.9", 1)]
     [InlineData("3.2.2", "3.2.2", 0)]
     [InlineData("3.2", "3.2.1", -1)]
+    [InlineData("r700", "r99", 1)]
     public void ComparesVersionsByNumber(string a, string b, int expected) => Assert.Equal(expected, VersionComparer.Instance.Compare(a, b));
 }

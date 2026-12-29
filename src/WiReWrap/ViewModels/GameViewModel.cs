@@ -104,8 +104,10 @@ public sealed class GameViewModel : ObservableObject
             var (eax, checks, canWrite, logs) = await Task.Run(() =>
             {
                 var lines = new List<CheckLine>();
-                if (engines.HasFlag(Engines.Real)) lines.Add(Describe(ComponentKind.Real, SoundLog.RealFile(exe), started));
-                if (engines.HasFlag(Engines.OpenAlSoft)) lines.Add(Describe(ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe), started));
+                if (engines.HasFlag(Engines.Real)) lines.Add(Describe(ComponentKind.Real, SoundLog.RealFile(exe), started, "reAL"));
+                // (DSOAL plays through an OpenAL Soft of its own, and the log does not say which of the two has written it)
+                var openAl = new[] { ComponentKind.Dsoal, ComponentKind.OpenAlSoft }.Where(k => engines.HasFlag(k == ComponentKind.Dsoal ? Engines.Dsoal : Engines.OpenAlSoft)).Select(ComponentStore.NameOf).ToList();
+                if (openAl.Count > 0) lines.Add(Describe(ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe), started, string.Join(" / ", openAl)));
                 return (EaxSwitch.Find(exe, info), lines, probe ? Installer.CanWrite(Path.GetDirectoryName(exe)!) : (bool?)null,
                     GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).Select(l => new LogLine(l)).ToList());
             });
@@ -180,9 +182,8 @@ public sealed class GameViewModel : ObservableObject
         return check;
     }
 
-    private CheckLine Describe(ComponentKind kind, string? file, DateTime? started)
+    private CheckLine Describe(ComponentKind kind, string? file, DateTime? started, string name)
     {
-        var name = ComponentStore.NameOf(kind);
         var c = ReadLog(kind, file);
         if (started is { } start && (c is null || c.When < start))
             return DateTime.Now - start < TimeSpan.FromSeconds(30)
@@ -252,6 +253,7 @@ public sealed class GameViewModel : ObservableObject
         {
             var parts = new List<string>();
             if (State.RealVersion is { } r) parts.Add(State.Winmm ? Texts.F("{0} with winmm", RealName(r)) : RealName(r));
+            if (State.DsoalVersion is { } o) parts.Add($"DSOAL {o}");
             if (State.OpenAlSoftVersion is { } a) parts.Add($"OpenAL Soft {a}");
             if (State.DgVoodooVersion is { } d) parts.Add($"dgVoodoo {d}");
             if (State.DInputTo8Version is not null) parts.Add("dinputto8");
@@ -269,7 +271,7 @@ public sealed class GameViewModel : ObservableObject
     public bool HasLost => State.Lost != Engines.None;
     public string LostText => Texts.F("These files of WiReWrap are gone or were replaced: {0}. An update or a repair of the game can do that, or a virus scanner.", string.Join(", ", Parts(State.LostFiles)));
 
-    public string Foreign => State.ForeignDsound is { } f && UseReal && !State.Lost.HasFlag(Engines.Real) ? Texts.F("The folder already contains another dsound.dll ({0}). It does not work as long as reAL is set up: it is backed up and put back when you restore the original.", Texts.T(f)) : "";
+    public string Foreign => State.ForeignDsound is { } f && (UseReal || UseDsoal) && (State.Lost & (Engines.Real | Engines.Dsoal)) == 0 ? Texts.F("The folder already contains another dsound.dll ({0}). It does not work as long as {1} is set up: it is backed up and put back when you restore the original.", Texts.T(f), UseReal ? "reAL" : "DSOAL") : "";
     public bool HasForeign => Foreign.Length > 0;
 
     private static string RealName(string version) => "reAL " + (version.Length > 0 ? version : Texts.T("(old)"));
@@ -320,15 +322,17 @@ public sealed class GameViewModel : ObservableObject
         {
             _choice = value;
             if (UseDxWnd && _canWrite is null) LookAsync().Go();
-            RaiseAll(nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
+            RaiseAll(nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseDsoal), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
                 nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
             RefreshChanges();
             CommandManager.InvalidateRequerySuggested();
         }
     }
+    /// <summary>The same for DSOAL.</summary>
     public bool CanUseOpenAl => Analysis.Bits is Bits.X86 or Bits.X64;
-    public bool UseReal { get => Choice.HasFlag(Engines.Real); set => Choice = value ? Choice | Engines.Real : Choice & ~(Engines.Real | Engines.RealWinmm); }
-    public bool UseWinmm { get => Choice.HasFlag(Engines.RealWinmm); set => Choice = value ? Choice | Engines.Real | Engines.RealWinmm : Choice & ~Engines.RealWinmm; }
+    public bool UseReal { get => Choice.HasFlag(Engines.Real); set => Take(Engines.Real, value); }
+    public bool UseWinmm { get => Choice.HasFlag(Engines.RealWinmm); set => Choice = value ? Wrappers.Adjust(Choice | Engines.Real | Engines.RealWinmm, Engines.Real) : Choice & ~Engines.RealWinmm; }
+    public bool UseDsoal { get => Choice.HasFlag(Engines.Dsoal); set => Take(Engines.Dsoal, value); }
     public bool UseOpenAl { get => Choice.HasFlag(Engines.OpenAlSoft); set => Choice = value ? Choice | Engines.OpenAlSoft : Choice & ~Engines.OpenAlSoft; }
 
     // ---------------------------------------------------------------- the other wrappers: only what the user ticks
@@ -355,7 +359,7 @@ public sealed class GameViewModel : ObservableObject
     public bool UseLargeAddress { get => Has(Engines.LargeAddress); set => Take(Engines.LargeAddress, value); }
     public bool UseOneCore { get => Has(Engines.OneCore); set => Take(Engines.OneCore, value); }
 
-    /// <summary>What only 32-bit games have: all but OpenAL Soft, Direct3D 9 and Xidi.</summary>
+    /// <summary>What only 32-bit games have: all but OpenAL Soft, DSOAL, Direct3D 9 and Xidi.</summary>
     public bool Is32Bit => Analysis.Bits == Bits.X86;
     public bool CanUseWrappers => Wrappers.Possible(Analysis.Bits) != Engines.None;
     public bool CanUseLargeAddress => Is32Bit && (!Analysis.LargeAddress || State.Engines.HasFlag(Engines.LargeAddress));
@@ -388,7 +392,7 @@ public sealed class GameViewModel : ObservableObject
     {
         get
         {
-            var hit = Wrappers.Names(Choice, Analysis).Intersect(Parts(State.ForeignWrappers), StringComparer.OrdinalIgnoreCase).Except(Parts(State.LostFiles), StringComparer.OrdinalIgnoreCase).Except(BehindLoader, StringComparer.OrdinalIgnoreCase).ToList();
+            var hit = Wrappers.Names(Choice & ~Engines.Dsoal, Analysis).Intersect(Parts(State.ForeignWrappers), StringComparer.OrdinalIgnoreCase).Except(Parts(State.LostFiles), StringComparer.OrdinalIgnoreCase).Except(BehindLoader, StringComparer.OrdinalIgnoreCase).ToList();
             if (hit.Count == 0) return "";
             // (only this way round: the mod gets what is left over by Xidi)
             var xidi = UseXidi ? hit.Where(n => n.StartsWith("dinput", StringComparison.OrdinalIgnoreCase)).ToList() : [];

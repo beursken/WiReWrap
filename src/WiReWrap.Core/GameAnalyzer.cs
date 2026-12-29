@@ -39,10 +39,12 @@ public enum Engines
     DxDirect3D9 = 65536,
     /// <summary>The program file is marked so that Windows runs the game on one processor core only.</summary>
     OneCore = 131072,
+    /// <summary>DSOAL's dsound.dll in reAL's place, with the OpenAL Soft that comes with it (32 and 64-bit).</summary>
+    Dsoal = 262144,
 
     /// <summary>What is changed in the program file itself.</summary>
     Marks = LargeAddress | OneCore,
-    Sound = Real | RealWinmm | OpenAlSoft,
+    Sound = Real | RealWinmm | OpenAlSoft | Dsoal,
     DgVoodoo = DgDirectDraw | DgDirect3D8 | DgDirect3D9 | DgGlide,
     DxWrapper = DxDirectDraw | DxDDrawCompat | DxDirect3D8 | DxDirect3D9,
 }
@@ -71,7 +73,7 @@ public static partial class GameAnalyzer
 
     // replacements themselves name each other: they say nothing about the game
     private static readonly HashSet<string> Replacements = new(
-        ["dsound.dll", "winmm.dll", "openal32.dll", "defopenal32.dll", "soft_oal.dll", "wrap_oal.dll", "ct_oal.dll", "dsoal-aldrv.dll", .. Wrappers.FileNames],
+        ["dsound.dll", "winmm.dll", "openal32.dll", "defopenal32.dll", "soft_oal.dll", "wrap_oal.dll", "ct_oal.dll", .. Wrappers.FileNames],
         StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The programs in a game's folder that could be the game, the likeliest first.</summary>
@@ -131,6 +133,7 @@ public static partial class GameAnalyzer
         var (engines, reason) = bits switch
         {
             Bits.X64 when al || info?.Api == "openal" => (Engines.OpenAlSoft, Texts.Mark("64-bit game with OpenAL")),
+            Bits.X64 when ds => (Engines.None, Texts.Mark("64-bit game with DirectSound: reAL is only for 32-bit games, but you can try DSOAL")),
             Bits.X64 => (Engines.None, Texts.Mark("64-bit game without OpenAL: like ALchemy, reAL is only for 32-bit games")),
             not Bits.X86 => (Engines.None, Texts.Mark("No readable program file")),
             _ when info?.Api == "openal" => (Engines.OpenAlSoft, Texts.Mark("EAX runs through OpenAL in this game")),

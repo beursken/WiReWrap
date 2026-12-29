@@ -7,6 +7,7 @@ WiReWrap's own code is under the [MIT License](LICENSE). It contains no code of 
 | Project | Licence | Use |
 |---|---|---|
 | [reAL](https://github.com/PlayNeth/reAL) by PlayNeth | MIT; its bundled HRTF data and libmysofa have licences of their own, see its releases | `dsound.dll`, `winmm.dll`, `listen.exe` |
+| [DSOAL](https://github.com/kcat/dsoal) by kcat and contributors | LGPL-2.1; it brings OpenAL Soft along and contains parts under other licences, whose texts are kept beside it | `dsound.dll`, `dsoal-aldrv.dll` |
 | [OpenAL Soft](https://github.com/kcat/openal-soft) by kcat and contributors | LGPL-2.0-or-later, some parts under other licences, see its repository | `soft_oal.dll`, installed as `OpenAL32.dll` |
 | [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2) by Dege | terms of its own, in the readme of its package | its replacements for Glide, DirectDraw and Direct3D, `dgVoodoo.conf` |
 | [dinputto8](https://github.com/elishacloud/dinputto8) by Elisha Riedlinger | zlib | `dinput.dll` |

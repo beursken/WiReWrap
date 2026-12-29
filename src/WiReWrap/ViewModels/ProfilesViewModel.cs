@@ -30,7 +30,7 @@ public sealed class ProfilesViewModel : ObservableObject
         {
             _main.Real.Load(keepEdits: true);
             _main.Alsoft.Load(keepEdits: true);
-            _main.Tell(Texts.F("“{0}” now applies to all games with reAL and OpenAL Soft, from their next start.", Texts.T(p.Title)));
+            _main.Tell(Texts.F("“{0}” now applies to all games with reAL, DSOAL and OpenAL Soft, from their next start.", Texts.T(p.Title)));
         }
         await RefreshAsync();
     }
