@@ -31,8 +31,13 @@ public sealed class AppSettings
     /// <summary>The last answers of the projects, by name, so that they need not be asked at every start.</summary>
     public Dictionary<string, CheckedRelease> Checked { get; set; } = [];
 
+    /// <summary>When a project last took no more questions. Nobody is asked unasked again on that day.</summary>
+    public DateTimeOffset? LimitedAt { get; set; }
+
     /// <summary>Whether a project has not been asked today.</summary>
-    public bool IsDue(string name, DateTime now) => !Checked.TryGetValue(name, out var c) || c.At.LocalDateTime.Date != now.Date;
+    public bool IsDue(string name, DateTime now) => !IsToday(LimitedAt, now) && !(Checked.TryGetValue(name, out var c) && IsToday(c.At, now));
+
+    private static bool IsToday(DateTimeOffset? at, DateTime now) => at?.LocalDateTime.Date == now.Date;
 
     public void Remember(string name, Release? release) => Checked[name] = new CheckedRelease(release, DateTimeOffset.Now);
 

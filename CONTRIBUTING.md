@@ -30,7 +30,7 @@ your own words in `tools/notes.json` (and in the language files). Then run `pyth
 ### Recommended configurations
 
 `src/WiReWrap.Core/Data/recommendations.json` says what helps which game. To suggest an entry, set up the game, choose
-“Save this configuration” on its page and attach the file to an issue. An entry has
+“Tell the project how it works” on its page and paste what “Save this configuration” has written. An entry has
 
 - `name`, and other `titles` of the game;
 - `install`: names from `Engines` (`DgVoodoo` stands for the interfaces that the game itself knows);
@@ -41,6 +41,9 @@ your own words in `tools/notes.json` (and in the language files). Then run `pyth
 - `tested`: date and versions, only if you have played the game this way.
 
 Leave out sound settings and anything that merely suits one computer.
+
+An entry becomes “tested” when somebody has played the game with exactly what the entry sets up, and it was better than
+before: copy `tested` from the saved configuration, in English. If it was worse, correct or remove the entry.
 
 ## Releases
 

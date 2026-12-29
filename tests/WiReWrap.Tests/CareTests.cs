@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using WiReWrap.Core;
@@ -128,6 +129,31 @@ public class CareTests
         Assert.True(s.IsDue("Xidi", now));
         Assert.True(s.IsDue("reAL", now.AddDays(1)));
         Assert.True(s.IsDue("reAL", now.AddDays(-1)));
+        s.LimitedAt = new DateTimeOffset(now.AddHours(-1));
+        Assert.False(s.IsDue("Xidi", now));
+        Assert.True(s.IsDue("Xidi", now.AddDays(1)));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, true)]
+    [InlineData(HttpStatusCode.TooManyRequests, true)]
+    [InlineData(HttpStatusCode.InternalServerError, false)]
+    public async Task KnowsWhenGitHubTakesNoMoreQuestions(HttpStatusCode code, bool isLimit)
+    {
+        using var t = new TempDir();
+        var store = new ComponentStore(new AppPaths(t["data"], t["roaming"]), new Fake(_ => null, code));
+        Assert.Equal(isLimit, (await Assert.ThrowsAsync<UserException>(() => store.GetLatestAsync(ComponentKind.Real))).IsLimit);
+    }
+
+    private static string Here([CallerFilePath] string file = "") => Path.GetDirectoryName(file)!;
+
+    [Fact]
+    public void FeedbackNamesTheGameAndItsWrappersOnly()
+    {
+        Assert.Equal("https://github.com/me/WiReWrap/issues/new?template=configuration.yml&title=Tom%20%26%20Jerry&game=Tom%20%26%20Jerry&versions=reAL%203.2.2%20%2B%204%20GB",
+            Build.FeedbackUrl("Tom & Jerry", "reAL 3.2.2 + 4 GB"));
+        var form = File.ReadAllText(Path.Combine(Here(), "..", "..", ".github", "ISSUE_TEMPLATE", "configuration.yml"));
+        foreach (var field in new[] { "game", "versions" }) Assert.Contains($"id: {field}\n", form.ReplaceLineEndings("\n"));
     }
 
     [Fact]

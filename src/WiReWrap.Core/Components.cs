@@ -39,7 +39,11 @@ public sealed record Release(string Version, string AssetName, string Url, strin
 }
 
 /// <summary>Trouble the user can do something about: the text is shown as it is.</summary>
-public sealed class UserException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class UserException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>GitHub answers only 60 questions an hour, counted for everybody behind the same internet connection.</summary>
+    public bool IsLimit => InnerException is HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests };
+}
 
 /// <summary>Fetches the projects from their releases on GitHub, or SourceForge, and keeps them, one folder per version.</summary>
 public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? handler = null)

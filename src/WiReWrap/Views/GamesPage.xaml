@@ -285,6 +285,8 @@
                             <Button Style="{StaticResource LinkButton}" Command="{Binding OpenWiki}" Content="{l:T 'Look up on PCGamingWiki'}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Save}" Content="{l:T 'Save this configuration'}" Visibility="{Binding IsInstalled, Converter={StaticResource Visible}}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Load}" Content="{l:T 'Load a configuration'}" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding Recommended.Tell}" Content="{l:T 'Tell the project how it works'}" Visibility="{Binding Recommended.CanTell, Converter={StaticResource Visible}}"
+                                    ToolTip="{l:T 'Opens a form on GitHub with the title of the game and the versions filled in. It is only published once you send it there.'}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding MakeReport}" Content="{l:T 'Create a report for a bug report'}" />
                             <Button Style="{StaticResource LinkButton}" Command="{Binding Forget}" Content="{l:T 'Take off the list'}" Visibility="{Binding IsManual, Converter={StaticResource Visible}}" />
                         </StackPanel>

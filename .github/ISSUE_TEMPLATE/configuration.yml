@@ -1,0 +1,46 @@
+name: Tested configuration / Getestete Konfiguration
+description: How a game works as WiReWrap has set it up / Wie ein Spiel läuft, so wie WiReWrap es eingerichtet hat
+labels: [configuration]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Game / Spiel
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: What is set up, with versions / Was eingerichtet ist, mit Versionen
+      placeholder: reAL 3.2.2 + 4 GB
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How does it work? / Wie läuft es?
+      options: [Better than before / Besser als vorher, No difference / Kein Unterschied, Worse or not at all / Schlechter oder gar nicht]
+    validations:
+      required: true
+  - type: dropdown
+    id: eax
+    attributes:
+      label: What does “Last run” say? / Was steht unter „Letzter Spielstart“?
+      options: [EAX used / EAX verwendet, EAX not used / EAX nicht verwendet, Not checked / Nicht geprüft]
+    validations:
+      required: true
+  - type: input
+    id: store
+    attributes:
+      label: Store and version of the game / Shop und Version des Spiels
+      placeholder: GOG, 1.03
+  - type: textarea
+    id: notes
+    attributes:
+      label: What did you try, and what did you notice? / Was hast du ausprobiert, und was fiel auf?
+  - type: textarea
+    id: file
+    attributes:
+      label: Configuration / Konfiguration
+      description: In WiReWrap, choose “Save this configuration” and paste the content of the file. It holds no folders. / In WiReWrap „Diese Konfiguration speichern“ wählen und den Inhalt der Datei einfügen. Ordner stehen nicht darin.
+      render: json

@@ -17,6 +17,7 @@ public sealed class RecommendationViewModel : ObservableObject
     public ICommand OpenSource { get; }
     public ICommand Save { get; }
     public ICommand Load { get; }
+    public ICommand Tell { get; }
 
     public RecommendationViewModel(MainViewModel main, GameViewModel game, GameInfo? info)
     {
@@ -25,7 +26,11 @@ public sealed class RecommendationViewModel : ObservableObject
         OpenSource = new Command(() => _main.Open(Shown!.Source), () => HasSource);
         Save = new Command(() => SaveClickedAsync().Go(), () => _game.Job.IsIdle && _game.IsInstalled);
         Load = new Command(() => LoadClickedAsync().Go(), () => _game.Job.IsIdle);
+        Tell = new Command(() => _main.Open(AppInfo.Build.FeedbackUrl(_game.Title, _game.Status)), () => CanTell);
     }
+
+    /// <summary>Only a build that knows its repository has somewhere to tell it.</summary>
+    public bool CanTell => AppInfo.Build.Repository.Length > 0 && _game.IsInstalled;
 
     private Recommendation? Shown => _loaded ?? Recommendation.For(_game.Title, _info);
     private Engines Engines => Shown?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;

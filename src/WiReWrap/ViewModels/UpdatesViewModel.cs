@@ -69,6 +69,7 @@ public sealed class UpdatesViewModel : ObservableObject
         await Job.RunAsync(Texts.T("Checking for updates …"), async () =>
         {
             try { await Task.WhenAll(due.Select(check => check())); }
+            catch (UserException e) when (quiet && e.IsLimit) { _main.Settings.LimitedAt = DateTimeOffset.Now; }
             // (offline at the start is no reason to complain)
             catch (UserException e) when (quiet) { ErrorLog.Note(e, "Checking for updates at the start"); }
             finally { _main.SaveSettings(); }

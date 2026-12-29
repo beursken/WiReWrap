@@ -13,6 +13,10 @@ public sealed partial record AppBuild(string Repository, bool Standalone, string
 
     public string AssetOf(string version) => $"WiReWrap-{version}-win-x64{(Standalone ? "-standalone" : "")}.zip";
 
+    /// <summary>The form in which somebody can say how a game works. Nothing is sent before it is submitted there.</summary>
+    public string FeedbackUrl(string game, string versions) =>
+        $"https://github.com/{Repository}/issues/new?template=configuration.yml&title={Uri.EscapeDataString(game)}&game={Uri.EscapeDataString(game)}&versions={Uri.EscapeDataString(versions)}";
+
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")] private static partial Regex IsRepository();
 }
 

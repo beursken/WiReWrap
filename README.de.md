@@ -60,6 +60,8 @@ oben beim Spiel. „Erneut einrichten“ setzt sie wieder ein und sichert dabei 
 „Alle zurücksetzen“ macht das für alle eingerichteten Spiele auf einmal, zum Beispiel bevor du WiReWrap löschst.
 Programmdateien, Verknüpfungen und Ordner lassen sich auch ins Fenster ziehen.
 
+Das Programm ist nicht signiert, deshalb kann Windows SmartScreen beim ersten Start warnen.
+
 ## Zusammen mit Mods
 
 Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper braucht. WiReWrap sagt vorher, was damit geschieht:

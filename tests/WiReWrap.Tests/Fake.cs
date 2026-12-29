@@ -4,10 +4,10 @@ using System.Net;
 namespace WiReWrap.Tests;
 
 /// <summary>Stands in for the net: an address gets the answer the test gives, or is not found.</summary>
-internal sealed class Fake(Func<string, byte[]?> get) : HttpMessageHandler
+internal sealed class Fake(Func<string, byte[]?> get, HttpStatusCode refusal = HttpStatusCode.NotFound) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken stop) =>
-        Task.FromResult(get(r.RequestUri!.ToString()) is { } answer ? new HttpResponseMessage { Content = new ByteArrayContent(answer) } : new HttpResponseMessage(HttpStatusCode.NotFound));
+        Task.FromResult(get(r.RequestUri!.ToString()) is { } answer ? new HttpResponseMessage { Content = new ByteArrayContent(answer) } : new HttpResponseMessage(refusal));
 
     /// <summary>A package in which every file has the same content.</summary>
     public static byte[] Zip(ReadOnlySpan<byte> content, params string[] names)
