@@ -257,7 +257,9 @@ public class UiTests(Ui ui)
         Assert.NotNull(place);
         Assert.Equal(main.Settings.Window, place);
 
-        main.Settings.Window = new WindowPlace(100, 80, 1200, 780, false);
+        // (Windows makes a window no larger than the screen, and that of a test machine may be small)
+        var scale = System.Windows.Media.VisualTreeHelper.GetDpi(window).DpiScaleX;
+        main.Settings.Window = new WindowPlace(40, 30, 40 + (int)((window.MinWidth + 20) * scale), 30 + (int)((window.MinHeight + 20) * scale), false);
         var again = new MainWindow { DataContext = main };
         try
         {
