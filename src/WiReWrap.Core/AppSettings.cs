@@ -25,6 +25,9 @@ public sealed class AppSettings
     /// <summary>Values that were changed in the settings files and registry keys of games. Replaced as a whole: a search on another thread reads it.</summary>
     public IReadOnlyList<AppliedFix> Fixes { get; set; } = [];
 
+    /// <summary>Of those, what the last change to a game took back, so that it can be undone.</summary>
+    public IReadOnlyList<AppliedFix> TakenBack { get; set; } = [];
+
     /// <summary>What the user has written down for games, by the key of the title.</summary>
     public Dictionary<string, OwnGame> Own { get; set; } = [];
 

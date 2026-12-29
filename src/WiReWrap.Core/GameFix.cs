@@ -234,29 +234,38 @@ public sealed record OwnGame(string Note, IReadOnlyList<GameFix> Fixes)
     public static readonly OwnGame Empty = new("", []);
 }
 
+/// <summary>What is to be remembered from now on, what no longer, and what of the latter was taken back by this change.</summary>
+public sealed record FixResult(IReadOnlyList<AppliedFix> Added, IReadOnlyList<AppliedFix> Gone, IReadOnlyList<AppliedFix> TakenBack)
+{
+    public static readonly FixResult None = new([], [], []);
+    public bool IsEmpty => Added.Count + Gone.Count == 0;
+}
+
 /// <summary>Carries fixes out and takes others back. What was changed again since then stays as it is.</summary>
 public sealed class FixChange
 {
     private readonly List<AppliedFix> _added = [];
-    private readonly IReadOnlyList<AppliedFix> _off;
+    private readonly IReadOnlyList<AppliedFix> _off, _wereInPlace;
 
     public IReadOnlyList<FixEdit> Edits { get; }
 
-    public FixChange(string exe, Bits bits, IEnumerable<GameFix> on, IReadOnlyList<AppliedFix> off)
+    /// <param name="again">Taken back earlier, to be carried out again where the same still stands there as before.</param>
+    public FixChange(string exe, Bits bits, IEnumerable<GameFix> on, IReadOnlyList<AppliedFix> off, IReadOnlyList<AppliedFix>? again = null)
     {
         _off = off;
-        var back = off.Where(a => a.Edit.IsInPlace).ToDictionary(a => a.Edit.Where, a => a.Edit with { Value = a.Before });
-        foreach (var fix in on)
+        _wereInPlace = [.. off.Where(a => a.Edit.IsInPlace)];
+        var back = _wereInPlace.ToDictionary(a => a.Edit.Where, a => a.Edit with { Value = a.Before });
+        foreach (var (fix, earlier) in on.Select(f => (f, (AppliedFix?)null)).Concat((again ?? []).Select(a => (a.Fix, (AppliedFix?)a))))
         {
             if (fix.Look(exe, bits) is not { Edit: { } edit } look) continue;
             var before = back.TryGetValue(edit.Where, out var b) ? b.Value : look.Now;
-            if (string.Equals(before, fix.Value, StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.Equals(before, fix.Value, StringComparison.OrdinalIgnoreCase) || earlier is not null && before != earlier.Before) continue;
             back.Remove(edit.Where);
             _added.Add(new(exe, fix, edit, before, true));
         }
         Edits = [.. back.Values, .. _added.Select(a => a.Edit)];
     }
 
-    /// <summary>What is to be remembered from now on, and what no longer: judged by what stands there, even if something went wrong on the way.</summary>
-    public (IReadOnlyList<AppliedFix> Added, IReadOnlyList<AppliedFix> Gone) Settle() => ([.. _added.Where(a => a.Edit.IsInPlace)], [.. _off.Where(a => !a.Edit.IsInPlace)]);
+    /// <summary>What came of it: judged by what stands there, even if something went wrong on the way.</summary>
+    public FixResult Settle() => new([.. _added.Where(a => a.Edit.IsInPlace)], [.. _off.Where(a => !a.Edit.IsInPlace)], [.. _wereInPlace.Where(a => !a.Edit.IsInPlace)]);
 }

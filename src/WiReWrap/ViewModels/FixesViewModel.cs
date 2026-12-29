@@ -8,6 +8,9 @@ namespace WiReWrap.ViewModels;
 public sealed record FixPlan(IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off)
 {
     public static readonly FixPlan None = new([], []);
+
+    /// <summary>What was taken back earlier and is to be carried out again.</summary>
+    public IReadOnlyList<AppliedFix> Again { get; init; } = [];
 }
 
 /// <summary>Values in the settings files and registry keys of the game itself: from the list, from a loaded configuration and the user's own.</summary>
@@ -39,7 +42,11 @@ public sealed class FixesViewModel : ObservableObject
     public bool IsOpen { get => _isOpen; set => Set(ref _isOpen, value); }
 
     /// <summary>What was carried out for this program file.</summary>
-    public IReadOnlyList<AppliedFix> Applied => [.. _main.Settings.Fixes.Where(f => f.Exe.Equals(_game.Exe, StringComparison.OrdinalIgnoreCase))];
+    public IReadOnlyList<AppliedFix> Applied => [.. _main.Settings.Fixes.Where(IsHere)];
+    private bool IsHere(AppliedFix f) => f.Exe.Equals(_game.Exe, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The way back from the last change.</summary>
+    public FixPlan Undoing => new([], [.. Applied.Where(a => a.IsLast)]) { Again = [.. _main.Settings.TakenBack.Where(IsHere)] };
 
     // ---------------------------------------------------------------- the user's own
 
@@ -170,8 +177,13 @@ public sealed class FixesViewModel : ObservableObject
         return new(on, [.. Applied.Where(a => changes.Any(r => r.Fix.IsSamePlace(a.Fix)))]);
     }
 
-    public void Remember(IReadOnlyList<AppliedFix> added, IReadOnlyList<AppliedFix> gone) =>
-        _main.Settings.Fixes = [.. _main.Settings.Fixes.Except(gone).Select(f => f.Exe.Equals(_game.Exe, StringComparison.OrdinalIgnoreCase) ? f with { IsLast = false } : f), .. added];
+    /// <summary>Takes down the last change to the game.</summary>
+    public void Remember(FixResult r)
+    {
+        var s = _main.Settings;
+        s.Fixes = [.. s.Fixes.Except(r.Gone).Select(f => IsHere(f) ? f with { IsLast = false } : f), .. r.Added];
+        s.TakenBack = [.. s.TakenBack.Where(f => !IsHere(f)), .. r.TakenBack];
+    }
 
     // ---------------------------------------------------------------- in words
 

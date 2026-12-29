@@ -9,6 +9,8 @@ dotnet run --project src\WiReWrap
 
 Set `WIREWRAP_HOME` to an empty folder first if your own settings should stay untouched. Warnings count as errors.
 Please add a test for changes in `WiReWrap.Core`, and a line to `CHANGELOG.md`.
+`UiTests.cs` opens the real window outside the screen, without the net and without your own settings: please add a test
+there if a change concerns what the user sees or clicks.
 
 ## Translations
 

@@ -128,31 +128,42 @@ public class GameFixTests
         const string Before = "[A]\r\nx=1\r\ny=2\r\n";
         File.WriteAllText(file, Before);
         new FileInfo(file).IsReadOnly = true;
-        (IReadOnlyList<AppliedFix> Added, IReadOnlyList<AppliedFix> Gone) Do(IEnumerable<GameFix> on, params AppliedFix[] off)
+        FixResult Do(IEnumerable<GameFix> on, IReadOnlyList<AppliedFix> off, params AppliedFix[] again)
         {
-            var c = new FixChange(exe, Bits.X86, on, off);
+            var c = new FixChange(exe, Bits.X86, on, off, again);
             Elevation.Edit(Path.GetDirectoryName(exe)!, c.Edits);
             return c.Settle();
         }
 
         // (y stands there already, B is no section of the file, z.ini is not there)
-        var (first, _) = Do([Ini("A", "x", "5"), Ini("A", "new", "n"), Ini("A", "y", "2"), Ini("B", "x", "1"), Ini("A", "x", "1", @"{exe}\z.ini")]);
+        var first = Do([Ini("A", "x", "5"), Ini("A", "new", "n"), Ini("A", "y", "2"), Ini("B", "x", "1"), Ini("A", "x", "1", @"{exe}\z.ini")], []).Added;
         Assert.Equal([("x", "1"), ("new", null)], first.Select(a => (a.Fix.Key, a.Before)));
         Assert.Equal("[A]\r\nnew=n\r\nx=5\r\ny=2\r\n", File.ReadAllText(file));
         Assert.True(new FileInfo(file).IsReadOnly);
 
         // another value takes the place: the first one is remembered
-        var (second, gone) = Do([Ini("A", "x", "6")], first[0]);
-        Assert.Equal((first[0], "1"), (Assert.Single(gone), Assert.Single(second).Before));
+        var second = Do([Ini("A", "x", "6")], [first[0]]);
+        Assert.Equal((first[0], "1"), (Assert.Single(second.Gone), Assert.Single(second.Added).Before));
+
+        // undone: the value from before that change, not the game's first one
+        var undone = Do([], second.Added, [.. second.TakenBack]);
+        Assert.Equal(first[0], Assert.Single(undone.Added));
+        Assert.Contains("x=5", File.ReadAllText(file));
 
         // both back
-        Assert.Equal(2, Do([], second[0], first[1]).Gone.Count);
+        var back = Do([], first).TakenBack;
+        Assert.Equal(first, back);
         Assert.Equal(Before, File.ReadAllText(file));
 
-        var (third, _) = Do([Ini("A", "x", "7")]);
+        // and again, but not where something else stands by now
         new FileInfo(file).IsReadOnly = false;
-        File.WriteAllText(file, Before.Replace("x=1", "x=8"));
-        Do([], [.. third]);
+        File.WriteAllText(file, Before.Replace("x=1", "x=9"));
+        Assert.Equal("new", Assert.Single(Do([], [], [.. back]).Added).Fix.Key);
+        File.WriteAllText(file, Before);
+
+        var third = Do([Ini("A", "x", "7")], []).Added;
+        File.WriteAllText(file, File.ReadAllText(file).Replace("x=7", "x=8"));
+        Assert.Empty(Do([], third).TakenBack);
         Assert.Contains("x=8", File.ReadAllText(file));
     }
 

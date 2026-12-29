@@ -26,12 +26,12 @@ public sealed class MainViewModel : ObservableObject
     public UpdatesViewModel Updates { get; }
     public AboutViewModel About { get; }
 
-    public MainViewModel(AppPaths paths)
+    public MainViewModel(AppPaths paths, ComponentStore? store = null)
     {
         Paths = paths;
         Settings = AppSettings.Load(paths);
         Texts.Current.Use(Settings.Language);
-        Store = new ComponentStore(paths);
+        Store = store ?? new ComponentStore(paths);
         Games = new GamesViewModel(this);
         Real = new OptionsViewModel(this, ComponentKind.Real);
         Alsoft = new OptionsViewModel(this, ComponentKind.OpenAlSoft);

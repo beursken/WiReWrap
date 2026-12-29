@@ -513,14 +513,14 @@ public sealed class GameViewModel : ObservableObject
         var before = _main.Settings.EaxBefore.ToDictionary(e => e.Key, e => e.Value);
         (string File, Dictionary<string, string>? Before)? eax = null;
         var made = new List<string>();
-        IReadOnlyList<AppliedFix> added = [], gone = [];
+        var (result, isDone) = (FixResult.None, false);
         try
         {
             await _main.WriteAsync(() =>
             {
                 var files = Wrappers.Settings(exe, old, engines, store, wanted ?? []);
                 var isNew = files.Where(f => !File.Exists(f.Path)).ToHashSet();
-                var change = new FixChange(exe, bits, fixes.On, fixes.Off);
+                var change = new FixChange(exe, bits, fixes.On, fixes.Off, fixes.Again);
                 try
                 {
                     // (for the game's own settings alone, its folder may stay locked)
@@ -534,7 +534,7 @@ public sealed class GameViewModel : ObservableObject
                         Marks = engines & Engines.Marks,
                     }, files.FirstOrDefault(), [.. delete.Select(f => Path.GetFileName(f))], change.Edits);
                 }
-                finally { (added, gone) = change.Settle(); }
+                finally { result = change.Settle(); }
                 foreach (var f in files)
                 {
                     if (f != files[0]) f.Save();
@@ -552,10 +552,9 @@ public sealed class GameViewModel : ObservableObject
             });
             foreach (var f in delete) _main.Settings.SetOwn(f, false);
             if (undo || engines == Engines.None && fixes.On.Count == 0) _main.Settings.Before.Remove(exe);
-            else if (engines != old || fixes.On.Count > 0) _main.Settings.Before[exe] = old;
-            // (values were only put back: the change before that is no longer the last one)
-            else if (fixes.Off.Count > 0) _main.Settings.Before.Remove(exe);
+            else if (engines != old || !result.IsEmpty) _main.Settings.Before[exe] = old;
             Failed = null;
+            isDone = true;
         }
         finally
         {
@@ -565,7 +564,8 @@ public sealed class GameViewModel : ObservableObject
                 if (e.Before is null) _main.Settings.EaxBefore.Remove(e.File);
                 else _main.Settings.EaxBefore[e.File] = e.Before;
             }
-            Fixes.Remember(added, gone);
+            // (a repair, or an attempt that has changed nothing, is not the change to undo)
+            if (isDone && engines != old || !result.IsEmpty) Fixes.Remember(result);
             _main.SaveSettings();
             await RefreshAsync(resetChoice: true);
         }
@@ -624,7 +624,7 @@ public sealed class GameViewModel : ObservableObject
 
     private async Task UndoAsync()
     {
-        if (_main.Settings.Before.TryGetValue(Exe, out var before)) await RunAsync(before, new([], [.. Fixes.Applied.Where(a => a.IsLast)]), undo: true);
+        if (_main.Settings.Before.TryGetValue(Exe, out var before)) await RunAsync(before, Fixes.Undoing, undo: true);
     }
 
     private async Task WatchAsync(Process game, int start)
