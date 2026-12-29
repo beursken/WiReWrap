@@ -12,7 +12,7 @@ body:
     id: versions
     attributes:
       label: What is set up, with versions / Was eingerichtet ist, mit Versionen
-      placeholder: reAL 3.2.2 + 4 GB
+      placeholder: reAL 3.3.0 + 4 GB
     validations:
       required: true
   - type: dropdown

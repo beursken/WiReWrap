@@ -73,14 +73,10 @@ public class EaxSwitchTests
     }
 
     [Fact]
-    public void TheWriterTakesOnlyWhatTheRulesKnow()
+    public void TheRulesOfTheListAreAboutGamesOfTheList()
     {
-        using var t = new TempDir();
-        var file = Write(t, "swkotor.ini", "[Sound Options]\r\nEAX=0\r\nOther=1\r\n"u8.ToArray());
-        Assert.Throws<UserException>(() => EaxSwitch.Write(new ConfigEdit(file, new() { ["Other"] = "2" })));
-        Assert.Throws<UserException>(() => EaxSwitch.Write(new ConfigEdit(file, new() { ["EAX"] = "3\r\n[X]" })));
-        var other = Write(t, "win.txt", "EAX=0"u8.ToArray());
-        Assert.Throws<UserException>(() => EaxSwitch.Write(new ConfigEdit(other, new() { ["EAX"] = "3" })));
+        var games = GameDatabase.LoadEmbedded().Games.Select(g => g.Name).ToHashSet();
+        Assert.All(Recommendation.EaxRules, r => Assert.True(r.Places.Length > 0 && r.Settings.Length > 0 && r.Settings[0].Off is not null && (r.Games ?? []).All(games.Contains)));
     }
 }
 

@@ -38,7 +38,9 @@ First version.
 - Programs, shortcuts and folders can be dragged into the window
 - Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request
 - Sets up dxwrapper, with its main options, as another way for games with DirectDraw or Direct3D up to 9; only after asking
-- Recommended configurations for 82 games, with their source; configurations can be saved, passed on and loaded
+- Recommended configurations for 87 games, with their source; configurations can be saved, passed on and loaded
+- Changes single values in the settings files and registry keys of games, from the list or entries of your own, shows them before and puts back what stood there
+- A note of your own for every game
 - Opens a form on GitHub in which you can say how a game works; it is only sent once you submit it there
 - Waits until the next day with its own update check when GitHub takes no more requests from your internet connection
 - Runs a 32-bit game on one processor core by a mark in its program file, without a wrapper

@@ -310,8 +310,8 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
 
     /// <summary>
     /// reAL's winmm.dll is fetched only when a game is to have it. Few games need it, and Microsoft Defender has
-    /// reported this file as malware (3.2.2: "Wacatac.H!ml", a guess by its machine learning), so it is not put on a
-    /// disk unasked. Where the virus scanner takes it away, it stays away.
+    /// reported this file as malware for a while (3.2.2: "Wacatac.H!ml", a guess by its machine learning), so it is not
+    /// put on a disk unasked. Where the virus scanner takes it away, it stays away.
     /// </summary>
     public async Task EnsureWinmmAsync(CancellationToken stop = default)
     {

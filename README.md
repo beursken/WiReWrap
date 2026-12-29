@@ -61,6 +61,13 @@ For some games WiReWrap turns EAX on itself, if their settings file already has 
 the first start): many Unreal Engine 1 and 2 games, Doom 3, Quake 4, Prey, Jedi Outcast and Jedi Academy, Knights of the
 Old Republic 1 and 2, Battle for Middle-earth, S.T.A.L.K.E.R., Spider-Man 2 and The Matrix: Path of Neo.
 
+“The game’s own settings” on the page of a game changes single values in its settings files and its part of the registry:
+recommended ones from the list, and entries of your own with a description. You see the old and the new value and tick what
+you want; “Restore original” puts back what stood there, except where the game or you have changed it since. Possible are
+settings files (`.ini`, `.cfg`, `.conf`, `.ltx`, `.txt`) in the folder of the game, Documents or AppData, and keys of games
+under `HKCU\Software` and `HKLM\SOFTWARE`. “Save this configuration” writes all of it into a file to pass on. A file from
+somebody else can change nothing that does not seem to belong to the game.
+
 “Last run” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft, also the one in DSOAL, then write a log, for that start
 only. A launcher that starts the game anew can prevent it.
 
@@ -98,10 +105,11 @@ The environment variable `WIREWRAP_HOME` moves everything that does not belong t
 
 ## Antivirus and winmm.dll
 
-Microsoft Defender has reported the `winmm.dll` of reAL 3.2.2 as `Trojan:Win32/Wacatac.H!ml`, a judgement by machine
-learning. That file was rebuilt from reAL's source with the compiler its README names: it is identical except for the
-time stamp in its header ([how to check](docs/winmm-check.md)). WiReWrap still downloads it only if you select it for
-a game, and it does not work around antivirus software.
+On 28 December 2026, Microsoft Defender reported the `winmm.dll` of reAL 3.2.2 as `Trojan:Win32/Wacatac.H!ml`, a
+judgement by machine learning. One day later it reported neither that file nor the one of 3.3.0. Both were rebuilt from
+reAL's source with the compiler its README names: they are identical except for the time stamp in the header
+([how to check](docs/winmm-check.md)). WiReWrap still downloads the file only if you select it for a game, and it does
+not work around antivirus software.
 
 Virus scanners have also reported parts of dgVoodoo 2 now and then. WiReWrap leaves out its control panel, the part
 concerned most often, and shows the main options itself.

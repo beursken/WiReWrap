@@ -49,6 +49,13 @@ Bei einigen Spielen schaltet WiReWrap EAX selbst ein, wenn der Eintrag in ihrer 
 nach dem ersten Start): bei vielen Spielen mit Unreal Engine 1 und 2, Doom 3, Quake 4, Prey, Jedi Outcast und Jedi
 Academy, Knights of the Old Republic 1 und 2, Schlacht um Mittelerde, S.T.A.L.K.E.R., Spider-Man 2 und Path of Neo.
 
+„Einstellungen des Spiels selbst“ ändert beim jeweiligen Spiel einzelne Werte in seinen Einstellungsdateien und seinem Teil
+der Registrierung: empfohlene aus der Liste und eigene Einträge mit Beschreibung. Du siehst den alten und den neuen Wert und
+kreuzt an, was du möchtest. „Original wiederherstellen“ setzt den früheren Wert zurück, außer das Spiel oder du habt ihn
+seitdem geändert. Möglich sind Einstellungsdateien (`.ini`, `.cfg`, `.conf`, `.ltx`, `.txt`) im Ordner des Spiels, unter
+Dokumente oder AppData und Schlüssel von Spielen unter `HKCU\Software` und `HKLM\SOFTWARE`. „Diese Konfiguration speichern“
+schreibt alles in eine Datei zum Weitergeben. Eine Datei von anderen kann nichts ändern, was nicht zum Spiel zu gehören scheint.
+
 „Klang“ stellt reAL und OpenAL Soft gemeinsam ein: Kopfhörer, zwei Lautsprecher, 5.1 oder 7.1.
 Die Einstellungen von OpenAL Soft gelten auch für DSOAL.
 
@@ -102,10 +109,11 @@ Mit der Umgebungsvariable `WIREWRAP_HOME` liegt alles, was nicht zu einem Spiel 
 
 ## Virenschutz
 
-Microsoft Defender hat die `winmm.dll` von reAL 3.2.2 als `Trojan:Win32/Wacatac.H!ml` gemeldet, eine Einschätzung durch
-maschinelles Lernen. Die Datei wurde mit dem Compiler, den reALs README nennt, aus dem Quelltext nachgebaut und ist bis
-auf den Zeitstempel im Dateikopf identisch ([Anleitung, englisch](docs/winmm-check.md)). WiReWrap lädt sie trotzdem
-nur, wenn du sie für ein Spiel auswählst, und umgeht den Virenschutz nicht.
+Am 28. Dezember 2026 hat Microsoft Defender die `winmm.dll` von reAL 3.2.2 als `Trojan:Win32/Wacatac.H!ml` gemeldet,
+eine Einschätzung durch maschinelles Lernen. Einen Tag später meldete er weder diese Datei noch die von 3.3.0. Beide
+wurden mit dem Compiler, den reALs README nennt, aus dem Quelltext nachgebaut und sind bis auf den Zeitstempel im
+Dateikopf identisch ([Anleitung, englisch](docs/winmm-check.md)). WiReWrap lädt die Datei trotzdem nur, wenn du sie für
+ein Spiel auswählst, und umgeht den Virenschutz nicht.
 
 Auch Teile von dgVoodoo 2 wurden schon von Virenscannern gemeldet. WiReWrap lässt dessen Control Panel weg und zeigt die
 wichtigsten Optionen selbst.

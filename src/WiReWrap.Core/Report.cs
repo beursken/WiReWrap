@@ -13,7 +13,10 @@ namespace WiReWrap.Core;
 public static partial class Report
 {
     /// <summary>The game the report is about.</summary>
-    public sealed record Game(string Title, string Exe, GameAnalysis Analysis);
+    public sealed record Game(string Title, string Exe, GameAnalysis Analysis)
+    {
+        public IReadOnlyList<AppliedFix> Fixes { get; init; } = [];
+    }
 
     private static readonly string[] SoundFiles = ["dsound.dll", "winmm.dll", "OpenAL32.dll", "DefOpenAL32.dll", "soft_oal.dll"];
 
@@ -49,6 +52,9 @@ public static partial class Report
             Line("Set up", s.Engines);
             if (s.Lost != Engines.None) Line("Gone or replaced", $"{s.Lost} ({s.LostFiles})");
             Line("Folder can be written to", Installer.CanWrite(dir));
+
+            if (game.Fixes.Count > 0) Head("Changed in the game's own settings");
+            foreach (var f in game.Fixes) Line($"{f.Fix.Place} [{f.Fix.Section}] {f.Fix.Key}", $"{f.Before ?? "(not there)"} -> {f.Fix.Value}");
 
             Head("DLLs in the game's folder");
             foreach (var n in SoundFiles.Concat(Wrappers.FileNames).Distinct(StringComparer.OrdinalIgnoreCase))

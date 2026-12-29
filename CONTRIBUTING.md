@@ -34,11 +34,19 @@ your own words in `tools/notes.json` (and in the language files). Then run `pyth
 
 - `name`, and other `titles` of the game;
 - `install`: names from `Engines` (`DgVoodoo` stands for the interfaces that the game itself knows);
-- `options`: by project, as `section/key`; only what the options pages offer;
+- `options`: by project, as `section/key`; only what the options pages offer, and of reAL only what single games need;
+- `fixes`: values in the game's own settings files or registry keys, each with
+  - `style`: `Ini` (`key=value`), `Cvar` (`seta key "value"`), `Words` (`key value`), or `Text` and `Number` for the registry,
+  - `place`: `{exe}\\game.ini`, with `{exe}`, `{documents}`, `{roaming}`, `{local}` or `{public}` (up to two `..` after
+    `{exe}`), or a key such as `HKLM\\SOFTWARE\\Maker\\Game`, without `WOW6432Node`,
+  - `section` (only `Ini`), `key`, `value`, and `why`, which is what the user reads: say what it is good for;
 - `why`: in your own words, in English, with translations in the language files. Do not copy from PCGamingWiki: its
   licence (CC BY-NC-SA) does not fit this project;
 - `source`: the page that says so;
 - `tested`: date and versions, only if you have played the game this way.
+
+The same file begins with `eax`: how games say in their settings files that they use EAX. The first of the `settings` is the
+switch itself; an entry without `games` applies to every game with such a file.
 
 Leave out sound settings and anything that merely suits one computer.
 

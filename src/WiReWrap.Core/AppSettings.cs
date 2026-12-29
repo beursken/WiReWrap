@@ -22,6 +22,12 @@ public sealed class AppSettings
     /// <summary>Settings files of games in which EAX was turned on, with the values they had before.</summary>
     public Dictionary<string, Dictionary<string, string>> EaxBefore { get; set; } = [];
 
+    /// <summary>Values that were changed in the settings files and registry keys of games. Replaced as a whole: a search on another thread reads it.</summary>
+    public IReadOnlyList<AppliedFix> Fixes { get; set; } = [];
+
+    /// <summary>What the user has written down for games, by the key of the title.</summary>
+    public Dictionary<string, OwnGame> Own { get; set; } = [];
+
     /// <summary>Program files of games, with what was set up before the last change.</summary>
     public Dictionary<string, Engines> Before { get; set; } = [];
 

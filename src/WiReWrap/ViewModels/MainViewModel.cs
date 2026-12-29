@@ -142,6 +142,9 @@ public sealed class MainViewModel : ObservableObject
 
     public Func<Question, bool> Ask { get; set; } = QuestionWindow.Ask;
 
+    /// <summary>Lets the user fill in an entry. True if it is to be kept.</summary>
+    public Func<FixEditorViewModel, bool> AskFix { get; set; } = e => new FixWindow(e).ShowDialog() == true;
+
     /// <summary>What Windows says about it. The exception's own text puts a long English sentence before that.</summary>
     internal static string ReasonOf(Win32Exception e) => new Win32Exception(e.NativeErrorCode).Message;
 

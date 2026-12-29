@@ -4,13 +4,12 @@ using System.Text.Json;
 
 namespace WiReWrap.Core;
 
-/// <summary>Values to change in a game's own settings file, see <see cref="EaxSwitch"/>.</summary>
-public sealed record ConfigEdit(string File, Dictionary<string, string> Values);
-
 /// <summary>What the program does with administrator's rights, and nothing else.</summary>
 public sealed record ElevatedJob(InstallRequest? Install, string? IniPath, byte[]? IniData)
 {
-    public ConfigEdit? Config { get; init; }
+    /// <summary>Values to change in what the game of <see cref="Exe"/> itself keeps.</summary>
+    public IReadOnlyList<FixEdit> Edits { get; init; } = [];
+    public string? Exe { get; init; }
     /// <summary>Names of settings files to delete beside the game of <see cref="Install"/>.</summary>
     public IReadOnlyList<string> Delete { get; init; } = [];
     public string Language { get; init; } = Texts.Current.Code;
@@ -30,17 +29,35 @@ public static class Elevation
 
     /// <param name="settings">A settings file to write along with it, so that Windows asks only once.</param>
     /// <param name="delete">Names of settings files beside the game that go with it.</param>
-    public static void Install(InstallRequest request, OptionFile? settings = null, IReadOnlyList<string>? delete = null) =>
-        Run(new ElevatedJob(request, settings?.Path, settings?.ToBytes()) { Delete = delete ?? [] }, Path.GetDirectoryName(request.Exe)!);
+    /// <param name="edits">Values to change in what the game itself keeps.</param>
+    public static void Install(InstallRequest request, OptionFile? settings = null, IReadOnlyList<string>? delete = null, IReadOnlyList<FixEdit>? edits = null)
+    {
+        var (admin, own) = Split(edits ?? []);
+        Run(new ElevatedJob(request, settings?.Path, settings?.ToBytes()) { Delete = delete ?? [], Edits = admin, Exe = request.Exe }, Path.GetDirectoryName(request.Exe)!);
+        Execute(new ElevatedJob(null, null, null) { Edits = own });
+    }
+
+    /// <summary>Changes values in what a game itself keeps.</summary>
+    public static void Edit(string gameFolder, IReadOnlyList<FixEdit> edits)
+    {
+        var (admin, own) = Split(edits);
+        if (admin.Count > 0) Run(new ElevatedJob(null, null, null) { Edits = admin, Exe = Path.Combine(gameFolder, "game.exe") }, gameFolder);
+        Execute(new ElevatedJob(null, null, null) { Edits = own });
+    }
+
+    /// <summary>What belongs to the user is written by this process: the administrator may be somebody else, with a registry and folders of their own.</summary>
+    private static (IReadOnlyList<FixEdit> Admin, IReadOnlyList<FixEdit> Own) Split(IReadOnlyList<FixEdit> edits)
+    {
+        var admin = edits.Where(e => e.NeedsAdministrator).ToList();
+        return (admin, [.. edits.Except(admin)]);
+    }
 
     public static void SaveIni(string path, IniFile ini) => Run(new ElevatedJob(null, path, ini.ToBytes()), Path.GetDirectoryName(path)!);
-
-    public static void EditConfig(ConfigEdit edit) => Run(new ElevatedJob(null, null, null) { Config = edit }, Path.GetDirectoryName(edit.File)!);
 
     private static void Run(ElevatedJob job, string dir)
     {
         if (job.IniPath is not null) Directory.CreateDirectory(dir);
-        if (Installer.CanWrite(dir))
+        if (job.Edits.Count == 0 && Installer.CanWrite(dir))
         {
             Execute(job);
             return;
@@ -83,8 +100,9 @@ public static class Elevation
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
         var game = job.Install is { } i ? FolderOf(i.Exe) : null;
         var settings = job.IniPath is { } ini ? FolderOf(ini) : null;
-        var folders = new[] { game, settings, job.Config is { } c ? FolderOf(c.File) : null }.OfType<string>();
+        var folders = new[] { game, settings, job.Exe is { } exe ? FolderOf(exe) : null }.OfType<string>();
         if (folders.Any(f => (f + "\\").StartsWith(windows, StringComparison.OrdinalIgnoreCase))
+            || job.Edits.Any(e => job.Exe is null || !e.IsAllowedFor(job.Exe))
             || settings is not null && !(game is not null ? settings.Equals(game, StringComparison.OrdinalIgnoreCase) : Directory.EnumerateFiles(settings, "*.exe").Any()))
             throw new UserException(Texts.T("Administrator rights are used only in the folder of a game. Nothing was changed."));
     }
@@ -102,7 +120,7 @@ public static class Elevation
                 f.IsReadOnly = false;
                 f.Delete();
             }
-            if (job.Config is { } edit) EaxSwitch.Write(edit);
+            foreach (var e in job.Edits) e.Write();
             if (job.IniPath is { } path && job.IniData is { } ini)
             {
                 if (!OptionFile.IsName(Path.GetFileName(path))) throw new UserException(Texts.T("Unexpected file."));

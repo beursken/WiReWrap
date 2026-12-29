@@ -11,7 +11,8 @@ public sealed class RecommendationViewModel : ObservableObject
     private readonly MainViewModel _main;
     private readonly GameViewModel _game;
     private readonly GameInfo? _info;
-    private Recommendation? _loaded;
+    /// <summary>From a file somebody has passed on.</summary>
+    public Recommendation? Loaded { get; private set; }
 
     public ICommand Take { get; }
     public ICommand OpenSource { get; }
@@ -24,7 +25,7 @@ public sealed class RecommendationViewModel : ObservableObject
         (_main, _game, _info) = (main, game, info);
         Take = new Command(TakeOver, () => _game.Job.IsIdle && CanTake);
         OpenSource = new Command(() => _main.Open(Shown!.Source), () => HasSource);
-        Save = new Command(() => SaveClickedAsync().Go(), () => _game.Job.IsIdle && _game.IsInstalled);
+        Save = new Command(() => SaveClickedAsync().Go(), () => _game.Job.IsIdle && _game.CanShare);
         Load = new Command(() => LoadClickedAsync().Go(), () => _game.Job.IsIdle);
         Tell = new Command(() => _main.Open(AppInfo.Build.FeedbackUrl(_game.Title, _game.Status)), () => CanTell);
     }
@@ -32,24 +33,27 @@ public sealed class RecommendationViewModel : ObservableObject
     /// <summary>Only a build that knows its repository has somewhere to tell it.</summary>
     public bool CanTell => AppInfo.Build.Repository.Length > 0 && _game.IsInstalled;
 
-    private Recommendation? Shown => _loaded ?? Recommendation.For(_game.Title, _info);
+    private Recommendation? Shown => Loaded ?? Recommendation.For(_game.Title, _info);
     private Engines Engines => Shown?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
 
+    public IReadOnlyList<GameFix> Fixes => Shown?.Fixes ?? [];
+
     /// <summary>A game that has the 4 GB of its own, say, needs no such advice.</summary>
-    public bool IsVisible => Shown is { } r && (r.Engines == Engines.None || Engines != Engines.None);
-    public string Heading => _loaded is not null ? Texts.F("Loaded configuration: {0}", _loaded.Name) : Engines == Engines.None ? Texts.T("Hint for this game") : Texts.T("Recommended for this game");
-    public string What => string.Join("\n", new[] { string.Join(" + ", NamesOf(Engines)) }.Concat(Shown?.SettingsFor(Engines).Select(Describe) ?? []).Where(l => l.Length > 0));
+    public bool IsVisible => Shown is { } r && (r.Engines == Engines.None || Engines != Engines.None || Fixes.Count > 0);
+    public string Heading => Loaded is not null ? Texts.F("Loaded configuration: {0}", Loaded.Name) : Engines == Engines.None && Fixes.Count == 0 ? Texts.T("Hint for this game") : Texts.T("Recommended for this game");
+    public string What => string.Join("\n", new[] { string.Join(" + ", NamesOf(Engines)) }.Concat(Shown?.SettingsFor(Engines).Select(Describe) ?? []).Concat(Fixes.Select(FixesViewModel.Describe)).Where(l => l.Length > 0));
     public bool HasWhat => What.Length > 0;
-    public string Why => Shown is null ? "" : _loaded is null ? Texts.T(Shown.Why) : Shown.Why;
+    public string Why => Shown is null ? "" : Loaded is null ? Texts.T(Shown.Why) : Shown.Why;
     public bool HasWhy => Why.Length > 0;
     public bool HasSource => Shown?.Source.Length > 0;
-    public string Origin => Shown is not { } r ? "" : _loaded is not null ? (r.Tested.Length > 0 ? Texts.F("Saved with: {0}", r.Tested) : "")
+    public string Origin => Shown is not { } r ? "" : Loaded is not null ? (r.Tested.Length > 0 ? Texts.F("Saved with: {0}", r.Tested) : "")
         : r.Tested.Length > 0 ? Texts.F("Tested: {0}", r.Tested) : Texts.F("According to {0}, not tested by WiReWrap", new Uri(r.Source).Host.Replace("www.", ""));
     public bool HasOrigin => Origin.Length > 0;
 
     private bool _isFollowed;
-    public bool CanTake => Engines != Engines.None && !_isFollowed && !IsPlanned;
-    public string State => IsPlanned ? Texts.T("Ticked below. Nothing is changed until you set up the game.") : _isFollowed ? Texts.T("The game is set up this way.") : "";
+    public bool CanTake => !IsPlanned && (Engines != Engines.None && !_isFollowed || _game.Fixes.CanTake(Fixes));
+    private bool IsAllThere => (Engines != Engines.None || Fixes.Count > 0) && (Engines == Engines.None || _isFollowed) && (Fixes.Count == 0 || _game.Fixes.AreInPlace(Fixes));
+    public string State => IsPlanned ? Texts.T("Ticked below. Nothing is changed until you set up the game.") : IsAllThere ? Texts.T("The game is set up this way.") : "";
     public bool HasState => State.Length > 0;
 
     /// <summary>Taken over into the choice, but not carried out yet.</summary>
@@ -60,6 +64,7 @@ public sealed class RecommendationViewModel : ObservableObject
     {
         _game.Choice = Recommendation.Merge(_game.Choice, Engines);
         if (GameViewModel.NeedsWrappers(_game.Choice)) _game.ShowWrappers = true;
+        _game.Fixes.Tick(Fixes);
         IsPlanned = true;
         Refresh();
     }
@@ -111,9 +116,10 @@ public sealed class RecommendationViewModel : ObservableObject
 
     public async Task SaveAsync(string file)
     {
-        var (title, exe, engines, tested) = (_game.Title, _game.Exe, _game.State.Engines, $"{DateTime.Now:yyyy-MM-dd}, {_game.Status}");
-        if (await _game.Job.RunAsync(Texts.T("Saving …"), () => Task.Run(() => File.WriteAllBytes(file, Recommendation.Of(title, exe, engines, tested).ToBytes()))))
-            _main.Tell(Texts.F("Saved to {0}. The file contains only the title, the wrappers and their settings, no paths.", file));
+        var (title, exe, engines, fixes, note, tested) = (_game.Title, _game.Exe, _game.State.Engines, _game.Fixes.ToShare, _game.Fixes.Note, $"{DateTime.Now:yyyy-MM-dd}, {_game.Status}");
+        if (await _game.Job.RunAsync(Texts.T("Saving …"), () => Task.Run(() => File.WriteAllBytes(file, Recommendation.Of(title, exe, engines, fixes, note, tested).ToBytes()))))
+            _main.Tell(Texts.F("Saved to {0}. The file contains the title, the wrappers with their settings, the changes to the game’s own settings and your note, but no paths of this computer.", file)
+                + (fixes.Count(f => !f.CanPassOn) is > 0 and var n ? " " + Texts.N(n, "{0} change is left out, because its value is a path or an address.", "{0} changes are left out, because their values are paths or addresses.") : ""));
     }
 
     private async Task LoadClickedAsync()
@@ -129,9 +135,9 @@ public sealed class RecommendationViewModel : ObservableObject
         if (!r!.IsFor(_game.Title) && !_main.Ask(new(Texts.T("Load a configuration"),
                 Texts.F("This configuration was saved for “{0}”. Use it for “{1}” all the same?", r.Name, _game.Title),
                 Texts.T("Load"), Texts.T("Cancel")))) return;
-        (_loaded, IsPlanned, _isFollowed) = (r, false, false);
+        (Loaded, IsPlanned, _isFollowed) = (r, false, false);
+        await _game.LookAsync();
         Refresh();
-        await LookAsync();
     }
 
     // ---------------------------------------------------------------- in words

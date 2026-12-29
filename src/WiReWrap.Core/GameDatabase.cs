@@ -57,7 +57,7 @@ public sealed partial class GameDatabase
         return null;
     }
 
-    internal static string Key(string title) => string.Concat(Words(title));
+    public static string Key(string title) => string.Concat(Words(title));
 
     private static readonly HashSet<string> Harmless =
     [

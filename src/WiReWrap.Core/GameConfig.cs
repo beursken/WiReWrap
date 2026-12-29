@@ -3,65 +3,197 @@ using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
 
-/// <summary>Where games keep their settings.</summary>
-public sealed record GameFolders(string Exe, string Roaming, string PublicDocuments)
+/// <summary>Where games keep their settings. A folder that is not known stays empty.</summary>
+public sealed record GameFolders(string Exe, string Roaming, string PublicDocuments, string Documents = "", string Local = "")
 {
-    public static GameFolders Of(string exe) => new(Path.GetDirectoryName(exe)!,
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments));
+    public static GameFolders Of(string exe)
+    {
+        static string Folder(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
+        return new(Path.GetDirectoryName(exe)!, Folder(Environment.SpecialFolder.ApplicationData), Folder(Environment.SpecialFolder.CommonDocuments),
+            Folder(Environment.SpecialFolder.MyDocuments), Folder(Environment.SpecialFolder.LocalApplicationData));
+    }
 
-    internal string Expand(string place) => Path.GetFullPath(place.Replace("{exe}", Exe).Replace("{roaming}", Roaming).Replace("{public}", PublicDocuments));
+    private (string Name, string Folder)[] Known => [("{exe}", Exe), ("{roaming}", Roaming), ("{local}", Local), ("{documents}", Documents), ("{public}", PublicDocuments)];
+
+    /// <summary>The file at such a place, or null where its folder is not known.</summary>
+    public string? Expand(string place)
+    {
+        var (name, folder) = Known.FirstOrDefault(k => place.StartsWith(k.Name + "\\", StringComparison.Ordinal));
+        if (string.IsNullOrEmpty(folder)) return null;
+        var file = Path.GetFullPath(folder + place[name.Length..]);
+        // (what an old game without administrator's rights has written into Program Files, Windows keeps here and shows to the game)
+        return Local.Length > 0 && name == "{exe}" && Path.Combine(Local, "VirtualStore", file[Path.GetPathRoot(file)!.Length..]) is var own && File.Exists(own) ? own : file;
+    }
+
+    /// <summary>The place of a file, in words that hold on other computers as well, or null if it lies elsewhere.</summary>
+    public string? PlaceOf(string file)
+    {
+        file = Path.GetFullPath(file);
+        foreach (var (name, folder) in Known.Where(k => k.Folder.Length > 0).OrderByDescending(k => k.Folder.Length))
+            if (file.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase)) return name + file[folder.Length..];
+        return Holds(file) ? @"{exe}\" + Path.GetRelativePath(Exe, file) : null;
+    }
+
+    private static readonly HashSet<string> Shared = new(["Program Files", "Program Files (x86)", "common", "Games", "Users"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether the file belongs to the game: it is in the program's folder or, for programs in System or Bin\Win32, up to two above.</summary>
+    internal bool Holds(string file)
+    {
+        var dir = new DirectoryInfo(Exe);
+        for (var up = 0; up <= 2 && dir is { Parent: not null } && (up == 0 || !Shared.Contains(dir.Name)); up++, dir = dir.Parent)
+            if (file.StartsWith(dir.FullName + "\\", StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
 }
+
+public enum FixStyle
+{
+    /// <summary>Key=Value, in a section or not.</summary>
+    Ini,
+    /// <summary>seta Key "Value"</summary>
+    Cvar,
+    /// <summary>Key Value</summary>
+    Words,
+    /// <summary>A text in the registry.</summary>
+    Text,
+    /// <summary>A number (DWORD) in the registry.</summary>
+    Number,
+}
+
+/// <summary>A game's settings file. Everything but the value that is changed stays as it is, to the byte.</summary>
+public sealed class SettingsFile
+{
+    private const long MaxSize = 4 << 20;
+
+    // Latin-1 gives every byte back as it was, whatever code page the game uses
+    private readonly Encoding _encoding = Encoding.Latin1;
+    private readonly byte[] _bom = [];
+    private readonly string _file;
+    private string _text;
+
+    public SettingsFile(string file)
+    {
+        if (new FileInfo(file).Length > MaxSize || FileMarks.ReadAll(file) is not { } b) throw new IOException(file);
+        _file = file;
+        if (b is [0xFF, 0xFE, ..]) (_encoding, _bom) = (Encoding.Unicode, [0xFF, 0xFE]);
+        else if (b is [0xEF, 0xBB, 0xBF, ..]) _bom = [0xEF, 0xBB, 0xBF];
+        _text = _encoding.GetString(b, _bom.Length, b.Length - _bom.Length);
+    }
+
+    public string? Get(FixStyle style, string? section, string key) => Find(style, section, key) is { } m ? m.Groups["v"].Value : null;
+
+    /// <summary>Whether the value has a place here. A new line without a section has none in a file that is divided into sections.</summary>
+    public bool CanHold(FixStyle style, string? section, string key) =>
+        Get(style, section, key) is not null || (section is null ? style != FixStyle.Ini || !Regex.IsMatch(_text, @"^[ \t]*\[", RegexOptions.Multiline) : Head(section).Success);
+
+    /// <summary>Changes the value, adds its line where there is none, or takes the line out (null).</summary>
+    public void Set(FixStyle style, string? section, string key, string? value)
+    {
+        if (Find(style, section, key) is { } m)
+        {
+            var v = m.Groups["v"];
+            if (value is not null)
+            {
+                _text = string.Concat(_text.AsSpan(0, v.Index), value, _text.AsSpan(v.Index + v.Length));
+                return;
+            }
+            var (from, to) = (m.Index, _text.IndexOf('\n', m.Index) + 1);
+            // (the last line has no end of its own: the one before it goes)
+            if (to == 0) (from, to) = (from - (from > 1 && _text[from - 2] == '\r' ? 2 : Math.Min(from, 1)), _text.Length);
+            _text = _text.Remove(from, to - from);
+        }
+        else if (value is not null)
+        {
+            var end = _text.Contains("\r\n") || !_text.Contains('\n') ? "\r\n" : "\n";
+            var line = style switch { FixStyle.Ini => $"{key}={value}", FixStyle.Cvar => $"seta {key} \"{value}\"", _ => $"{key} {value}" };
+            var at = style != FixStyle.Ini ? _text.Length : section is null ? 0
+                : Head(section) is { Success: true } h ? (_text.IndexOf('\n', h.Index) is >= 0 and var n ? n + 1 : _text.Length) : throw new IOException(section);
+            _text = _text.Insert(at, at == 0 || _text[at - 1] == '\n' ? line + end : end + line);
+        }
+    }
+
+    public void Save()
+    {
+        var info = new FileInfo(_file);
+        // (settings copied from a disc often are read-only)
+        var locked = info.IsReadOnly;
+        if (locked) info.IsReadOnly = false;
+        try { File.WriteAllBytes(_file, [.. _bom, .. _encoding.GetBytes(_text)]); }
+        finally { if (locked) info.IsReadOnly = true; }
+    }
+
+    /// <summary>All entries, to choose from.</summary>
+    public IReadOnlyList<(FixStyle Style, string? Section, string Key, string Value)> Entries()
+    {
+        var list = new List<(FixStyle, string?, string, string)>();
+        string? section = null;
+        foreach (var line in _text.Split('\n'))
+        {
+            if (Regex.Match(line, @"^[ \t]*\[([^\]\r]+)\]") is { Success: true } h) section = h.Groups[1].Value;
+            else if (Regex.Match(line, @"^[ \t]*seta?[ \t]+(\S+)[ \t]+""([^""]*)""") is { Success: true } c) list.Add((FixStyle.Cvar, null, c.Groups[1].Value, c.Groups[2].Value));
+            else if (Regex.Match(line, @"^[ \t]*([^\s=;#/""][^=;""\r]*?)[ \t]*=[ \t]*([^;\r]*?)[ \t]*(;.*)?\r?$") is { Success: true } i) list.Add((FixStyle.Ini, section, i.Groups[1].Value, i.Groups[2].Value));
+            else if (Regex.Match(line, @"^[ \t]*(\w+)[ \t]+([^;\r=""]*[^;\r="" \t])[ \t]*(;.*)?\r?$") is { Success: true } w) list.Add((FixStyle.Words, null, w.Groups[1].Value, w.Groups[2].Value));
+        }
+        // (one file is written in one way: anything else in it is chance)
+        var style = list.GroupBy(e => e.Item1).MaxBy(g => g.Count())?.Key;
+        return [.. list.Where(e => e.Item1 == style)];
+    }
+
+    private Match Head(string section) => Regex.Match(_text, $@"^[ \t]*\[{Regex.Escape(section)}\]", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+
+    private Match? Find(FixStyle style, string? section, string key)
+    {
+        var (from, to) = (0, _text.Length);
+        if (section is not null)
+        {
+            var head = Head(section);
+            if (!head.Success) return null;
+            from = head.Index + head.Length;
+            var next = new Regex(@"^[ \t]*\[", RegexOptions.Multiline).Match(_text, from);
+            if (next.Success) to = next.Index;
+        }
+        var k = Regex.Escape(key);
+        const string Rest = @"(?<v>[^;\r\n]*?)[ \t]*(?:;[^\r\n]*)?\r?$";
+        var m = new Regex(style switch
+        {
+            FixStyle.Ini => $@"^[ \t]*{k}[ \t]*=[ \t]*{Rest}",
+            FixStyle.Cvar => $@"^[ \t]*seta?[ \t]+{k}[ \t]+""(?<v>[^""\r\n]*)""",
+            _ => $@"^[ \t]*{k}[ \t]+(?=[^\s;]){Rest}",
+        }, RegexOptions.Multiline | RegexOptions.IgnoreCase).Match(_text, from);
+        return m.Success && m.Index < to ? m : null;
+    }
+}
+
+/// <summary>A rule of the list: how a game says in its own settings file that it uses EAX.</summary>
+/// <param name="Games">Names in the game list, or null for every game with such a file.</param>
+/// <param name="Settings">The switch itself, then what goes with it.</param>
+public sealed record EaxRule(string[]? Games, string[] Places, FixStyle Style, string? Section, EaxSetting[] Settings);
+
+/// <summary>A null Off stays as it is when EAX is turned off.</summary>
+public sealed record EaxSetting(string Key, string On, string? Off);
 
 /// <summary>
 /// The switch for EAX in a game's own settings file. Only a line that is already there is changed, and nothing else
 /// in the file: a game that writes its settings differently than expected is left alone.
 /// </summary>
-public sealed partial class EaxSwitch
+public sealed class EaxSwitch
 {
-    private enum Style { Ini, Cvar, Words }
-
-    /// <summary>A null Off stays as it is when EAX is turned off.</summary>
-    private sealed record Setting(string Key, string On, string? Off);
-
-    /// <param name="Games">Names in the game list, or null for every game with such a file.</param>
-    private sealed record Rule(string[]? Games, string[] Places, Style Style, string? Section, params Setting[] Settings);
-
-    private static readonly Rule[] Rules =
-    [
-        // Unreal Engine 2 and 1
-        new(null, [@"{exe}\*.ini"], Style.Ini, "ALAudio.ALAudioSubsystem", new Setting("UseEAX", "True", "False"), new Setting("Use3DSound", "True", null)),
-        new(null, [@"{exe}\*.ini"], Style.Ini, "Galaxy.GalaxyAudioSubsystem", new Setting("Use3dHardware", "True", "False"), new Setting("UseReverb", "True", null)),
-        // id Tech 4: Doom 3, Quake 4, Prey
-        new(null, [@"{exe}\base\*.cfg", @"{exe}\d3xp\*.cfg", @"{exe}\q4base\*.cfg"], Style.Cvar, null, new Setting("s_useEAXReverb", "1", "0"), new Setting("s_useOpenAL", "1", null)),
-        new(["Star Wars Jedi Knight II: Jedi Outcast", "Star Wars Jedi Knight: Jedi Academy"], [@"{exe}\base\*.cfg"], Style.Cvar, null, new Setting("s_UseOpenAL", "1", "0")),
-        new(["Star Wars: Knights of the Old Republic", "Star Wars: Knights of the Old Republic 2"], [@"{exe}\swkotor.ini", @"{exe}\swkotor2.ini"], Style.Ini, "Sound Options", new Setting("EAX", "3", "0")),
-        new(["Battle for Middle-earth 2: The Rise of the Witch-king"], [@"{roaming}\My Rise of the Witch-king Files\Options.ini"], Style.Ini, null, new Setting("UseEAX3", "yes", "no")),
-        new(["Battle for Middle Earth 2"], [@"{roaming}\My Battle for Middle-earth II Files\Options.ini", @"{roaming}\My Battle for Middle-earth(tm) II Files\Options.ini"], Style.Ini, null, new Setting("UseEAX3", "yes", "no")),
-        new(["Battle for Middle-earth"], [@"{roaming}\My Battle for Middle-earth Files\Options.ini"], Style.Ini, null, new Setting("UseEAX3", "yes", "no")),
-        new(["Spider-Man 2: The Game"], [@"{exe}\Webhead.ini"], Style.Ini, null, new Setting("UseEAX", "True", "False")),
-        new(["The Matrix: Path of Neo"], [@"{exe}\MatrixConfig.ini"], Style.Ini, null, new Setting("EAX_ENABLED", "1", "0")),
-        new(["S.T.A.L.K.E.R.: Shadow of Chernobyl"], [@"{public}\STALKER-SHOC\user.ltx", @"{exe}\..\_appdata_\user.ltx"], Style.Words, null, new Setting("snd_efx", "on", "off")),
-        new(["S.T.A.L.K.E.R.: Clear Sky"], [@"{public}\STALKER-STCS\user.ltx", @"{exe}\..\_appdata_\user.ltx"], Style.Words, null, new Setting("snd_efx", "on", "off")),
-        new(["S.T.A.L.K.E.R.: Call of Pripyat"], [@"{public}\S.T.A.L.K.E.R. - Call of Pripyat\user.ltx", @"{exe}\..\_appdata_\user.ltx"], Style.Words, null, new Setting("snd_efx", "on", "off")),
-    ];
-
-    private readonly Rule _rule;
+    private readonly GameFolders _folders;
+    private readonly EaxRule _rule;
     public string File { get; }
     public bool IsOn { get; }
 
-    private EaxSwitch(Rule rule, string file, bool isOn) => (_rule, File, IsOn) = (rule, file, isOn);
+    private EaxSwitch(GameFolders folders, EaxRule rule, string file, bool isOn) => (_folders, _rule, File, IsOn) = (folders, rule, file, isOn);
 
     /// <summary>The switch of a game, or null where none is known or its file is not there (often before the first start).</summary>
     public static EaxSwitch? Find(string exe, GameInfo? info) => Find(GameFolders.Of(exe), Path.GetFileNameWithoutExtension(exe), info);
 
     internal static EaxSwitch? Find(GameFolders folders, string exeName, GameInfo? info)
     {
-        foreach (var rule in Rules.Where(r => r.Games is null || r.Games.Contains(info?.Name)))
+        foreach (var rule in Recommendation.EaxRules.Where(r => r.Games is null || r.Games.Contains(info?.Name)))
             foreach (var place in rule.Places)
             {
-                var full = folders.Expand(place);
-                var dir = Path.GetDirectoryName(full)!;
-                if (!Directory.Exists(dir)) continue;
+                if (folders.Expand(place) is not { } full || Path.GetDirectoryName(full) is not { } dir || !Directory.Exists(dir)) continue;
                 try
                 {
                     var files = Directory.EnumerateFiles(dir, Path.GetFileName(full))
@@ -69,16 +201,16 @@ public sealed partial class EaxSwitch
                         .Where(f => !Path.GetFileName(f).StartsWith("Def", StringComparison.OrdinalIgnoreCase) && new FileInfo(f).Length < 4 << 20)
                         .OrderByDescending(f => Path.GetFileNameWithoutExtension(f).Equals(exeName, StringComparison.OrdinalIgnoreCase));
                     foreach (var f in files)
-                        if (State(rule, Read(f).Text) is { } on) return new EaxSwitch(rule, f, on);
+                        if (State(rule, new SettingsFile(f)) is { } on) return new EaxSwitch(folders, rule, f, on);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Looking for the EAX switch"); }
             }
         return null;
     }
 
-    private static bool? State(Rule rule, string text)
+    private static bool? State(EaxRule rule, SettingsFile file)
     {
-        var values = rule.Settings.Select(s => (Setting: s, Value: Locate(text, rule, s.Key)?.Value)).ToList();
+        var values = rule.Settings.Select(s => (Setting: s, Value: file.Get(rule.Style, rule.Section, s.Key))).ToList();
         // the switch itself must be there; what goes with it counts only where it is
         if (values[0].Value is null) return null;
         return values.All(v => v.Value is null || (v.Setting.Off is { } off ? !v.Value.Equals(off, StringComparison.OrdinalIgnoreCase) : v.Value.Equals(v.Setting.On, StringComparison.OrdinalIgnoreCase)));
@@ -87,70 +219,27 @@ public sealed partial class EaxSwitch
     /// <summary>Changes the file and returns the values it had, for <see cref="Restore"/>.</summary>
     public Dictionary<string, string> Turn(bool on)
     {
-        var text = Read(File).Text;
+        var file = new SettingsFile(File);
         var before = new Dictionary<string, string>();
-        var after = new Dictionary<string, string>();
+        var edits = new List<FixEdit>();
         foreach (var s in _rule.Settings)
         {
-            if (Locate(text, _rule, s.Key) is not { } at || (on ? s.On : s.Off) is not { } value) continue;
+            if (file.Get(_rule.Style, _rule.Section, s.Key) is not { } now || (on ? s.On : s.Off) is not { } value) continue;
             // (EAX=2 is on already)
-            if (on && s.Off is not null && !at.Value.Equals(s.Off, StringComparison.OrdinalIgnoreCase)) continue;
-            before[s.Key] = at.Value;
-            after[s.Key] = value;
+            if (on && s.Off is not null && !now.Equals(s.Off, StringComparison.OrdinalIgnoreCase)) continue;
+            before[s.Key] = now;
+            edits.Add(Edit(s.Key, value));
         }
-        if (after.Count > 0) Elevation.EditConfig(new ConfigEdit(File, after));
+        Elevation.Edit(_folders.Exe, edits);
         return before;
     }
 
     /// <summary>Puts back what <see cref="Turn"/> has changed, except where it was changed again since.</summary>
     public void Restore(IReadOnlyDictionary<string, string> before)
     {
-        var text = Read(File).Text;
-        var values = _rule.Settings.Where(s => before.ContainsKey(s.Key) && Locate(text, _rule, s.Key)?.Value == s.On).ToDictionary(s => s.Key, s => before[s.Key]);
-        if (values.Count > 0) Elevation.EditConfig(new ConfigEdit(File, values));
+        var file = new SettingsFile(File);
+        Elevation.Edit(_folders.Exe, [.. _rule.Settings.Where(s => before.ContainsKey(s.Key) && file.Get(_rule.Style, _rule.Section, s.Key) == s.On).Select(s => Edit(s.Key, before[s.Key]))]);
     }
 
-    /// <summary>Writes the values. This also runs with administrator's rights, so it takes only what the rules know.</summary>
-    internal static void Write(ConfigEdit edit)
-    {
-        var name = Path.GetFileName(edit.File);
-        var (text, encoding, bom) = Read(edit.File);
-        var rule = Rules.FirstOrDefault(r => r.Places.Any(p => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(Path.GetFileName(p), name))
-                                             && edit.Values.Keys.All(k => r.Settings.Any(s => s.Key == k)) && State(r, text) is not null);
-        if (rule is null || edit.Values.Values.Any(v => !PlainValue().IsMatch(v))) throw new UserException(Texts.T("Unexpected file."));
-        foreach (var (key, value) in edit.Values)
-            if (Locate(text, rule, key) is { } at) text = string.Concat(text.AsSpan(0, at.Index), value, text.AsSpan(at.Index + at.Value.Length));
-        System.IO.File.WriteAllBytes(edit.File, [.. bom, .. encoding.GetBytes(text)]);
-    }
-
-    private static (int Index, string Value)? Locate(string text, Rule rule, string key)
-    {
-        var (from, to) = (0, text.Length);
-        if (rule.Section is not null)
-        {
-            var head = Regex.Match(text, $@"^[ \t]*\[{Regex.Escape(rule.Section)}\]", RegexOptions.Multiline | RegexOptions.IgnoreCase);
-            if (!head.Success) return null;
-            from = head.Index + head.Length;
-            var next = Regex.Match(text[from..], @"^[ \t]*\[", RegexOptions.Multiline);
-            if (next.Success) to = from + next.Index;
-        }
-        var k = Regex.Escape(key);
-        var pattern = rule.Style switch
-        {
-            Style.Ini => $@"^[ \t]*{k}[ \t]*=[ \t]*(?<v>[^\s;]*)",
-            Style.Cvar => $@"^[ \t]*seta?[ \t]+{k}[ \t]+""(?<v>[^""\r\n]*)""",
-            _ => $@"^[ \t]*{k}[ \t]+(?<v>\S+)",
-        };
-        var m = Regex.Match(text[from..to], pattern, RegexOptions.Multiline | RegexOptions.IgnoreCase);
-        return m.Success ? (from + m.Groups["v"].Index, m.Groups["v"].Value) : null;
-    }
-
-    // Latin-1 gives every byte back as it was, whatever code page the game uses
-    private static (string Text, Encoding Encoding, byte[] Bom) Read(string file)
-    {
-        var b = FileMarks.ReadAll(file) ?? throw new IOException(file);
-        return b is [0xFF, 0xFE, ..] ? (Encoding.Unicode.GetString(b, 2, b.Length - 2), Encoding.Unicode, [0xFF, 0xFE]) : (Encoding.Latin1.GetString(b), Encoding.Latin1, []);
-    }
-
-    [GeneratedRegex(@"^\w{0,8}$")] private static partial Regex PlainValue();
+    private FixEdit Edit(string key, string value) => new(_rule.Style, File, _rule.Section, key, value);
 }

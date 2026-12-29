@@ -8,9 +8,10 @@ public sealed record RecommendedSetting(ComponentKind Kind, Option Option, strin
 
 /// <summary>
 /// What to set up for a game, from the program's own list or from a file somebody has passed on. Such a file can name
-/// only what this program offers anyway: no files, addresses or commands, and none but the listed values.
+/// only what this program offers anyway: no addresses or commands, of files and registry keys only what games keep there
+/// themselves, and none but the listed values for the wrappers.
 /// </summary>
-public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<RecommendedSetting> Settings, string Why, string Source, string Tested)
+public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<RecommendedSetting> Settings, IReadOnlyList<GameFix> Fixes, string Why, string Source, string Tested)
 {
     private const int MaxBytes = 64 * 1024;
 
@@ -23,6 +24,8 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         public string[]? Install { get; init; }
         /// <summary>By project: "section/key" or, for a single bit of a number, "section/key:bit".</summary>
         public Dictionary<string, Dictionary<string, string>>? Options { get; init; }
+        /// <summary>Values in the game's own settings files and registry keys.</summary>
+        public GameFix[]? Fixes { get; init; }
         public string? Why { get; init; }
         public string? Source { get; init; }
         /// <summary>When and with which versions. Empty where nobody has tried it for this project.</summary>
@@ -32,23 +35,28 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        RespectNullableAnnotations = true, Converters = { new JsonStringEnumConverter(null, false) },
         WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     // ---------------------------------------------------------------- the program's own list
 
-    private static readonly Lazy<(GameDatabase Titles, Dictionary<string, Recommendation> ByName)> Embedded = new(() =>
+    private sealed record List(EaxRule[] Eax, Entry[] Games);
+
+    private static readonly Lazy<(EaxRule[] Eax, GameDatabase Titles, Dictionary<string, Recommendation> ByName)> Embedded = new(() =>
     {
         using var s = typeof(Recommendation).Assembly.GetManifestResourceStream("recommendations.json")!;
-        var entries = JsonSerializer.Deserialize<List<Entry>>(s, Json)!;
-        return (new GameDatabase([.. entries.Select(e => new GameInfo { Name = e.Name, Aliases = e.Titles ?? [] })]), entries.ToDictionary(e => e.Name, From));
+        var list = JsonSerializer.Deserialize<List>(s, Json)!;
+        return (list.Eax, new GameDatabase([.. list.Games.Select(e => new GameInfo { Name = e.Name, Aliases = e.Titles ?? [] })]), list.Games.ToDictionary(e => e.Name, From));
     });
+
+    public static IReadOnlyList<EaxRule> EaxRules => Embedded.Value.Eax;
 
     public static IReadOnlyCollection<Recommendation> All => Embedded.Value.ByName.Values;
 
     public static Recommendation? For(string title, GameInfo? info)
     {
-        var (titles, byName) = Embedded.Value;
+        var (_, titles, byName) = Embedded.Value;
         return (titles.Match(title) ?? titles.Match(info?.Name)) is { } g ? byName[g.Name] : null;
     }
 
@@ -92,29 +100,34 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
             var kind = Enum.Parse<ComponentKind>(project);
             foreach (var (key, value) in options ?? [])
             {
-                var option = OptionFile.OptionsOf(kind).FirstOrDefault(o => CanPassOn(o) && IdOf(o) == key) ?? throw Unknown($"{project} {key}");
+                var option = OptionFile.OptionsOf(kind).FirstOrDefault(o => CanPassOn(kind, o) && IdOf(o) == key) ?? throw Unknown($"{project} {key}");
                 settings.Add(new(kind, option, IsValid(option, value) ? value : throw Unknown($"{project} {key} = {value}")));
             }
         }
-        return new(e.Name, engines, settings, e.Why ?? "", e.Source ?? "", e.Tested ?? "");
+        foreach (var fix in e.Fixes ?? [])
+            // (a part that is left out is null here, whatever the type says)
+            if (fix is not { Place: not null, Key: not null, Value: not null, CanPassOn: true }) throw Unknown($"{fix?.Place} {fix?.Key} = {fix?.Value}");
+        return new(e.Name, engines, settings, [.. (e.Fixes ?? []).Select(f => f with { Why = f.Why.Length == 0 ? "" : Short(f.Why) })], e.Why ?? "", e.Source ?? "", e.Tested ?? "");
     }
 
-    /// <summary>What is set up for a game and what its settings files say, to pass on. Sound settings stay out: they belong to the listener's equipment.</summary>
-    public static Recommendation Of(string title, string exe, Engines engines, string tested) =>
+    /// <summary>What is set up for a game and what its settings files say, to pass on. Settings for speakers and the like stay out: they belong to the listener's equipment.</summary>
+    public static Recommendation Of(string title, string exe, Engines engines, IEnumerable<GameFix> fixes, string note, string tested) =>
         new(title, engines, [.. from kind in OptionFile.Kinds
                                 where (engines & EnginesOf(kind)) != 0
                                 let file = OptionFile.ForGame(kind, exe)
                                 from o in OptionFile.OptionsOf(kind)
-                                where CanPassOn(o)
+                                where CanPassOn(kind, o)
                                 let v = file.Get(o)
                                 where v is not null && v != o.Default && IsValid(o, v)
-                                select new RecommendedSetting(kind, o, v)], "", "", tested);
+                                select new RecommendedSetting(kind, o, v)], [.. fixes.Where(f => f.CanPassOn)], note, "", tested);
 
     public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(new Entry
     {
         Name = Name,
         Install = [.. Names.Where(n => n.Value != Engines.DgVoodoo && Engines.HasFlag(n.Value)).Select(n => n.Key)],
         Options = Settings.Count == 0 ? null : Settings.GroupBy(s => s.Kind).ToDictionary(g => g.Key.ToString(), g => g.ToDictionary(s => IdOf(s.Option), s => s.Value)),
+        Fixes = Fixes.Count == 0 ? null : [.. Fixes],
+        Why = Why.Length == 0 ? null : Why,
         Tested = Tested,
     }, Json);
 
@@ -125,6 +138,7 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
 
     private static Engines EnginesOf(ComponentKind kind) => kind switch
     {
+        ComponentKind.Real => Engines.Real,
         ComponentKind.DgVoodoo => Engines.DgVoodoo,
         ComponentKind.Xidi => Engines.Xidi,
         ComponentKind.DxWnd => Engines.DxWnd,
@@ -132,8 +146,11 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         _ => Engines.None,
     };
 
+    /// <summary>What reAL has for single games. The rest belongs to the listener's equipment.</summary>
+    private static readonly HashSet<string> RealForGames = ["redm", "a3d", "resampler", "midi", "waveout", "disabledirectmusic"];
+
     // (whether mods are loaded depends on the folder, see Wrappers.Settings)
-    private static bool CanPassOn(Option o) => o.Type is OptionType.Bool or OptionType.Choice or OptionType.Number && o != DxWrapperOptions.Mods;
+    private static bool CanPassOn(ComponentKind kind, Option o) => kind == ComponentKind.Real ? RealForGames.Contains(o.Key) : o.Type is OptionType.Bool or OptionType.Choice or OptionType.Number && o != DxWrapperOptions.Mods;
 
     private static string IdOf(Option o) => $"{o.Section}/{o.Key}" + (o.Bit == 0 ? "" : $":{o.Bit:x}");
 

@@ -78,6 +78,13 @@ public class RecommendationTests
     [InlineData("""{"name":"x","options":{"DgVoodoo":{"DirectX/VRAM":null}}}""")]
     [InlineData("""{"name":"x","options":{"DxWnd":{"target/path0":"*"}}}""")]
     [InlineData("""{"name":"x","options":{"DxWrapper":{"Plugins/LoadPlugins":"1"}}}""")]
+    [InlineData("""{"name":"x","fixes":[null]}""")]
+    [InlineData("""{"name":"x","fixes":[{"style":"Ini","place":"{exe}\\a.ini","key":"a"}]}""")]
+    [InlineData("""{"name":"x","fixes":[{"style":0,"place":"{exe}\\a.ini","key":"a","value":"1"}]}""")]
+    [InlineData("""{"name":"x","fixes":[{"style":"Ini","place":"{exe}\\a.ini","key":"a","value":null}]}""")]
+    [InlineData("""{"name":"x","fixes":[{"style":"Ini","place":"{exe}\\a.exe","key":"a","value":"1"}]}""")]
+    [InlineData("""{"name":"x","fixes":[{"style":"Ini","place":"{exe}\\a.ini","key":"a","value":"C:\\x"}]}""")]
+    [InlineData("""{"name":"x","fixes":[{"style":"Text","place":"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run","key":"a","value":"cmd"}]}""")]
     public void TakesNothingUnknownFromAFile(string json) => Assert.Throws<UserException>(() => Parse(json));
 
     [Fact]
@@ -97,11 +104,12 @@ public class RecommendationTests
         foreach (var (key, value) in new[] { ("VideoCard", "geforce_9800_gt"), ("VRAM", "512") })
             file.Set(DgVoodooOptions.All.First(o => o.Section == "DirectX" && o.Key == key), value);
         file.Save();
-        var saved = Recommendation.Of("Some Game", exe, Engines.Real | Engines.DgDirect3D8 | Engines.OneCore, "today").ToBytes();
+        var saved = Recommendation.Of("Some Game", exe, Engines.Real | Engines.DgDirect3D8 | Engines.OneCore, [new(FixStyle.Ini, @"{exe}\a.ini", "A", "x", "1", "why")], "my note", "today").ToBytes();
         Assert.DoesNotContain("wirewrap-test", Encoding.UTF8.GetString(saved));
 
         var r = Recommendation.Parse(saved);
         Assert.Equal((Engines.Real | Engines.DgDirect3D8 | Engines.OneCore, "Some Game", "today"), (r.Engines, r.Name, r.Tested));
+        Assert.Equal(("my note", new GameFix(FixStyle.Ini, @"{exe}\a.ini", "A", "x", "1", "why")), (r.Why, Assert.Single(r.Fixes)));
         Assert.Equal(["geforce_9800_gt", "512"], r.Settings.Select(s => s.Value));
         Assert.True(r.IsFollowed(exe, Game(), r.Engines));
         Assert.False(r.IsFollowed(exe, Game(), Engines.Real));

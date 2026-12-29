@@ -32,12 +32,13 @@ public sealed class GameViewModel : ObservableObject
         _exe = chosen is not null && game.Executables.Contains(chosen, StringComparer.OrdinalIgnoreCase) ? chosen : game.Exe;
         Analysis = GameAnalyzer.Analyze(_exe, game.Info);
         State = Installer.GetState(_exe);
+        Fixes = new FixesViewModel(main, this, game.Info);
         (_choice, _showWrappers) = (Usual, NeedsWrappers(Usual));
         Job = new Job(main);
         Recommended = new RecommendationViewModel(main, this, game.Info);
         Apply = new Command(() => ApplyClickedAsync().Go(), () => Job.IsIdle && HasChanges);
-        Remove = new Command(() => RunAsync(Engines.None).Go(), () => Job.IsIdle);
-        Repair = new Command(() => RunAsync(State.Wanted).Go(), () => Job.IsIdle && HasLost);
+        Remove = new Command(() => RunAsync(Engines.None, All).Go(), () => Job.IsIdle);
+        Repair = new Command(() => RunAsync(State.Wanted, NoFixes).Go(), () => Job.IsIdle && HasLost);
         Undo = new Command(() => UndoAsync().Go(), () => Job.IsIdle && CanUndo);
         MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
         Start = new Command(() => StartGameAsync().Go(), () => Job.IsIdle);
@@ -101,6 +102,7 @@ public sealed class GameViewModel : ObservableObject
         _looking++;
         try
         {
+            var fixes = Fixes.LookAsync();
             var (eax, checks, canWrite, logs) = await Task.Run(() =>
             {
                 var lines = new List<CheckLine>();
@@ -111,7 +113,9 @@ public sealed class GameViewModel : ObservableObject
                 return (EaxSwitch.Find(exe, info), lines, probe ? Installer.CanWrite(Path.GetDirectoryName(exe)!) : (bool?)null,
                     GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).Select(l => new LogLine(l)).ToList());
             });
+            var show = await fixes;
             if (id != _look) return;
+            show();
             if (canWrite is not null)
             {
                 _canWrite = canWrite;
@@ -236,7 +240,9 @@ public sealed class GameViewModel : ObservableObject
     public GameAnalysis Analysis { get; private set; }
     public string Reason => Texts.T(Analysis.Reason);
     public InstallState State { get; private set; }
-    public bool IsInstalled => State.Wanted != Engines.None;
+    public bool IsInstalled => State.Wanted != Engines.None || Fixes.Applied.Count > 0;
+    /// <summary>Whether there is something to pass on.</summary>
+    public bool CanShare => IsInstalled || Fixes.HasOwn;
     public bool HasDgVoodoo => (State.Engines & Engines.DgVoodoo) != 0;
     public bool HasXidi => State.Engines.HasFlag(Engines.Xidi);
     public bool HasDxWrapper => (State.Engines & Engines.DxWrapper) != 0;
@@ -263,6 +269,7 @@ public sealed class GameViewModel : ObservableObject
             if (State.Engines.HasFlag(Engines.D3drm)) parts.Add("D3DRM");
             if (State.Engines.HasFlag(Engines.LargeAddress)) parts.Add("4 GB");
             if (State.Engines.HasFlag(Engines.OneCore)) parts.Add(Texts.T("one core"));
+            if (Fixes.Applied.Count is > 0 and var n) parts.Add(Texts.N(n, "{0} setting", "{0} settings"));
             if (HasLost) parts.Add(Texts.T("incomplete"));
             return parts.Count > 0 ? string.Join(" + ", parts) : Analysis.Supported ? Texts.F("{0} recommended", Name(Analysis.Recommended)) : BitsText;
         }
@@ -311,6 +318,7 @@ public sealed class GameViewModel : ObservableObject
     internal bool IsFor(FoundGame g) => g.Exe == _game.Exe && g.Title == _game.Title && g.Source == _game.Source && g.Info?.Name == _game.Info?.Name && g.Executables.SequenceEqual(_game.Executables);
 
     public RecommendationViewModel Recommended { get; }
+    public FixesViewModel Fixes { get; }
 
     // ---------------------------------------------------------------- what is to be there
 
@@ -419,9 +427,9 @@ public sealed class GameViewModel : ObservableObject
     public bool ShowWrappers { get => _showWrappers; set => Set(ref _showWrappers, value); }
 
     /// <summary>Whether something is ticked that is not carried out yet. Until then that is the main button, afterwards the one that starts the game.</summary>
-    public bool HasChanges => (Choice != State.Engines || Recommended.IsPlanned) && (Choice != Engines.None || IsInstalled);
+    public bool HasChanges => Fixes.HasChanges || (Choice != State.Engines || Recommended.IsPlanned) && (Choice != Engines.None || State.Wanted != Engines.None);
     public bool HasNoChanges => !HasChanges;
-    internal void RefreshChanges() => RaiseAll(nameof(HasChanges), nameof(HasNoChanges));
+    internal void RefreshChanges() => RaiseAll(nameof(HasChanges), nameof(HasNoChanges), nameof(CanShare));
 
     public string ApplyText => IsInstalled ? Texts.T("Apply changes") : Texts.T("Set up");
 
@@ -437,7 +445,7 @@ public sealed class GameViewModel : ObservableObject
     private async Task ApplyClickedAsync()
     {
         if (Choice.HasFlag(Engines.RealWinmm) && !State.Winmm && !_main.Ask(new(Texts.T("winmm.dll from reAL"),
-                Texts.T("Microsoft Defender has reported the winmm.dll of reAL 3.2.2 as “Trojan:Win32/Wacatac.H!ml”. That is a judgement made by machine learning. For this version the file was rebuilt from its source code and is identical except for the time stamp; a review of that source code found nothing harmful, and VirusTotal found no threat in December 2026. So this is most likely a false alarm.\n\nOnly games that play their sound through waveOut or A3D need this file. WiReWrap changes nothing about your antivirus software: if it blocks the file, the file is not installed.\n\nDownload it anyway?"),
+                Texts.T("Microsoft Defender reported the winmm.dll of reAL 3.2.2 as “Trojan:Win32/Wacatac.H!ml” on 28 December 2026, a judgement made by machine learning. One day later it reported neither that file nor the one of 3.3.0. Both were rebuilt from their source code and are identical except for the time stamp; a review of that source code found nothing harmful. So this was most likely a false alarm.\n\nOnly games that play their sound through waveOut or A3D need this file. WiReWrap changes nothing about your antivirus software: if it blocks the file, the file is not installed.\n\nDownload it anyway?"),
                 Texts.T("Download"), Texts.T("Cancel")) { IsWarning = true })) return;
         var bits = Analysis.Bits;
         if (Choice.HasFlag(Engines.Xidi) && !VcRuntime.IsInstalled(bits))
@@ -448,28 +456,31 @@ public sealed class GameViewModel : ObservableObject
             var runtime = _main.Updates.Runtime;
             if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])), canCancel: true)) return;
         }
-        await RunAsync(Choice, wanted: await Recommended.AskAsync(Choice));
+        await RunAsync(Choice, Fixes.Plan(), wanted: await Recommended.AskAsync(Choice));
     }
 
     /// <summary>Settings files beside the game that would not be there without WiReWrap.</summary>
     internal List<string> OwnFiles() =>
         [.. OptionFile.Kinds.Select(k => OptionFile.PathOf(k, Exe)).Where(f => _main.Settings.IsOwn(f) && File.Exists(f))];
 
-    private async Task RunAsync(Engines engines, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
+    private static readonly (IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off) NoFixes = ([], []);
+    private (IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off) All => ([], Fixes.Applied);
+
+    private async Task RunAsync(Engines engines, (IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off) fixes, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
     {
         if (Job.IsRunning) return;
-        List<string> delete = engines == Engines.None ? OwnFiles() : [];
+        List<string> delete = engines == Engines.None && (State.Wanted != Engines.None || fixes.On.Count == 0) ? OwnFiles() : [];
         if (delete.Count > 0 && !_main.Ask(new(Title,
                 Texts.F("Also delete the settings that WiReWrap has made for this game?\n\n{0}\n\nIf you keep them, they apply again as soon as you set up the game anew.", string.Join("\n", delete.Select(f => "• " + Path.GetFileName(f)))),
                 Texts.T("Delete"), Texts.T("Keep")))) delete = [];
-        var ok = await Job.RunAsync(JobText(engines), () => ApplyCoreAsync(engines, delete, undo, wanted), canCancel: true);
+        var ok = await Job.RunAsync(JobText(engines), () => ApplyCoreAsync(engines, fixes, delete, undo, wanted), canCancel: true);
         _main.Games.Update();
         if (ok) _main.Tell(DoneText(engines));
     }
 
     private string DoneText(Engines engines)
     {
-        if (engines == Engines.None) return Texts.F("{0}: The original files are back in place.", Title);
+        if (!IsInstalled) return Texts.F("{0}: The original files are back in place.", Title);
         if ((engines & Engines.Sound) == 0) return Texts.F("{0} is set up ({1}).", Title, Status);
         return _eax is { IsOn: true }
             ? Texts.F("{0} is set up ({1}). EAX is turned on in {2}.", Title, Status, Path.GetFileName(_eax.File))
@@ -479,10 +490,12 @@ public sealed class GameViewModel : ObservableObject
     internal string JobText(Engines engines) => engines == Engines.None ? Texts.F("Restoring {0} …", Title) : Texts.F("Setting up {0} …", Title);
 
     /// <summary>Brings the game's folder to the given state, after what is under way for this game.</summary>
-    public Task ApplyAsync(Engines engines, bool delete = false) => Job.RunOrThrowAsync(JobText(engines), () => ApplyCoreAsync(engines, delete ? OwnFiles() : []), canCancel: true);
+    public Task ApplyAsync(Engines engines, bool delete = false) => Job.RunOrThrowAsync(JobText(engines), () => ApplyCoreAsync(engines, engines == Engines.None ? All : NoFixes, delete ? OwnFiles() : []), canCancel: true);
+
+    private static readonly (IReadOnlyList<AppliedFix> Added, IReadOnlyList<AppliedFix> Gone) NoChange = ([], []);
 
     /// <summary>Uses the components kept here and fetches what is missing.</summary>
-    private async Task ApplyCoreAsync(Engines engines, IReadOnlyList<string> delete, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
+    private async Task ApplyCoreAsync(Engines engines, (IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off) fixes, IReadOnlyList<string> delete, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
     {
         if (engines.HasFlag(Engines.Real)) await _main.EnsureAsync(ComponentKind.Real, Job);
         if (engines.HasFlag(Engines.OpenAlSoft)) await _main.EnsureAsync(ComponentKind.OpenAlSoft, Job);
@@ -502,20 +515,28 @@ public sealed class GameViewModel : ObservableObject
         var before = _main.Settings.EaxBefore.ToDictionary(e => e.Key, e => e.Value);
         (string File, Dictionary<string, string>? Before)? eax = null;
         var made = new List<string>();
+        var (added, gone) = NoChange;
         try
         {
             await _main.WriteAsync(() =>
             {
                 var files = Wrappers.Settings(exe, old, engines, store, wanted ?? []);
                 var isNew = files.Where(f => !File.Exists(f.Path)).ToHashSet();
-                Elevation.Install(new InstallRequest(exe,
-                    engines.HasFlag(Engines.Real) ? SourceFile.Of(store.RealDsound) : null,
-                    engines.HasFlag(Engines.RealWinmm) ? SourceFile.Of(store.RealWinmm) : null,
-                    engines.HasFlag(Engines.OpenAlSoft) ? SourceFile.Of(store.OpenAlSoft(bits)) : null)
+                var change = new FixChange(exe, bits, fixes.On, fixes.Off);
+                try
                 {
-                    Wrappers = Wrappers.Files(engines, analysis, store),
-                    Marks = engines & Engines.Marks,
-                }, files.FirstOrDefault(), [.. delete.Select(f => Path.GetFileName(f))]);
+                    // (for the game's own settings alone, its folder may stay locked)
+                    if ((engines | old) == Engines.None && delete.Count == 0) Elevation.Edit(Path.GetDirectoryName(exe)!, change.Edits);
+                    else Elevation.Install(new InstallRequest(exe,
+                        engines.HasFlag(Engines.Real) ? SourceFile.Of(store.RealDsound) : null,
+                        engines.HasFlag(Engines.RealWinmm) ? SourceFile.Of(store.RealWinmm) : null,
+                        engines.HasFlag(Engines.OpenAlSoft) ? SourceFile.Of(store.OpenAlSoft(bits)) : null)
+                    {
+                        Wrappers = Wrappers.Files(engines, analysis, store),
+                        Marks = engines & Engines.Marks,
+                    }, files.FirstOrDefault(), [.. delete.Select(f => Path.GetFileName(f))], change.Edits);
+                }
+                finally { (added, gone) = change.Settle(); }
                 foreach (var f in files)
                 {
                     if (f != files[0]) f.Save();
@@ -532,8 +553,8 @@ public sealed class GameViewModel : ObservableObject
                 else if (!hadSound && !s.IsOn) eax = (s.File, s.Turn(true));
             });
             foreach (var f in delete) _main.Settings.SetOwn(f, false);
-            if (undo || engines == Engines.None) _main.Settings.Before.Remove(exe);
-            else if (engines != old) _main.Settings.Before[exe] = old;
+            if (undo || engines == Engines.None && fixes.On.Count == 0) _main.Settings.Before.Remove(exe);
+            else if (engines != old || fixes.On.Count > 0) _main.Settings.Before[exe] = old;
             Failed = null;
         }
         finally
@@ -544,6 +565,7 @@ public sealed class GameViewModel : ObservableObject
                 if (e.Before is null) _main.Settings.EaxBefore.Remove(e.File);
                 else _main.Settings.EaxBefore[e.File] = e.Before;
             }
+            Fixes.Remember(added, gone);
             _main.SaveSettings();
             await RefreshAsync(resetChoice: true);
         }
@@ -553,6 +575,7 @@ public sealed class GameViewModel : ObservableObject
     {
         Logs = [];
         Raise("");
+        Fixes.Refresh();
         Recommended.Refresh();
         LookAsync().Go();
     }
@@ -569,9 +592,11 @@ public sealed class GameViewModel : ObservableObject
         if (resetChoice)
         {
             Recommended.Drop();
+            Fixes.Drop();
             ResetChoice();
         }
         Raise("");
+        Fixes.Refresh();
         Recommended.Refresh();
         await LookAsync();
     }
@@ -599,7 +624,7 @@ public sealed class GameViewModel : ObservableObject
 
     private async Task UndoAsync()
     {
-        if (_main.Settings.Before.TryGetValue(Exe, out var before)) await RunAsync(before, undo: true);
+        if (_main.Settings.Before.TryGetValue(Exe, out var before)) await RunAsync(before, ([], [.. Fixes.Applied.Where(a => a.IsLast)]), undo: true);
     }
 
     private async Task WatchAsync(Process game, int start)
@@ -611,7 +636,7 @@ public sealed class GameViewModel : ObservableObject
         }
     }
 
-    public Task<string?> CreateReportAsync() => _main.CreateReportAsync(Job, new Report.Game(Title, Exe, Analysis));
+    public Task<string?> CreateReportAsync() => _main.CreateReportAsync(Job, new Report.Game(Title, Exe, Analysis) { Fixes = Fixes.Applied });
 
     // ---------------------------------------------------------------- a folder in which DxWnd cannot work
 
