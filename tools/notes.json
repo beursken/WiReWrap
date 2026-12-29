@@ -15,5 +15,7 @@
   "Medal of Honor: Pacific Assault": "EAX is turned on in the launcher of the game.",
   "The Suffering": "EAX is turned on in the configuration program of the game.",
   "The Suffering: Ties That Bind": "EAX is turned on in the configuration program of the game.",
-  "Ultim@te Race Pro": "The start parameter -SB32 allows 32 voices."
+  "Ultim@te Race Pro": "The start parameter -SB32 allows 32 voices.",
+  "SpellForce 2: Shadow Wars": "The GOG version (Anniversary Edition) cannot use EAX, so the game has no option for it.",
+  "Sacred 2": "EAX needs the sound plugin OPENAL instead of MILES. The game’s scripts\\options_readme.txt describes the setting."
 }

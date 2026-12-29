@@ -194,6 +194,8 @@ public sealed class GameViewModel : ObservableObject
                 SoundState.Eax when c.Eax > 0 => Texts.F("{0}: the game has used EAX {1} ({2:g}).", name, c.Eax, c.When),
                 SoundState.Eax => Texts.F("{0}: the game has used EAX ({1:g}).", name, c.When),
                 SoundState.A3d => Texts.F("{0}: the game has used A3D ({1:g}).", name, c.When),
+                // (the note says why, or what to do for it)
+                SoundState.Plain when _game.Info?.Note?.Contains("EAX") == true => Texts.F("{0} played the sound, but the game has not used EAX ({1:g}). See the note above.", name, c.When),
                 SoundState.Plain => Texts.F("{0} played the sound, but the game has not used EAX ({1:g}). Is EAX turned on in its audio options?", name, c.When),
                 SoundState.DeviceFailed => Texts.F("{0} could not open the sound device ({1:g}).", name, c.When),
                 _ => Texts.F("{0} was loaded, but the game has not opened any sound ({1:g}).", name, c.When),

@@ -154,6 +154,11 @@
                                 </StackPanel>
                             </ContentControl>
 
+                            <StackPanel Margin="0,2,0,16" Visibility="{Binding HasNote, Converter={StaticResource Visible}}">
+                                <TextBlock Text="{l:T 'Note from the game list'}" Style="{StaticResource SmallTitle}" />
+                                <TextBlock Style="{StaticResource Subtle}" Text="{Binding Note}" Margin="0,2,0,0" />
+                            </StackPanel>
+
                             <TextBlock Text="{l:T 'Install'}" Style="{StaticResource SmallTitle}" Margin="0,2,0,0" />
                             <StackPanel IsEnabled="{Binding Job.IsIdle}">
                                 <StackPanel Visibility="{Binding Is32Bit, Converter={StaticResource Visible}}" Margin="0,2,0,16">
@@ -265,11 +270,6 @@
                                     <Button Style="{StaticResource LinkButton}" Command="{Binding DeleteLogs}" Content="{l:T 'Delete all logs of the wrappers'}" Visibility="{Binding HasOwnLogs, Converter={StaticResource Visible}}" />
                                 </StackPanel>
                             </Expander>
-
-                            <StackPanel Margin="0,16,0,0" Visibility="{Binding HasNote, Converter={StaticResource Visible}}">
-                                <TextBlock Text="{l:T 'Note from the game list'}" Style="{StaticResource SmallTitle}" />
-                                <TextBlock Style="{StaticResource Subtle}" Text="{Binding Note}" Margin="0,2,0,0" />
-                            </StackPanel>
 
                             <Separator Margin="0,16,0,12" />
                             <TextBlock Text="{l:T 'Options for this game'}" Style="{StaticResource SmallTitle}" />
