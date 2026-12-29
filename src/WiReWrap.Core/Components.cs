@@ -200,7 +200,9 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         if (version.Length == 0 || version.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '-')) || version.Contains(".."))
             throw new UserException(Texts.T("The version number on GitHub is not readable."));
         var sha = asset.Digest is { } d && d.StartsWith("sha256:") ? d[7..] : null;
-        return new Release(version, asset.Name, asset.Url, sha, gh.Published, gh.Body ?? "", gh.Page);
+        // (it is opened on a click)
+        var page = gh.Page?.StartsWith($"https://github.com/{repository}/", StringComparison.OrdinalIgnoreCase) == true ? gh.Page : "https://github.com/" + repository;
+        return new Release(version, asset.Name, asset.Url, sha, gh.Published, gh.Body ?? "", page);
     }
 
     private static UserException Unverified(Release release) => new(Texts.F("GitHub names no checksum for {0}, so it is not installed.", release.AssetName));
@@ -422,6 +424,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
                 limit.CancelAfter(Patience);
                 var n = await s.ReadAsync(buffer, limit.Token);
                 if (n == 0) break;
+                if (data.Length + n > MaxPackage) throw new UserException(Texts.F("{0} is far larger than expected. The download was thrown away.", name));
                 data.Write(buffer, 0, n);
                 if (size > 0) progress?.Report((double)data.Length / size);
             }

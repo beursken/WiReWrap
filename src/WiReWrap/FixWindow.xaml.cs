@@ -1,4 +1,5 @@
 using System.Windows;
+using WiReWrap.Core;
 using WiReWrap.ViewModels;
 
 namespace WiReWrap;
@@ -10,10 +11,8 @@ public partial class FixWindow
     {
         InitializeComponent();
         DataContext = editor;
-        Owner = Application.Current.MainWindow;
-        ShowInTaskbar = false;
-        Width = Math.Min(TextScale.Current.Fit(520), SystemParameters.WorkArea.Width);
-        MaxHeight = Math.Min(TextScale.Current.Fit(760), SystemParameters.WorkArea.Height);
+        QuestionWindow.MakeDialog(this, Texts.T("Entry of your own"), 760);
+        Loaded += (_, _) => First.Focus();
     }
 
     private void OnSave(object sender, RoutedEventArgs e) => DialogResult = true;

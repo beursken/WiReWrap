@@ -12,7 +12,7 @@
         <Border Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1">
             <DockPanel Margin="24,20,8,24">
                 <l:Icon x:Name="Sign" DockPanel.Dock="Left" FontSize="{l:Font 24}" Margin="0,2,16,0" VerticalAlignment="Top" />
-                <TextBlock x:Name="Heading" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" FontSize="{l:Font 20}" LineHeight="{l:Font 28}" Margin="0,0,16,12" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock x:Name="Heading" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Margin="0,0,16,12" AutomationProperties.HeadingLevel="Level1" />
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <TextBlock x:Name="Body" Style="{StaticResource Prose}" Margin="0,0,16,0" />
                 </ScrollViewer>

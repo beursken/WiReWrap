@@ -15,8 +15,8 @@
                 <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
             </Style>
             <Style x:Key="SectionTitle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="{l:Font 18}" />
-                <Setter Property="LineHeight" Value="{l:Font 24}" />
+                <Setter Property="FontSize" Value="{l:Font 20}" />
+                <Setter Property="LineHeight" Value="{l:Font 28}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
@@ -83,6 +83,16 @@
             <Style x:Key="Warning" TargetType="ContentControl" BasedOn="{StaticResource Hint}">
                 <Setter Property="Tag" Value="&#xE7BA;" />
                 <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            </Style>
+            <!-- a button with a sign only: it needs a ToolTip and a name -->
+            <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Padding" Value="8" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate><l:Icon Text="{Binding}" FontSize="{l:Font 16}" /></DataTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
             <!-- a line that tells of a new version, where there is one -->
             <Style x:Key="Latest" TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
@@ -185,10 +195,10 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!-- leads to another page, here or on the web; what does something is a normal button -->
             <Style x:Key="LinkButton" TargetType="Button">
                 <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                 <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
-                <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="HorizontalAlignment" Value="Left" />
                 <Setter Property="Template">
                     <Setter.Value>

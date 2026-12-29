@@ -4,6 +4,12 @@ using WiReWrap.Core;
 
 namespace WiReWrap.ViewModels;
 
+/// <summary>What is to be carried out and what is to be taken back.</summary>
+public sealed record FixPlan(IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off)
+{
+    public static readonly FixPlan None = new([], []);
+}
+
 /// <summary>Values in the settings files and registry keys of the game itself: from the list, from a loaded configuration and the user's own.</summary>
 public sealed class FixesViewModel : ObservableObject
 {
@@ -63,7 +69,7 @@ public sealed class FixesViewModel : ObservableObject
     public bool HasOwn => Own != OwnGame.Empty;
 
     /// <summary>To pass on: what was carried out and what the user has written down.</summary>
-    public IReadOnlyList<GameFix> ToShare => [.. Applied.Select(a => a.Fix).Concat(Own.Fixes).DistinctBy(f => (f.Place, f.Section, f.Key))];
+    public IReadOnlyList<GameFix> ToShare => [.. Applied.Select(a => a.Fix).Concat(Own.Fixes).DistinctBy(f => f.Where)];
 
     private async Task EditAsync(GameFix? old)
     {
@@ -74,7 +80,7 @@ public sealed class FixesViewModel : ObservableObject
     /// <summary>Takes a fix into the user's own, in the place of another one or as a new one, and ticks it.</summary>
     public async Task PutAsync(GameFix? old, GameFix fix)
     {
-        Own = Own with { Fixes = [.. Own.Fixes.Where(f => f != old && f != fix), fix] };
+        Own = Own with { Fixes = [.. (old is null ? Own.Fixes.Append(fix) : Own.Fixes.Select(f => f == old ? fix : f)).Distinct()] };
         if (old is not null) _wanted.Remove(old);
         foreach (var r in Rows.Where(r => r.Fix != fix && r.Fix.IsSamePlace(fix))) _wanted[r.Fix] = false;
         _wanted[fix] = true;
@@ -92,6 +98,8 @@ public sealed class FixesViewModel : ObservableObject
 
     // ---------------------------------------------------------------- what is there and what is ticked
 
+    private IReadOnlyList<(GameFix Fix, FixLook Look, bool IsOwn, AppliedFix? Applied)> _found = [];
+
     /// <summary>Looks at the game's files and keys anew. The caller drops the answer if it comes too late.</summary>
     public async Task<Action> LookAsync()
     {
@@ -100,13 +108,10 @@ public sealed class FixesViewModel : ObservableObject
         string[] titles = [_game.Title, .. _info is { } i ? [i.Name, .. i.Aliases] : Array.Empty<string>()];
         var refused = _game.Recommended.Loaded?.Fixes.Where(f => !f.IsAbout(titles)).ToHashSet() ?? [];
         // (of the same change, the user's own words count, then those it was carried out with)
-        var all = own.Concat(applied.Select(a => a.Fix)).Concat(_game.Recommended.Fixes).DistinctBy(f => (f.Place.ToUpperInvariant(), f.Section?.ToUpperInvariant(), f.Key.ToUpperInvariant(), f.Value)).ToList();
+        var all = own.Concat(applied.Select(a => a.Fix)).Concat(_game.Recommended.Fixes).DistinctBy(f => (f.Where, f.Value)).ToList();
         var looks = await Task.Run(() => all.Select(f => refused.Contains(f) && !own.Contains(f) ? new FixLook(FixState.Refused, null, null) : f.Look(exe, bits)).ToList());
         return () =>
         {
-            IsOpen |= Rows.Count == 0 && applied.Count > 0;
-            Rows = [.. all.Zip(looks, (f, l) => new FixViewModel(this, f, l, own.Contains(f), applied.Any(a => a.Fix.IsSamePlace(f) && a.Fix.Value == f.Value)))];
-            foreach (var gone in _wanted.Keys.Except(all).ToList()) _wanted.Remove(gone);
             // (changed again since, by the game or the user: that is not to be put back)
             var stale = applied.Where(a => looks[all.FindIndex(f => f.IsSamePlace(a.Fix) && f.Value == a.Fix.Value)] is { State: FixState.Different }).ToList();
             if (stale.Count > 0)
@@ -114,14 +119,22 @@ public sealed class FixesViewModel : ObservableObject
                 _main.Settings.Fixes = [.. _main.Settings.Fixes.Except(stale)];
                 _main.SaveSettings();
             }
+            // (looked at every other second: rows made anew would lose the keyboard focus and what is being clicked)
+            var found = all.Zip(looks, (f, l) => (f, l, IsOwn: own.Contains(f), Applied: applied.FirstOrDefault(a => a.Fix.IsSamePlace(f) && a.Fix.Value == f.Value))).ToList();
+            if (found.SequenceEqual(_found)) return;
+            _found = found;
+            IsOpen |= Rows.Count == 0 && applied.Count > 0;
+            Rows = [.. found.Select(r => new FixViewModel(this, r.f, r.l, r.IsOwn, r.Applied))];
+            foreach (var gone in _wanted.Keys.Except(all).ToList()) _wanted.Remove(gone);
             Refresh();
             _game.Recommended.Refresh();
         };
     }
 
+    /// <summary>All but the note: that is only taken over when its field is left, and would be lost while it is being written.</summary>
     public void Refresh()
     {
-        Raise("");
+        RaiseAll(nameof(Rows), nameof(Heading));
         foreach (var r in Rows) r.Refresh();
     }
 
@@ -149,12 +162,12 @@ public sealed class FixesViewModel : ObservableObject
     public bool CanTake(IEnumerable<GameFix> fixes) => Rows.Any(r => fixes.Contains(r.Fix) && r.CanChange && !r.IsOn);
     public bool AreInPlace(IEnumerable<GameFix> fixes) => Rows.Where(r => fixes.Contains(r.Fix)).Select(r => r.IsInPlace).DefaultIfEmpty(false).All(x => x);
 
-    public (IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off) Plan()
+    public FixPlan Plan()
     {
         var changes = Rows.Where(r => r.IsOn != r.IsInPlace).ToList();
         var on = changes.Where(r => r.IsOn).Select(r => r.Fix).ToList();
         // (where another value takes the place, what stood there first is put into its record)
-        return (on, [.. Applied.Where(a => changes.Any(r => r.Fix.IsSamePlace(a.Fix)))]);
+        return new(on, [.. Applied.Where(a => changes.Any(r => r.Fix.IsSamePlace(a.Fix)))]);
     }
 
     public void Remember(IReadOnlyList<AppliedFix> added, IReadOnlyList<AppliedFix> gone) =>
@@ -166,13 +179,13 @@ public sealed class FixesViewModel : ObservableObject
 }
 
 /// <summary>One line of the list.</summary>
-public sealed class FixViewModel(FixesViewModel owner, GameFix fix, FixLook look, bool isOwn, bool isApplied) : ObservableObject
+public sealed class FixViewModel(FixesViewModel owner, GameFix fix, FixLook look, bool isOwn, AppliedFix? applied) : ObservableObject
 {
     public GameFix Fix => fix;
     public bool IsOwn => isOwn;
     public bool IsInPlace => look.State == FixState.Same;
     /// <summary>What stood there before WiReWrap came is not taken out: there is nothing to put in its place.</summary>
-    public bool CanChange => look.State == FixState.Different || IsInPlace && isApplied;
+    public bool CanChange => look.State == FixState.Different || IsInPlace && applied is not null;
     public bool IsOn { get => owner.IsWanted(this); set => owner.Want(this, value); }
 
     public string Title => fix.Why.Length > 0 ? Texts.T(fix.Why) : $"{fix.Key} = {fix.Value}";
@@ -180,10 +193,11 @@ public sealed class FixViewModel(FixesViewModel owner, GameFix fix, FixLook look
     public string Details => $"{fix.Name} · {(fix.Section is null ? "" : $"[{fix.Section}] ")}{fix.Key}: " + (look.State switch
     {
         FixState.Different => $"{Shown(look.Now)} → {Shown(fix.Value)}",
-        FixState.Same when isApplied => Texts.F("{0} (set by WiReWrap)", Shown(fix.Value)),
+        FixState.Same when applied is not null => Texts.F("{0} (set by WiReWrap, before: {1})", Shown(fix.Value), applied.Before ?? Texts.T("not there")),
         FixState.Same => Texts.F("{0} (already set)", Shown(fix.Value)),
         FixState.Missing when fix.IsRegistry => Texts.T("the game has no such key in the registry"),
         FixState.Missing => Texts.T("file or section not found. Many games write it at their first start."),
+        FixState.Unreadable => Texts.T("cannot be read at the moment"),
         _ => Texts.T("does not seem to belong to this game and is not changed"),
     });
     public string Target => look.Edit is { } e ? (fix.IsRegistry ? e.Target : Path.GetFullPath(e.Target)) : fix.Place;

@@ -77,7 +77,7 @@ public static class Elevation
         }
         catch (Win32Exception e) when (e.NativeErrorCode == Declined)
         {
-            throw new UserException(Texts.T("This folder needs administrator rights. Nothing was changed."), e);
+            throw new UserException(Texts.T("This needs administrator rights. Nothing was changed."), e);
         }
         finally { ErrorLog.TryDelete(file); }
     }

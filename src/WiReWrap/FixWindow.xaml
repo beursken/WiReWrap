@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:WiReWrap"
-        Title="{l:T 'Entry of your own'}" Icon="app.ico" SizeToContent="Height" ResizeMode="NoResize"
+        Title="WiReWrap" Icon="app.ico" SizeToContent="Height" ResizeMode="NoResize"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="{l:Font 14}" WindowStartupLocation="CenterOwner">
     <Grid>
         <Grid.RowDefinitions>
@@ -12,16 +12,16 @@
         <Border Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                 <StackPanel Margin="24,20,24,24">
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Entry of your own'}" FontSize="{l:Font 20}" LineHeight="{l:Font 28}" AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Entry of your own'}" AutomationProperties.HeadingLevel="Level1" />
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                        <RadioButton GroupName="Where" IsChecked="{Binding IsFile}" Content="{l:T 'Settings file'}" Margin="0,0,24,0" />
+                        <RadioButton x:Name="First" GroupName="Where" IsChecked="{Binding IsFile}" Content="{l:T 'Settings file'}" Margin="0,0,24,0" />
                         <RadioButton GroupName="Where" IsChecked="{Binding IsRegistry}" Content="{l:T 'Registry'}" />
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding IsFile, Converter={StaticResource Visible}}">
                         <TextBlock Text="{l:T 'File'}" Margin="0,12,0,4" />
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Command="{Binding Browse}" Content="{l:T 'Browse …'}" Margin="8,0,0,0" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding Browse}" Content="&#xE838;" Margin="8,0,0,0" ToolTip="{l:T 'Browse'}" AutomationProperties.Name="{l:T 'Browse'}" />
                             <ComboBox ItemsSource="{Binding Files}" Text="{Binding Place, UpdateSourceTrigger=LostFocus}" IsEditable="True" AutomationProperties.Name="{l:T 'File'}" />
                         </DockPanel>
                     </StackPanel>

@@ -17,13 +17,13 @@
         </DataTemplate>
         <DataTemplate x:Key="Path">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Command="{Binding Browse}" Content="…" Margin="8,0,0,0" ToolTip="{l:T 'Choose'}" AutomationProperties.Name="{l:T 'Choose'}" AutomationProperties.HelpText="{Binding Title}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding Browse}" Content="&#xE838;" Margin="8,0,0,0" ToolTip="{l:T 'Browse'}" AutomationProperties.Name="{l:T 'Browse'}" AutomationProperties.HelpText="{Binding Title}" />
                 <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
             </DockPanel>
         </DataTemplate>
         <DataTemplate x:Key="EditablePath">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Command="{Binding Browse}" Content="…" Margin="8,0,0,0" ToolTip="{l:T 'Choose'}" AutomationProperties.Name="{l:T 'Choose'}" AutomationProperties.HelpText="{Binding Title}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding Browse}" Content="&#xE838;" Margin="8,0,0,0" ToolTip="{l:T 'Browse'}" AutomationProperties.Name="{l:T 'Browse'}" AutomationProperties.HelpText="{Binding Title}" />
                 <ComboBox IsEditable="True" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
             </DockPanel>
         </DataTemplate>
@@ -90,10 +90,8 @@
                                             <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Error}" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding Error}" Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
                                         </StackPanel>
                                         <ContentControl Grid.Column="1" Style="{StaticResource Editor}" Content="{Binding}" VerticalAlignment="Center" />
-                                        <Button Grid.Column="2" Command="{Binding Reset}" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="8,8"
-                                                ToolTip="{Binding DefaultText}" AutomationProperties.Name="{Binding DefaultText}" AutomationProperties.HelpText="{Binding Title}" Visibility="{Binding IsSet, Converter={StaticResource Visible}}">
-                                            <l:Icon Text="&#xE7A7;" />
-                                        </Button>
+                                        <Button Grid.Column="2" Command="{Binding Reset}" Style="{StaticResource IconButton}" Content="&#xE7A7;" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                ToolTip="{Binding DefaultText}" AutomationProperties.Name="{Binding DefaultText}" AutomationProperties.HelpText="{Binding Title}" Visibility="{Binding IsSet, Converter={StaticResource Visible}}" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>

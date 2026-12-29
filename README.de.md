@@ -66,7 +66,7 @@ WiReWrap für das Spiel angelegt hat. Eigene DLLs des Spiels bleiben als
 Hat ein Update oder eine Reparatur des Spiels die Dateien ersetzt, oder ein Virenscanner sie entfernt, dann steht das
 oben beim Spiel. „Erneut einrichten“ setzt sie wieder ein und sichert dabei die neuen Dateien des Spiels.
 
-„Alle zurücksetzen“ macht das für alle eingerichteten Spiele auf einmal, zum Beispiel bevor du WiReWrap löschst.
+„Alle wiederherstellen“ macht das für alle eingerichteten Spiele auf einmal, zum Beispiel bevor du WiReWrap löschst.
 Programmdateien, Verknüpfungen und Ordner lassen sich auch ins Fenster ziehen.
 
 Das Programm ist nicht signiert, deshalb kann Windows SmartScreen beim ersten Start warnen.

@@ -18,16 +18,22 @@ public partial class QuestionWindow
     private QuestionWindow(string title, string text, string dont)
     {
         InitializeComponent();
-        Width = Math.Min(TextScale.Current.Fit(520), SystemParameters.WorkArea.Width);
-        MaxHeight = Math.Min(TextScale.Current.Fit(640), SystemParameters.WorkArea.Height);
+        MakeDialog(this, title, 640);
         (Heading.Text, Body.Text, Dont.Content) = (title, text, dont);
-        // (read out when the window opens)
-        AutomationProperties.SetName(this, title);
         AutomationProperties.SetHelpText(this, text);
-        AutomationProperties.SetIsDialog(this, true);
+    }
+
+    /// <summary>What all dialogs of the program have in common.</summary>
+    internal static void MakeDialog(Window dialog, string title, double maxHeight)
+    {
+        dialog.Width = Math.Min(TextScale.Current.Fit(520), SystemParameters.WorkArea.Width);
+        dialog.MaxHeight = Math.Min(TextScale.Current.Fit(maxHeight), SystemParameters.WorkArea.Height);
+        // (read out when the window opens)
+        AutomationProperties.SetName(dialog, title);
+        AutomationProperties.SetIsDialog(dialog, true);
         // (a question may come up while another is open)
-        if (Application.Current.Windows.OfType<Window>().LastOrDefault(w => w != this && w.IsVisible) is { } owner) (Owner, ShowInTaskbar) = (owner, false);
-        else WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        if (Application.Current.Windows.OfType<Window>().LastOrDefault(w => w != dialog && w.IsVisible) is { } owner) (dialog.Owner, dialog.ShowInTaskbar) = (owner, false);
+        else dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
     }
 
     public static bool Ask(Question q)

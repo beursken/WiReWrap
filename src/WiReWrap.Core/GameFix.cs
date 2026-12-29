@@ -50,10 +50,10 @@ public sealed record FixEdit(FixStyle Style, string Target, string? Section, str
 public static partial class GameRegistry
 {
     /// <summary>Not for games: Windows itself, what starts with it, and programs that everybody has.</summary>
-    private static readonly HashSet<string> NotForGames = new(["Microsoft", "Classes", "Policies", "Wow6432Node", "Clients", "RegisteredApplications", "Khronos", "ODBC", "OpenSSH", "Google", "Mozilla", "Chromium"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> NotForGames = new(["Microsoft", "Classes", "Policies", "Wow6432Node", "WowAA32Node", "Clients", "RegisteredApplications", "Khronos", "ODBC", "OpenSSH", "Google", "Mozilla", "Chromium"], StringComparer.OrdinalIgnoreCase);
 
     public static bool IsAllowed(string place) => Place().Match(place) is { Success: true } m && m.Groups["p"].Captures is var parts
-        && (!NotForGames.Contains(parts[0].Value) || parts.Count > 2 && place.Contains(@"\Microsoft\Microsoft Games\", StringComparison.OrdinalIgnoreCase));
+        && (!NotForGames.Contains(parts[0].Value) || parts.Count > 2 && $@"{parts[0].Value}\{parts[1].Value}".Equals(@"Microsoft\Microsoft Games", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The key that the game really reads: 32-bit programs have a part of their own in HKLM, and what an old game without
@@ -131,6 +131,8 @@ public enum FixState
     Missing,
     /// <summary>It does not seem to belong to this game, or something of another kind stands there.</summary>
     Refused,
+    /// <summary>It cannot be read just now, for example because another program holds it.</summary>
+    Unreadable,
 }
 
 /// <summary>What was found for a fix. The edit is there only where it can be carried out.</summary>
@@ -163,10 +165,12 @@ public sealed partial record GameFix(FixStyle Style, string Place, string? Secti
     internal static bool IsPlain(string s) => !s.Any(char.IsControl);
 
     internal static bool IsSettingsFile(string file) => Path.GetExtension(file).ToLowerInvariant() is ".ini" or ".cfg" or ".conf" or ".ltx" or ".txt"
-        && !OptionFile.IsName(Path.GetFileName(file));
+        // (the wrappers' files have pages of their own, and desktop.ini is the Explorer's)
+        && !OptionFile.IsName(Path.GetFileName(file)) && !Path.GetFileName(file).Equals("desktop.ini", StringComparison.OrdinalIgnoreCase);
 
-    public bool IsSamePlace(GameFix other) => Place.Equals(other.Place, StringComparison.OrdinalIgnoreCase) && Key.Equals(other.Key, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(Section, other.Section, StringComparison.OrdinalIgnoreCase);
+    /// <summary>The same for all fixes of one value.</summary>
+    [JsonIgnore] public string Where => $"{Place}|{Section}|{Key}".ToUpperInvariant();
+    public bool IsSamePlace(GameFix other) => Where == other.Where;
 
     /// <summary>
     /// For a fix from somebody else: outside the game's folder, the place has to bear a word of the game's title.
@@ -210,7 +214,7 @@ public sealed partial record GameFix(FixStyle Style, string Place, string? Secti
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
         {
             ErrorLog.Note(e, "Looking at a game's settings");
-            return new(FixState.Missing, null, null);
+            return new(FixState.Unreadable, null, null);
         }
     }
 

@@ -38,7 +38,7 @@ public sealed class GameViewModel : ObservableObject
         Recommended = new RecommendationViewModel(main, this, game.Info);
         Apply = new Command(() => ApplyClickedAsync().Go(), () => Job.IsIdle && HasChanges);
         Remove = new Command(() => RunAsync(Engines.None, All).Go(), () => Job.IsIdle);
-        Repair = new Command(() => RunAsync(State.Wanted, NoFixes).Go(), () => Job.IsIdle && HasLost);
+        Repair = new Command(() => RunAsync(State.Wanted, FixPlan.None).Go(), () => Job.IsIdle && HasLost);
         Undo = new Command(() => UndoAsync().Go(), () => Job.IsIdle && CanUndo);
         MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
         Start = new Command(() => StartGameAsync().Go(), () => Job.IsIdle);
@@ -463,10 +463,10 @@ public sealed class GameViewModel : ObservableObject
     internal List<string> OwnFiles() =>
         [.. OptionFile.Kinds.Select(k => OptionFile.PathOf(k, Exe)).Where(f => _main.Settings.IsOwn(f) && File.Exists(f))];
 
-    private static readonly (IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off) NoFixes = ([], []);
-    private (IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off) All => ([], Fixes.Applied);
+    /// <summary>For the original state: everything is taken back.</summary>
+    private FixPlan All => new([], Fixes.Applied);
 
-    private async Task RunAsync(Engines engines, (IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off) fixes, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
+    private async Task RunAsync(Engines engines, FixPlan fixes, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
     {
         if (Job.IsRunning) return;
         List<string> delete = engines == Engines.None && (State.Wanted != Engines.None || fixes.On.Count == 0) ? OwnFiles() : [];
@@ -490,12 +490,10 @@ public sealed class GameViewModel : ObservableObject
     internal string JobText(Engines engines) => engines == Engines.None ? Texts.F("Restoring {0} …", Title) : Texts.F("Setting up {0} …", Title);
 
     /// <summary>Brings the game's folder to the given state, after what is under way for this game.</summary>
-    public Task ApplyAsync(Engines engines, bool delete = false) => Job.RunOrThrowAsync(JobText(engines), () => ApplyCoreAsync(engines, engines == Engines.None ? All : NoFixes, delete ? OwnFiles() : []), canCancel: true);
-
-    private static readonly (IReadOnlyList<AppliedFix> Added, IReadOnlyList<AppliedFix> Gone) NoChange = ([], []);
+    public Task ApplyAsync(Engines engines, bool delete = false) => Job.RunOrThrowAsync(JobText(engines), () => ApplyCoreAsync(engines, engines == Engines.None ? All : FixPlan.None, delete ? OwnFiles() : []), canCancel: true);
 
     /// <summary>Uses the components kept here and fetches what is missing.</summary>
-    private async Task ApplyCoreAsync(Engines engines, (IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix> Off) fixes, IReadOnlyList<string> delete, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
+    private async Task ApplyCoreAsync(Engines engines, FixPlan fixes, IReadOnlyList<string> delete, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
     {
         if (engines.HasFlag(Engines.Real)) await _main.EnsureAsync(ComponentKind.Real, Job);
         if (engines.HasFlag(Engines.OpenAlSoft)) await _main.EnsureAsync(ComponentKind.OpenAlSoft, Job);
@@ -515,7 +513,7 @@ public sealed class GameViewModel : ObservableObject
         var before = _main.Settings.EaxBefore.ToDictionary(e => e.Key, e => e.Value);
         (string File, Dictionary<string, string>? Before)? eax = null;
         var made = new List<string>();
-        var (added, gone) = NoChange;
+        IReadOnlyList<AppliedFix> added = [], gone = [];
         try
         {
             await _main.WriteAsync(() =>
@@ -555,6 +553,8 @@ public sealed class GameViewModel : ObservableObject
             foreach (var f in delete) _main.Settings.SetOwn(f, false);
             if (undo || engines == Engines.None && fixes.On.Count == 0) _main.Settings.Before.Remove(exe);
             else if (engines != old || fixes.On.Count > 0) _main.Settings.Before[exe] = old;
+            // (values were only put back: the change before that is no longer the last one)
+            else if (fixes.Off.Count > 0) _main.Settings.Before.Remove(exe);
             Failed = null;
         }
         finally
@@ -624,7 +624,7 @@ public sealed class GameViewModel : ObservableObject
 
     private async Task UndoAsync()
     {
-        if (_main.Settings.Before.TryGetValue(Exe, out var before)) await RunAsync(before, ([], [.. Fixes.Applied.Where(a => a.IsLast)]), undo: true);
+        if (_main.Settings.Before.TryGetValue(Exe, out var before)) await RunAsync(before, new([], [.. Fixes.Applied.Where(a => a.IsLast)]), undo: true);
     }
 
     private async Task WatchAsync(Process game, int start)

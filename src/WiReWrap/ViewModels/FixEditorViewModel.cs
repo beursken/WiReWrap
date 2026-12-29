@@ -20,11 +20,11 @@ public sealed class FixEditorViewModel : ObservableObject
         (_exe, _folders, _bits) = (exe, GameFolders.Of(exe), bits);
         Browse = new Command(ChooseFile);
         Files = ["", .. FilesOf(Path.GetDirectoryName(exe)!)];
-        if (old is null) return;
-        (_isRegistry, _place) = (old.IsRegistry, old.Place);
+        if (old is not null) (_isRegistry, _place) = (old.IsRegistry, old.Place);
         Read();
-        (_section, _key, _value, _why, _isNumber) = (old.Section ?? "", old.Key, old.Value, old.Why, old.Style == FixStyle.Number);
-        _style = old.Style;
+        if (old is null) return;
+        (_section, _key, _value, _why, _isNumber, _style) = (old.Section ?? "", old.Key, old.Value, old.Why, old.Style == FixStyle.Number, old.Style);
+        Check();
     }
 
     private List<string> FilesOf(string folder)
@@ -67,6 +67,7 @@ public sealed class FixEditorViewModel : ObservableObject
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { _entries = []; }
         (_section, _key, _value) = ("", "", "");
+        Problem = Judge(Fix);
         Raise("");
     }
 
@@ -115,26 +116,30 @@ public sealed class FixEditorViewModel : ObservableObject
     public GameFix Fix => new(IsRegistry ? (IsNumber ? FixStyle.Number : FixStyle.Text) : _entries.Count > 0 ? _entries[0].Style : _style is FixStyle.Text or FixStyle.Number ? FixStyle.Ini : _style,
         Plain, IsRegistry || Section.Trim().Length == 0 ? null : Section.Trim(), Key.Trim(), Value.Trim(), Why.ReplaceLineEndings(" ").Trim());
 
-    private void Check() => RaiseAll(nameof(Now), nameof(Problem), nameof(IsReady));
+    private void Check()
+    {
+        Problem = Judge(Fix);
+        RaiseAll(nameof(Now), nameof(Problem), nameof(IsReady));
+    }
 
     public bool IsReady => Problem.Length == 0;
-    public string Problem
+    public string Problem { get; private set; } = "";
+
+    /// <summary>What keeps the entry from being saved, or nothing.</summary>
+    private string Judge(GameFix fix)
     {
-        get
+        if (Place.Length == 0) return IsRegistry ? Texts.T("Enter the key of the game, for example HKCU\\Software\\Maker\\Game.") : Texts.T("Choose a file.");
+        if (!(fix with { Style = IsRegistry ? FixStyle.Text : FixStyle.Ini, Section = null, Key = "a", Value = "1" }).IsAllowed)
+            return IsRegistry ? Texts.T("Only keys of games under HKCU\\Software or HKLM\\SOFTWARE are possible, not those of Windows.")
+                : Texts.T("Only settings files (.ini, .cfg, .conf, .ltx, .txt) in the folder of the game or in a subfolder of Documents or AppData are possible.");
+        if (fix.Key.Length == 0) return Texts.T("Enter the name of the setting.");
+        if (!fix.IsAllowed) return fix.Style == FixStyle.Number ? Texts.T("Enter a whole number.") : Texts.T("This name or value cannot stand in such a file.");
+        return fix.Look(_exe, _bits).State switch
         {
-            var fix = Fix;
-            if (Place.Length == 0) return IsRegistry ? Texts.T("Enter the key of the game, for example HKCU\\Software\\Maker\\Game.") : Texts.T("Choose a file.");
-            if (!(fix with { Style = IsRegistry ? FixStyle.Text : FixStyle.Ini, Section = null, Key = "a", Value = "1" }).IsAllowed)
-                return IsRegistry ? Texts.T("Only keys of games under HKCU\\Software or HKLM\\SOFTWARE are possible, not those of Windows.")
-                    : Texts.T("Only settings files (.ini, .cfg, .conf, .ltx, .txt) in the folder of the game or in a subfolder of Documents or AppData are possible.");
-            if (fix.Key.Length == 0) return Texts.T("Enter the name of the setting.");
-            if (!fix.IsAllowed) return fix.Style == FixStyle.Number ? Texts.T("Enter a whole number.") : Texts.T("This name or value cannot stand in such a file.");
-            return fix.Look(_exe, _bits).State switch
-            {
-                FixState.Missing => IsRegistry ? Texts.T("This key is not there.") : Texts.T("This file or section is not there."),
-                FixState.Refused => IsRegistry ? Texts.T("This value is of another kind.") : Texts.T("This file does not belong to the game."),
-                _ => "",
-            };
-        }
+            FixState.Missing => IsRegistry ? Texts.T("This key is not there.") : Texts.T("This file or section is not there."),
+            FixState.Refused => IsRegistry ? Texts.T("This value is of another kind.") : Texts.T("This file does not belong to the game."),
+            FixState.Unreadable => Texts.T("This cannot be read at the moment."),
+            _ => "",
+        };
     }
 }

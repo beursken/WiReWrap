@@ -214,7 +214,7 @@ public sealed partial class GameScanner(GameDatabase database)
         {
             var root = drive.RootDirectory.FullName;
             foreach (var c in Folders(root, 1, PlainFolder)) yield return c;
-            foreach (var name in new[] { "Games", Texts.Mark("Games"), "GOG Games", "Program Files (x86)", "Program Files", "Programme" })
+            foreach (var name in new[] { "Games", "Spiele", "GOG Games", "Program Files (x86)", "Program Files", "Programme" })
                 foreach (var c in Folders(Path.Combine(root, name), 3, PlainFolder)) yield return c;
         }
     }

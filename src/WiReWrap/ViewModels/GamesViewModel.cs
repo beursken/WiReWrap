@@ -210,11 +210,11 @@ public sealed class GamesViewModel : ObservableObject
     private async Task RemoveAllAsync()
     {
         var games = Games.Where(g => g.IsInstalled).ToList();
-        if (!_main.Ask(new(Texts.T("Reset all"),
-                Texts.F("Bring back the original files in these games ({0})?\n\n{1}\n\nAfterwards no DLL of WiReWrap is left in their folders. Logs stay, and settings files as well if you keep them.", games.Count, Titles(games)),
-                Texts.T("Reset all"), Texts.T("Cancel")))) return;
+        if (!_main.Ask(new(Texts.T("Restore all"),
+                Texts.F("Bring back the original files and settings in these games ({0})?\n\n{1}\n\nAfterwards no DLL of WiReWrap is left in their folders. Logs stay, and settings files as well if you keep them.", games.Count, Titles(games)),
+                Texts.T("Restore all"), Texts.T("Cancel")))) return;
         var own = games.Sum(g => g.OwnFiles().Count);
-        var delete = own > 0 && _main.Ask(new(Texts.T("Reset all"),
+        var delete = own > 0 && _main.Ask(new(Texts.T("Restore all"),
                 Texts.N(own, "Also delete the {0} settings file that WiReWrap has made for these games?", "Also delete the {0} settings files that WiReWrap has made for these games?"),
                 Texts.T("Delete"), Texts.T("Keep")));
         await ApplyManyAsync(games.Select(g => (g, Engines.None)).ToList(), Job, n => Texts.N(n, "{0} game: the original files are back in place.", "{0} games: the original files are back in place."), delete);

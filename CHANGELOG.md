@@ -34,7 +34,7 @@ First version.
 - If animations are turned off in Windows, nothing in the window moves any more
 - Searches and downloads can be cancelled; a download that stands still is given up after 30 seconds
 - A package without a checksum on GitHub is downloaded only after asking
-- “Reset all” brings back the original files in every game that is set up
+- “Restore all” brings back the original files and settings in every game that is set up
 - Programs, shortcuts and folders can be dragged into the window
 - Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request
 - Sets up dxwrapper, with its main options, as another way for games with DirectDraw or Direct3D up to 9; only after asking

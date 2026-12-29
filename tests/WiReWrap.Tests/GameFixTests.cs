@@ -65,6 +65,7 @@ public class GameFixTests
     [InlineData(@"{exe}\game.exe", false)]
     [InlineData(@"{exe}\start.bat", false)]
     [InlineData(@"{exe}\reAL.ini", false)]
+    [InlineData(@"{exe}\Desktop.ini", false)]
     [InlineData(@"C:\Windows\win.ini", false)]
     [InlineData(@"\\server\x\a.ini", false)]
     [InlineData("", false)]
@@ -79,6 +80,8 @@ public class GameFixTests
     [InlineData(@"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", false)]
     [InlineData(@"HKCU\Software\Classes\exefile\shell\open\command", false)]
     [InlineData(@"HKCU\Software\Policies\X", false)]
+    [InlineData(@"HKCU\Software\Policies\Microsoft\Microsoft Games\X", false)]
+    [InlineData(@"HKLM\SOFTWARE\WowAA32Node\Microsoft\X", false)]
     [InlineData(@"HKCU\Software", false)]
     [InlineData(@"HKCU\Environment", false)]
     [InlineData(@"HKLM\SYSTEM\CurrentControlSet\Services\x", false)]
@@ -168,6 +171,8 @@ public class GameFixTests
         Assert.Equal(FixState.Missing, Ini(null, "new", "2").Look(folders, Bits.X86).State);
         Assert.Equal(FixState.Different, Ini(null, "a", "2").Look(folders, Bits.X86).State);
         Assert.Equal(FixState.Same, Ini("A", "a", "1").Look(folders, Bits.X86).State);
+        using (new FileStream(t[@"Games\Game\game.ini"], FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Equal(FixState.Unreadable, Ini("A", "a", "1").Look(folders, Bits.X86).State);
     }
 
     [Fact]
