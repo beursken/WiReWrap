@@ -39,7 +39,8 @@ First version.
 - Takes a redirection of DirectSound over COM back if its file is gone
 - Asks before unsaved settings are lost, keeps them in view if they cannot be saved, and asks before a game that is still set up is taken off the list
 - Folders of your own that are searched are shown and can be removed again
-- Programs, shortcuts and folders can be dragged into the window
+- Programs, folders and shortcuts, those of Steam and GOG Galaxy as well, can be dragged into the window
+- What is set up for one program of a game stays in view when you choose another one
 - The page of a game has three parts: setting it up, its settings, and its logs with what the last run has shown
 - Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request
 - Sets up dxwrapper, with its main options, as another way for games with DirectDraw or Direct3D up to 9; only after asking

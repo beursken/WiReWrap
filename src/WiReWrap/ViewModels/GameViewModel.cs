@@ -297,23 +297,43 @@ public sealed class GameViewModel : ObservableObject
         get => _exe;
         set
         {
-            if (value is null || !Set(ref _exe, value)) return;
-            Failed = null;
-            _canWrite = null;
-            _main.Settings.ChosenExe[_game.Folder] = value;
-            _main.SaveSettings();
-            ExamineAsync(value).Go();
+            if (value is not null && value != _exe) ChooseAsync(value).Go();
         }
     }
 
-    private async Task ExamineAsync(string exe)
+    /// <summary>What is set up for one program is not in view with another one: the files lie in its folder, marks and settings belong to it alone.</summary>
+    private async Task ChooseAsync(string exe)
     {
+        string? kept = null;
+        if (IsInstalled && (!Folder.Equals(Path.GetDirectoryName(exe), StringComparison.OrdinalIgnoreCase) || (State.Engines & Engines.Marks) != 0 || Fixes.Applied.Count > 0))
+        {
+            // (the list closes first)
+            await System.Windows.Threading.Dispatcher.Yield();
+            var restore = _main.AskOrBack(new(Title,
+                Texts.F("This game is set up for {0}. Bring back the original files and settings there first?\n\nIf not, {0} gets an entry of its own in the list, where you can restore it later.", Path.GetFileName(Exe)),
+                Texts.T("Restore"), Texts.T("Leave as it is")) { IsDoDefault = true, Back = Texts.T("Cancel") });
+            if (restore == true) await RestoreAsync();
+            if (restore is null || restore == true && IsInstalled)
+            {
+                Raise(nameof(Exe));
+                return;
+            }
+            if (restore == false) kept = Exe;
+        }
+        _exe = exe;
+        Raise(nameof(Exe));
+        Failed = null;
+        _canWrite = null;
+        _main.Settings.ChosenExe[_game.Folder] = exe;
+        _main.SaveSettings();
         await Job.RunAsync(Texts.F("Examining {0} …", Path.GetFileName(exe)), async () =>
         {
             var info = _game.Info;
             Analysis = await Task.Run(() => GameAnalyzer.Analyze(exe, info));
             await RefreshAsync(resetChoice: true);
+            if (kept is not null) await _main.Games.KeepAsync(kept);
         });
+        _main.Games.DropDouble(this);
         _main.Games.Update();
     }
 

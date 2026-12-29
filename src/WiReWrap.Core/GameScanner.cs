@@ -83,7 +83,8 @@ public sealed partial class GameScanner(GameDatabase database)
 
     // ---------------------------------------------------------------- the stores
 
-    private static IEnumerable<Candidate> Steam()
+    /// <summary>The folders in which Steam keeps its games ("steamapps").</summary>
+    internal static IEnumerable<string> SteamLibraries()
     {
         var root = ReadString(Registry.CurrentUser, @"Software\Valve\Steam", "SteamPath")
                    ?? ReadString(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath");
@@ -92,19 +93,22 @@ public sealed partial class GameScanner(GameDatabase database)
         var vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
         if (File.Exists(vdf))
             foreach (Match m in VdfPath().Matches(Read(vdf))) libs.Add(Clean(m.Groups[1].Value.Replace(@"\\", @"\")));
-        foreach (var lib in libs)
-        {
-            var apps = Path.Combine(lib, "steamapps");
-            if (!Directory.Exists(apps)) continue;
-            foreach (var acf in Directory.GetFiles(apps, "appmanifest_*.acf"))
-            {
-                var text = Read(acf);
-                var name = VdfName().Match(text).Groups[1].Value;
-                var dir = VdfDir().Match(text).Groups[1].Value;
-                if (dir.Length > 0) yield return new Candidate(name, Path.Combine(apps, "common", dir), "Steam");
-            }
-        }
+        foreach (var apps in libs.Select(l => Path.Combine(l, "steamapps")).Where(Directory.Exists)) yield return apps;
     }
+
+    private static IEnumerable<Candidate> Steam() =>
+        SteamLibraries().SelectMany(apps => Directory.GetFiles(apps, "appmanifest_*.acf").Select(acf => SteamGame(apps, acf)).OfType<Candidate>());
+
+    private static Candidate? SteamGame(string apps, string acf)
+    {
+        var text = Read(acf);
+        var dir = VdfDir().Match(text).Groups[1].Value;
+        return dir.Length > 0 ? new Candidate(VdfName().Match(text).Groups[1].Value, Path.Combine(apps, "common", dir), "Steam") : null;
+    }
+
+    /// <summary>The folder of the game with this number, if it is installed.</summary>
+    internal static string? SteamFolder(string id, IEnumerable<string> libraries) =>
+        libraries.Select(apps => (apps, Acf: Path.Combine(apps, $"appmanifest_{id}.acf"))).Where(x => File.Exists(x.Acf)).Select(x => SteamGame(x.apps, x.Acf)?.Folder).FirstOrDefault(Directory.Exists);
 
     private static IEnumerable<Candidate> Gog()
     {

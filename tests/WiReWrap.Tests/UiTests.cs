@@ -404,6 +404,8 @@ public class UiTests(Ui ui)
         File.WriteAllText(file, "[ALAudio.ALAudioSubsystem]\r\nUseEAX=True\r\n");
         for (var i = 0; !game.HasEaxSwitch && i < 500; i++) await Task.Delay(10);
         Assert.True(game.HasEaxSwitch);
+        // (its file cannot be deleted before the program has ended)
+        for (var i = 0; StartWatch.RunsFrom(game.Folder) && i < 500; i++) await Task.Delay(10);
     });
 
     [Fact]
@@ -446,6 +448,101 @@ public class UiTests(Ui ui)
         // (that may be a game of its own)
         await main.Games.AddAsync(below);
         Assert.Equal(2, main.Games.Games.Count);
+    });
+
+    private static GameViewModel AddWithTwo(MainViewModel main, string first, string second)
+    {
+        var game = new GameViewModel(main, new FoundGame("Game", Path.GetDirectoryName(first)!, first, [first, second], "Steam", null), null);
+        main.Games.Games.Add(game);
+        main.Games.Selected = game;
+        main.Games.Update();
+        (game.UseReal, game.UseOneCore) = (false, true);
+        return game;
+    }
+
+    private static async Task ChooseAsync(GameViewModel game, string exe)
+    {
+        game.Exe = exe;
+        // (the question comes a moment later)
+        await Ui.ShownAsync();
+        while (game.Job.IsRunning) await Task.Delay(10);
+        await Ui.ShownAsync();
+    }
+
+    [Theory]
+    [InlineData(@"G\bin\two.exe")]
+    [InlineData(@"G\two.exe")]
+    public Task WhatIsSetUpForOneProgramStaysInViewWithAnother(string other) => ui.RunAsync(async (main, window, t) =>
+    {
+        string first = t.Pe(@"G\one.exe"), second = t.Pe(other);
+        var before = File.ReadAllBytes(first);
+        var game = AddWithTwo(main, first, second);
+        await DoAsync(game, game.Apply);
+
+        main.AskOrBack = _ => null;
+        await ChooseAsync(game, second);
+        Assert.Equal((first, true), (game.Exe, game.IsInstalled));
+
+        main.AskOrBack = _ => false;
+        await ChooseAsync(game, second);
+        Assert.Equal((second, false), (game.Exe, game.IsInstalled));
+        var kept = Assert.Single(main.Games.Games, g => g != game);
+        Assert.Equal((first, true, true), (kept.Exe, kept.IsInstalled, main.Games.CanRestoreAll));
+
+        await ChooseAsync(game, first);
+        Assert.Equal((game, true), (Assert.Single(main.Games.Games), game.IsInstalled));
+
+        main.AskOrBack = _ => true;
+        await ChooseAsync(game, second);
+        Assert.Equal((second, false), (game.Exe, game.IsInstalled));
+        Assert.Equal(before, File.ReadAllBytes(first));
+    });
+
+    [Fact]
+    public Task AKeptProgramIsStillThereAfterASearch() => ui.RunAsync(async (main, window, t) =>
+    {
+        string first = t.Pe(@"own\Thief Gold\thief.exe"), second = t.Pe(@"own\Thief Gold\mp.exe");
+        main.Settings.ExtraFolders.Add(t["own"]);
+        await main.Games.ScanAsync();
+        var game = main.Games.Games.Single(g => g.Exe.StartsWith(t.Path));
+        var other = game.Exe == first ? second : first;
+        (game.UseReal, game.UseOneCore) = (false, true);
+        await DoAsync(game, game.Apply);
+        main.AskOrBack = _ => false;
+        await ChooseAsync(game, other);
+        await main.Games.ScanAsync();
+        Assert.Equal([(first, other != first), (second, other != second)], main.Games.Games.Where(g => g.Exe.StartsWith(t.Path)).Select(g => (g.Exe, g.IsInstalled)).OrderByDescending(g => g.Exe));
+    });
+
+    [Fact]
+    public Task UnsavedSettingsMoveToTheChosenProgram() => ui.RunAsync(async (main, window, t) =>
+    {
+        string first = t.Pe(@"G\one.exe"), second = t.Pe(@"G\bin\two.exe");
+        var game = AddWithTwo(main, first, second);
+        main.Real.Scope = main.Real.Scopes[1];
+        await main.Real.Loading;
+        var flag = main.Real.Options.First(o => o.Option.Type == OptionType.Bool);
+        flag.IsOn = !flag.IsOn;
+        await ChooseAsync(game, second);
+        await main.Real.Loading;
+        Assert.Equal((true, OptionFile.PathOf(ComponentKind.Real, second)), (main.Real.IsDirty, main.Real.FilePath));
+        main.Real.Save.Execute(null);
+        for (var i = 0; main.Real.IsDirty && i < 200; i++) await Task.Delay(10);
+        Assert.NotNull(OptionFile.ForGame(ComponentKind.Real, second).Get(flag.Option));
+        Assert.False(File.Exists(OptionFile.PathOf(ComponentKind.Real, first)));
+    });
+
+    [Fact]
+    public Task AShortcutOfGogGalaxyAddsItsGame() => ui.RunAsync(async (main, window, t) =>
+    {
+        var client = t.Pe(@"GOG Galaxy\GalaxyClient.exe");
+        var exe = t.Pe(@"Thief Gold\thief.exe");
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+        var link = shell.CreateShortcut(t["a.lnk"]);
+        (link.TargetPath, link.Arguments) = (client, $"/command=runGame /gameId=1 /path=\"{t["Thief Gold"]}\"");
+        link.Save();
+        await main.Games.DropAsync([t["a.lnk"]]);
+        Assert.Equal(exe, Assert.Single(main.Games.Games).Exe, ignoreCase: true);
     });
 
     [Fact]

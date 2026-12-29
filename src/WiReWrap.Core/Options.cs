@@ -226,10 +226,11 @@ public sealed class OptionFile
         Kind = kind;
         Path = path;
         _headless = kind == ComponentKind.Real;
-        var (ignoreCase, encoding) = kind == ComponentKind.OpenAlSoft ? (false, IniFile.Utf8) : (true, IniFile.Ansi);
-        _ini = File.Exists(path) ? IniFile.Load(path, ignoreCase, encoding)
+        // (only OpenAL Soft knows comments behind a value)
+        var (ignoreCase, encoding, comment) = kind == ComponentKind.OpenAlSoft ? (false, IniFile.Utf8, '#') : (true, IniFile.Ansi, (char?)null);
+        _ini = File.Exists(path) ? IniFile.Load(path, ignoreCase, encoding, comment)
             : kind == ComponentKind.DxWnd ? IniFile.Parse(DxWndOptions.Template, ignoreCase, encoding)
-            : IniFile.Load(template ?? path, ignoreCase, encoding);
+            : IniFile.Load(template ?? path, ignoreCase, encoding, comment);
     }
 
     public static IReadOnlyList<Option> OptionsOf(ComponentKind kind) => kind switch
@@ -286,6 +287,8 @@ public sealed class OptionFile
     {
         if (value is not null && _headless && IniFile.Ansi.GetString(IniFile.Ansi.GetBytes(value)) != value)
             throw new UserException(Texts.F("{0}: This path contains characters that reAL cannot read.", Texts.T(o.Title)));
+        if (value?.Contains('#') == true && Kind == ComponentKind.OpenAlSoft)
+            throw new UserException(Texts.F("{0}: OpenAL Soft cannot read a value with “#”, since a comment begins there.", Texts.T(o.Title)));
         if (o.Bit != 0)
         {
             SetBit(o.Section, o.Key, o.Bit, (value ?? o.Default) == "true");

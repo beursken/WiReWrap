@@ -124,6 +124,7 @@ public sealed class GamesViewModel : ObservableObject
     {
         var s = _main.Settings;
         string[] extra = [.. s.ExtraFolders], manual = [.. s.ManualGames];
+        var fixes = s.Fixes;
         var chosen = new Dictionary<string, string>(s.ChosenExe, s.ChosenExe.Comparer);
         var known = Games.ToList();
         var (progress, stop) = (Job.Reporter, Job.Stop);
@@ -145,7 +146,7 @@ public sealed class GamesViewModel : ObservableObject
             foreach (var exe in manual.Where(File.Exists))
                 if (list.Find(g => Covers(chosen.GetValueOrDefault(g.Folder) ?? g.Exe, g.Executables, exe)) is not { } same) list.Add(_scanner.Value.FromExe(exe));
                 // (what is set up for that program has to stay in view)
-                else chosen.TryAdd(same.Folder, exe);
+                else if (!chosen.TryAdd(same.Folder, exe) && !exe.Equals(chosen[same.Folder], StringComparison.OrdinalIgnoreCase) && HasOwn(exe, fixes)) list.Add(_scanner.Value.FromExe(exe));
             return list.AsParallel().AsOrdered().WithCancellation(stop)
                 .Select(g => known.FirstOrDefault(k => k.IsFor(g)) ?? Make(g)).OfType<GameViewModel>().ToList();
         }, stop);
@@ -164,6 +165,25 @@ public sealed class GamesViewModel : ObservableObject
     /// <summary>Whether an entry stands for this program as well: it can be chosen there and lies in the same folder.</summary>
     private static bool Covers(string chosen, IReadOnlyList<string> executables, string exe) => exe.Equals(chosen, StringComparison.OrdinalIgnoreCase)
         || executables.Contains(exe, StringComparer.OrdinalIgnoreCase) && string.Equals(Path.GetDirectoryName(exe), Path.GetDirectoryName(chosen), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether something is set up for this very program, and not for all in its folder.</summary>
+    private static bool HasOwn(string exe, IReadOnlyList<AppliedFix> fixes) =>
+        fixes.Any(f => f.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)) || (Installer.GetState(exe).Engines & Engines.Marks) != 0;
+
+    /// <summary>What is set up for a program gets an entry of its own when another one is chosen, or nobody could restore it.</summary>
+    internal async Task KeepAsync(string exe)
+    {
+        if (!IsManual(exe)) _main.Settings.ManualGames.Add(exe);
+        _main.SaveSettings();
+        if (Games.Any(g => g.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase))) return;
+        Games.Add(await Task.Run(() => new GameViewModel(_main, _scanner.Value.FromExe(exe), null)));
+    }
+
+    /// <summary>The other way round: an entry that was kept goes when its program is chosen in the game's own again.</summary>
+    internal void DropDouble(GameViewModel game)
+    {
+        if (Games.FirstOrDefault(g => g != game && g.IsManual && g.Job.IsIdle && g.Exe.Equals(game.Exe, StringComparison.OrdinalIgnoreCase)) is { } same) Games.Remove(same);
+    }
 
     private bool IsManual(string exe) => _main.Settings.ManualGames.Contains(exe, StringComparer.OrdinalIgnoreCase);
 
@@ -243,14 +263,16 @@ public sealed class GamesViewModel : ObservableObject
         _main.PageIndex = (int)Page.Games;
         var (programs, folders, others) = await Task.Run(() =>
         {
-            var targets = files.Select(f => (File: f, Target: Shortcut.TargetOf(f) ?? f)).ToList();
+            var targets = files.Select(f => Shortcut.TargetOf(f) is var (target, isOfStore) ? (File: f, Target: target ?? f, IsOfStore: isOfStore) : default).ToList();
             static bool IsProgram(string file) => File.Exists(file) && Path.GetExtension(file).Equals(".exe", StringComparison.OrdinalIgnoreCase);
-            return (targets.Where(t => IsProgram(t.Target)).Select(t => t.Target).ToList(),
+            return (targets.Where(t => IsProgram(t.Target)).Select(t => (t.Target, t.IsOfStore)).ToList(),
                 targets.Where(t => Directory.Exists(t.Target)).Select(t => t.Target).ToList(),
                 targets.Where(t => !Directory.Exists(t.Target) && !IsProgram(t.Target)).Select(t => Path.GetFileName(t.File)).ToList());
         });
         if (others.Count > 0) _main.Tell(Texts.F("Neither a program nor a folder: {0}. Please drag the program file of the game, a shortcut to it or its folder here.", string.Join(", ", others)), true);
-        foreach (var exe in programs) await AddAsync(exe);
+        foreach (var (exe, isOfStore) in programs)
+            // (a store's shortcut means the game, whichever of its programs is chosen here)
+            await AddAsync(isOfStore && Games.FirstOrDefault(g => g.Executables.Contains(exe, StringComparer.OrdinalIgnoreCase)) is { } g ? g.Exe : exe);
         if (folders.Count > 0) await SearchFoldersAsync(folders);
     }
 

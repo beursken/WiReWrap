@@ -236,7 +236,35 @@ public class PlaceTests
         var link = shell.CreateShortcut(t["a.lnk"]);
         link.TargetPath = exe;
         link.Save();
-        Assert.Equal(exe, Shortcut.TargetOf(t["a.lnk"]), ignoreCase: true);
-        Assert.Equal(exe, Shortcut.TargetOf(exe));
+        Assert.Equal(exe, Shortcut.TargetOf(t["a.lnk"]).Target, ignoreCase: true);
+        Assert.Equal((exe, false), Shortcut.TargetOf(exe));
+    }
+
+    [Theory]
+    [InlineData("steam://rungameid/211600", true)]
+    [InlineData("steam://rungameid/2116", false)]
+    [InlineData("https://example.org/211600", false)]
+    public void AShortcutOfSteamLeadsToItsGame(string url, bool isFound)
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"steamapps\common\Thief Gold\thief.exe");
+        File.WriteAllText(t[@"steamapps\appmanifest_211600.acf"], "\"AppState\"\n{\n\"name\"  \"Thief Gold\"\n\"installdir\"  \"Thief Gold\"\n}");
+        File.WriteAllText(t["a.url"], $"[InternetShortcut]\r\nURL={url}\r\n");
+        Assert.Equal(isFound ? exe : null, Shortcut.TargetOf(t["a.url"], () => [t["steamapps"]]).Target);
+    }
+
+    [Fact]
+    public void ACommentBehindAValueOfOpenAlSoftIsNoPartOfIt()
+    {
+        using var t = new TempDir();
+        File.WriteAllText(t["alsoft.ini"], "[general]\r\nchannels = stereo # my headset\r\nperiods = 4 # more\r\n");
+        var file = new OptionFile(ComponentKind.OpenAlSoft, t["alsoft.ini"]);
+        var (channels, periods) = (AlsoftOptions.All.First(o => o.Key == "channels"), AlsoftOptions.All.First(o => o.Key == "periods"));
+        Assert.Equal(("stereo", "4"), (file.Get(channels), file.Get(periods)));
+        file.Set(channels, "quad");
+        file.Set(periods, null);
+        Assert.Throws<UserException>(() => file.Set(AlsoftOptions.All.First(o => o.Key == "hrtf-paths"), @"C:\a#b"));
+        file.Save();
+        Assert.Equal("[general]\r\nchannels=quad # my headset\r\n# more\r\n", File.ReadAllText(t["alsoft.ini"]));
     }
 }
