@@ -23,7 +23,7 @@ public static class ErrorLog
         {
             lock (Writing)
             {
-                // (what happens again every other second stands here once a minute)
+                // (what happens again and again stands here once a minute)
                 var file = FileOf(paths);
                 if (_last.Text == file + text && DateTime.Now - _last.At < TimeSpan.FromMinutes(1)) return;
                 _last = (file + text, DateTime.Now);

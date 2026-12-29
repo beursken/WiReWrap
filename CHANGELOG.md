@@ -37,7 +37,7 @@ First version.
 - A package without a checksum on GitHub is downloaded only after asking
 - “Restore all” brings back the original files and settings in every game that is set up, and turns off what was set for all of Windows
 - Takes a redirection of DirectSound over COM back if its file is gone
-- Asks before unsaved settings are lost, and before a game that is still set up is taken off the list
+- Asks before unsaved settings are lost, keeps them in view if they cannot be saved, and asks before a game that is still set up is taken off the list
 - Folders of your own that are searched are shown and can be removed again
 - Programs, shortcuts and folders can be dragged into the window
 - The page of a game has three parts: setting it up, its settings, and its logs with what the last run has shown

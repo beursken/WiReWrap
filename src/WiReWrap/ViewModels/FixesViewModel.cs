@@ -123,7 +123,7 @@ public sealed class FixesViewModel : ObservableObject
                 _main.Settings.Fixes = [.. _main.Settings.Fixes.Except(stale)];
                 _main.SaveSettings();
             }
-            // (looked at every other second: rows made anew would lose the keyboard focus and what is being clicked)
+            // (looked at often: rows made anew would lose the keyboard focus and what is being clicked)
             var found = all.Zip(looks, (f, l) => (f, l, IsOwn: own.Contains(f), Applied: applied.FirstOrDefault(a => a.Fix.IsSamePlace(f) && a.Fix.Value == f.Value))).ToList();
             if (found.SequenceEqual(_found)) return;
             _found = found;

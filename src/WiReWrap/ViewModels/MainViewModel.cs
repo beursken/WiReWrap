@@ -85,6 +85,8 @@ public sealed class MainViewModel : ObservableObject
             DropMessage();
             if (CurrentPage == Profiles) Profiles.Refresh();
             RaiseAll(nameof(CurrentPage), nameof(ShownPage));
+            // (its settings may have been changed on another page)
+            Games.LookAgain();
         }
     }
 

@@ -43,9 +43,9 @@ public sealed class GamesViewModel : ObservableObject
         InstallAll = new Command(() => InstallAllAsync().Go(), () => Job.IsIdle && Pending.Any());
         RemoveAll = new Command(() => RemoveAllAsync().Go(), () => Job.IsIdle);
         RemoveFolder = new Command(p => RemoveFolderAsync((string)p!).Go(), () => Job.IsIdle);
-        // (a running game writes its log while this window is open)
+        // (what comes of a start shows by itself; later on, the disk is left to the game until the user is back)
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        timer.Tick += (_, _) => LookAgain();
+        timer.Tick += (_, _) => { if (Selected is { IsJustStarted: true }) LookAgain(); };
         timer.Start();
     }
 
@@ -55,11 +55,11 @@ public sealed class GamesViewModel : ObservableObject
         if (Selected is { Job.IsIdle: true } g && !_main.IsWriting) g.RefreshAsync().Go();
     }
 
-    private async void LookAgain()
+    internal async void LookAgain()
     {
         if (_main.ShownPage != Page.Games || Selected is not { IsLooking: false } g || System.Windows.Application.Current.MainWindow is { WindowState: System.Windows.WindowState.Minimized }) return;
         try { await g.LookAsync(); }
-        // (nobody has asked for it, and it comes again in two seconds)
+        // (nobody has asked for it, and there will be other occasions)
         catch (Exception e) { ErrorLog.Note(e, "Looking at " + g.Title); }
     }
 
@@ -143,7 +143,9 @@ public sealed class GamesViewModel : ObservableObject
         {
             var list = _scanner.Value.Scan(extra, progress, stop).ToList();
             foreach (var exe in manual.Where(File.Exists))
-                if (!list.Any(g => g.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase))) list.Add(_scanner.Value.FromExe(exe));
+                if (list.Find(g => Covers(chosen.GetValueOrDefault(g.Folder) ?? g.Exe, g.Executables, exe)) is not { } same) list.Add(_scanner.Value.FromExe(exe));
+                // (what is set up for that program has to stay in view)
+                else chosen.TryAdd(same.Folder, exe);
             return list.AsParallel().AsOrdered().WithCancellation(stop)
                 .Select(g => known.FirstOrDefault(k => k.IsFor(g)) ?? Make(g)).OfType<GameViewModel>().ToList();
         }, stop);
@@ -158,6 +160,10 @@ public sealed class GamesViewModel : ObservableObject
         Update();
         if (!failed.IsEmpty) _main.Tell(Texts.T("These games could not be examined:") + "\n" + string.Join("\n", failed), true);
     }, canCancel: true);
+
+    /// <summary>Whether an entry stands for this program as well: it can be chosen there and lies in the same folder.</summary>
+    private static bool Covers(string chosen, IReadOnlyList<string> executables, string exe) => exe.Equals(chosen, StringComparison.OrdinalIgnoreCase)
+        || executables.Contains(exe, StringComparer.OrdinalIgnoreCase) && string.Equals(Path.GetDirectoryName(exe), Path.GetDirectoryName(chosen), StringComparison.OrdinalIgnoreCase);
 
     private bool IsManual(string exe) => _main.Settings.ManualGames.Contains(exe, StringComparer.OrdinalIgnoreCase);
 
@@ -190,7 +196,7 @@ public sealed class GamesViewModel : ObservableObject
 
     public async Task AddAsync(string exe)
     {
-        var g = Games.FirstOrDefault(x => x.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase));
+        var g = Games.FirstOrDefault(x => x.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)) ?? Games.FirstOrDefault(x => Covers(x.Exe, x.Executables, exe));
         if (g is null)
         {
             if (!await Job.RunAsync(Texts.F("Examining {0} …", Path.GetFileName(exe)), async () => g = await Task.Run(() => new GameViewModel(_main, _scanner.Value.FromExe(exe), null)))) return;
@@ -198,6 +204,7 @@ public sealed class GamesViewModel : ObservableObject
             _main.Settings.ManualGames.Add(exe);
             _main.SaveSettings();
         }
+        else if (g.Job.IsIdle) g.Exe = g.Executables.First(x => x.Equals(exe, StringComparison.OrdinalIgnoreCase));
         if (!View.Contains(g)) Filter = "";
         Selected = g;
         Update();
@@ -263,7 +270,7 @@ public sealed class GamesViewModel : ObservableObject
         _main.Settings.ManualGames.RemoveAll(x => x.Equals(g.Exe, StringComparison.OrdinalIgnoreCase));
         _main.SaveSettings();
         Games.Remove(g);
-        Selected = Games.FirstOrDefault();
+        Selected = View.Cast<GameViewModel>().FirstOrDefault();
         Update();
     }
 

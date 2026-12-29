@@ -84,7 +84,7 @@ public class UiTests(Ui ui)
         var note = Ui.All<TextBox>(window).Single(b => b.IsVisible && b.AcceptsReturn && !b.IsReadOnly);
         note.Text = "half a no";
 
-        // (the program looks at the game every other second)
+        // (the program looks at the game after its start and when the user comes back)
         var row = game.Fixes.Rows[0];
         await game.LookAsync();
         Assert.Same(row, game.Fixes.Rows[0]);
@@ -376,6 +376,104 @@ public class UiTests(Ui ui)
         main.AskOrBack = _ => answer;
         await DoAsync(game, game.Forget);
         Assert.Equal((games, isSetUp), (main.Games.Games.Count, File.Exists(t[@"Game\WiReWrap.json"])));
+    });
+
+    [Fact]
+    public Task AGameIsLookedAtWhenItsPageComesBack() => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, file) = await AddGameAsync(main, t);
+        await game.LookAsync();
+        Assert.False(game.HasEaxSwitch);
+        File.WriteAllText(file, "[ALAudio.ALAudioSubsystem]\r\nUseEAX=True\r\n");
+        // (the timer comes every two seconds)
+        await Task.Delay(2500);
+        Assert.False(game.HasEaxSwitch);
+        main.ShownPage = Page.Real;
+        main.ShownPage = Page.Games;
+        for (var i = 0; !game.HasEaxSwitch && i < 200; i++) await Task.Delay(10);
+        Assert.True(game.EaxOn);
+    });
+
+    [Fact]
+    public Task AGameIsLookedAtAgainAfterItsStart() => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, file) = await AddGameAsync(main, t);
+        // (a program that ends at once)
+        File.Copy(Path.Combine(Environment.SystemDirectory, "where.exe"), game.Exe, true);
+        await DoAsync(game, game.Start);
+        File.WriteAllText(file, "[ALAudio.ALAudioSubsystem]\r\nUseEAX=True\r\n");
+        for (var i = 0; !game.HasEaxSwitch && i < 500; i++) await Task.Delay(10);
+        Assert.True(game.HasEaxSwitch);
+    });
+
+    [Fact]
+    public Task SettingsThatCannotBeSavedStayInView() => ui.RunAsync(async (main, window, t) =>
+    {
+        await AddGameAsync(main, t);
+        main.ShownPage = Page.Real;
+        await main.Real.Loading;
+        await Ui.ShownAsync();
+        var box = Ui.All<ComboBox>(window).Single(b => b.ItemsSource == main.Real.Scopes);
+        var (all, one) = (main.Real.Scopes[0], main.Real.Scopes[1]);
+        var flag = main.Real.Options.First(o => o.Option.Type == OptionType.Bool);
+        var number = main.Real.Options.First(o => o.Option.Type == OptionType.Number);
+        flag.IsOn = !flag.IsOn;
+        number.Text = "abc";
+        box.SelectedItem = one;
+        await Ui.ShownAsync();
+        Assert.Equal((all, all, true, true), (main.Real.Scope, box.SelectedItem, flag.IsSet, main.IsError));
+        Assert.Contains(number.Title, main.Message);
+        main.CloseMessage.Execute(null);
+
+        number.Reset.Execute(null);
+        box.SelectedItem = one;
+        for (var i = 0; main.Real.Scope != one && i < 200; i++) await Task.Delay(10);
+        await main.Real.Loading;
+        Assert.Equal((one, false), (box.SelectedItem, main.Real.IsDirty));
+        Assert.NotNull(OptionFile.Global(ComponentKind.Real, main.Paths).Get(flag.Option));
+    });
+
+    [Fact]
+    public Task AnotherProgramOfAGameIsChosenInItsEntry() => ui.RunAsync(async (main, window, t) =>
+    {
+        string first = t.Pe(@"G\one.exe"), second = t.Pe(@"G\two.exe"), below = t.Pe(@"G\Other\three.exe");
+        main.Games.Games.Add(new GameViewModel(main, new FoundGame("Game", Path.GetDirectoryName(first)!, first, [first, second, below], "Steam", null), null));
+        await main.Games.AddAsync(second.ToUpperInvariant());
+        var game = Assert.Single(main.Games.Games);
+        while (game.Job.IsRunning) await Task.Delay(10);
+        Assert.Equal((second, game), (game.Exe, main.Games.Selected));
+        Assert.Empty(main.Settings.ManualGames);
+        // (that may be a game of its own)
+        await main.Games.AddAsync(below);
+        Assert.Equal(2, main.Games.Games.Count);
+    });
+
+    [Fact]
+    public Task ProgramsInOneFolderShowTheSameState() => ui.RunAsync(async (main, window, t) =>
+    {
+        var dir = Path.Combine(main.Paths.ComponentsDir, "reAL", "3.2.2");
+        t.Pe("r.dll", text: "reAL_winmm_bind reAL-version:3.2.2\0");
+        Directory.CreateDirectory(dir);
+        File.Copy(t["r.dll"], Path.Combine(dir, "dsound.dll"));
+        File.WriteAllText(Path.Combine(dir, "release.json"), System.Text.Json.JsonSerializer.Serialize(new Release("3.2.2", "a.zip", "", null, default, "", "")));
+        await main.Games.AddAsync(t.Pe(@"G\one.exe"));
+        await main.Games.AddAsync(t.Pe(@"G\two.exe"));
+        var (one, two) = (main.Games.Games[0], main.Games.Games[1]);
+        await DoAsync(one, one.Apply);
+        Assert.Equal((true, true), (one.IsInstalled, two.IsInstalled));
+        await DoAsync(two, two.Remove);
+        Assert.Equal((false, false), (one.IsInstalled, two.IsInstalled));
+    });
+
+    [Fact]
+    public Task AfterAGameIsTakenOffTheListOneInViewIsShown() => ui.RunAsync(async (main, window, t) =>
+    {
+        foreach (var name in new[] { "zeta", "alpha1", "alpha2" }) await main.Games.AddAsync(t.Pe($@"{name}\{name}.exe"));
+        main.Games.Filter = "alpha";
+        main.Games.Selected = main.Games.Games[1];
+        await main.Games.ForgetAsync(main.Games.Selected);
+        await Ui.ShownAsync();
+        Assert.Equal("alpha2", main.Games.Selected?.Title);
     });
 
     [Fact]

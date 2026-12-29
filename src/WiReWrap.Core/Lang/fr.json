@@ -844,6 +844,7 @@
   "{0} reports an error ({1}).": "{0} signale une erreur ({1}).",
   "{0} setting": "{0} réglage du jeu",
   "{0} settings": "{0} réglages du jeu",
+  "{0} still shows the settings for “{1}”, because they could not be saved: {2}: {3}": "{0} affiche toujours les paramètres pour « {1} », car ils n’ont pas pu être enregistrés : {2} : {3}",
   "{0} was changed and is not installed.": "{0} a été modifié et ne sera pas installé.",
   "{0} was loaded, but the game has not opened any sound ({1:g}).": "{0} a été chargé, mais le jeu n’a ouvert aucun son ({1:g}).",
   "{0} was not downloaded.": "{0} n’a pas été téléchargé.",

@@ -310,4 +310,23 @@ public class ComponentTests
     [InlineData("3.2", "3.2.1", -1)]
     [InlineData("r700", "r99", 1)]
     public void ComparesVersionsByNumber(string a, string b, int expected) => Assert.Equal(expected, VersionComparer.Instance.Compare(a, b));
+
+    [Fact]
+    public void AReadOnlySettingsFileIsWrittenAndStaysReadOnly()
+    {
+        using var t = new TempDir();
+        t.Pe("game.exe");
+        var file = t["reAL.ini"];
+        File.WriteAllText(file, "hrtf=off\r\n");
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+        try
+        {
+            var options = new OptionFile(ComponentKind.Real, file);
+            options.Set(RealOptions.All.First(o => o.Key == "hrtf"), "builtin");
+            options.Save();
+            Assert.Equal("hrtf=builtin\r\n", File.ReadAllText(file));
+            Assert.True(new FileInfo(file).IsReadOnly);
+        }
+        finally { File.SetAttributes(file, FileAttributes.Normal); }
+    }
 }

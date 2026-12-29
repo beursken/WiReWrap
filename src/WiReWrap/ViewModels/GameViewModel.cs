@@ -89,6 +89,8 @@ public sealed class GameViewModel : ObservableObject
     // ---------------------------------------------------------------- what the game's files say: EAX switch and last run
 
     private DateTime? _started;
+    /// <summary>Whether it was started from here less than a minute ago. By then its sound is mostly open, or there is no log to wait for.</summary>
+    internal bool IsJustStarted => DateTime.Now - _started < TimeSpan.FromMinutes(1);
     private int _look, _looking;
     public bool IsLooking => _looking > 0;
     private IReadOnlyList<CheckLine> _checks = [];
@@ -179,7 +181,7 @@ public sealed class GameViewModel : ObservableObject
 
     private SoundCheck? ReadLog(ComponentKind kind, string? file)
     {
-        // (a log that nobody writes any more need not be read again every other second)
+        // (a log that nobody writes any more need not be read again)
         if (file is null) return null;
         if (_read is { } r && r.File == file && r.Check is { } c && c.When == File.GetLastWriteTime(file) && DateTime.Now - c.When > TimeSpan.FromMinutes(1)) return c;
         var check = SoundLog.Read(kind, file);
@@ -573,6 +575,8 @@ public sealed class GameViewModel : ObservableObject
             _main.SaveSettings();
             // (what the user has ticked stays for another try)
             await RefreshAsync(resetChoice: isDone);
+            // (another program in the same folder uses the same files)
+            await Task.WhenAll(_main.Games.Games.Where(g => g != this && g.Job.IsIdle && g.Folder.Equals(Folder, StringComparison.OrdinalIgnoreCase)).Select(g => g.RefreshAsync()));
         }
     }
 

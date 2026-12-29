@@ -135,8 +135,14 @@ public static class Elevation
             foreach (var e in job.Edits) e.Write();
             foreach (var (path, content) in job.Settings)
             {
+                var isLocked = new FileInfo(path) is { Exists: true, IsReadOnly: true };
+                if (isLocked) Installer.Unlock(path);
                 if (content.Length == 0) File.Delete(path);
-                else File.WriteAllBytes(path, content);
+                else
+                {
+                    File.WriteAllBytes(path, content);
+                    if (isLocked) File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
+                }
             }
         });
     });

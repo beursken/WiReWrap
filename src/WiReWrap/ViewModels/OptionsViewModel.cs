@@ -92,11 +92,26 @@ public sealed class OptionsViewModel : ObservableObject
         get => _scope;
         set
         {
-            if (value is null || value == _scope) return;
-            if (IsDirty) SaveAsync().Go();
-            Set(ref _scope, value);
-            Load();
+            if (value is not null && value != _scope) ShowAsync(value).Go();
         }
+    }
+
+    /// <summary>What was changed is saved first. If that fails, it stays in view, or it would be lost.</summary>
+    private async Task ShowAsync(Scope scope)
+    {
+        if (IsDirty && !await SaveAsync())
+        {
+            if (Options.FirstOrDefault(o => o.HasError) is { } wrong)
+                _main.Tell(Texts.F("{0} still shows the settings for “{1}”, because they could not be saved: {2}: {3}", Title, Scope?.Label, wrong.Title, wrong.Error), true);
+            // (a list that has just been clicked does not look again by itself)
+            await System.Windows.Threading.Dispatcher.Yield();
+            Raise(nameof(Scope));
+            return;
+        }
+        // (meanwhile the game may have been taken off the list)
+        if (!Scopes.Contains(scope)) return;
+        Set(ref _scope, scope, nameof(Scope));
+        Load();
     }
 
     public void Show(GameViewModel g) => Scope = Scopes.FirstOrDefault(s => s.Game == g) ?? Scopes.FirstOrDefault();
