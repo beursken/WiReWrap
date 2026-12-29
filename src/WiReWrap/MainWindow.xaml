@@ -97,7 +97,7 @@
         <!-- the content lies on a layer of its own above the background, which is Mica on Windows 11 -->
         <Border Grid.Column="1" Grid.RowSpan="2" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0" />
 
-        <ContentControl Grid.Column="1" Grid.Row="1" Content="{Binding CurrentPage}" l:Motion.EnterOn="{Binding CurrentPage}" Focusable="False" Margin="24,16,24,16" />
+        <ContentControl x:Name="PageHost" Grid.Column="1" Grid.Row="1" Content="{Binding CurrentPage}" l:Motion.EnterOn="{Binding CurrentPage}" Focusable="False" Margin="24,16,24,16" />
 
         <!-- (at the top, where reading begins; a long list of trouble must not push the page out of the window) -->
         <ScrollViewer Grid.Column="1" l:Motion.FadeOn="{Binding Message}" MaxHeight="{l:Fit 220}" Margin="24,16,24,0" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">

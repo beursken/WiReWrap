@@ -20,6 +20,7 @@ First version.
 - Downloads a project, in its current version, only once it is set up for a game; nothing is bundled
 - Uses packages or unpacked folders of the projects that you already have, after comparing them with the project's checksums
 - Update check once a day for the projects in use and for WiReWrap itself, which can replace and restart itself
+- Changes a game as a whole or not at all: if a file is in the way, all that was done so far is taken back, and what was ticked stays
 - Notices when an update or a repair of a game, or a virus scanner, has replaced or removed its files, and offers to set the game up again
 - Offers to undo the last change if a game ends right after its start
 - Report for bug reports, without folders, user name or computer name
@@ -49,4 +50,5 @@ First version.
 - Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`)
 - Runs once at a time; keeps only the newest version of each project
 - Explains errors in plain words and notes them in a file of its own, which goes into the report
+- The window comes back where it was; Ctrl+F leads to the filter, F5 searches for games or updates again
 - English, German, French and Spanish

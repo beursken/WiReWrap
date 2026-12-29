@@ -137,7 +137,22 @@ public static class Installer
     /// <summary>Whether the DLL of the game under this name, in its place or set aside, is a mod loader.</summary>
     private static bool HasLoader(string path, string backup) => ModLoader.Is(path) || ModLoader.Is(path + backup);
 
-    public static void Apply(InstallRequest request)
+    /// <summary>Brings the folder of the game to the wanted state. If that fails, it is as it was before.</summary>
+    public static void Apply(InstallRequest request) => Rollback.Guard(Touched(request), [], () => ApplySteps(request));
+
+    /// <summary>All files that <see cref="ApplySteps"/> may change, make or take away.</summary>
+    internal static IEnumerable<string> Touched(InstallRequest request)
+    {
+        var dir = Path.GetDirectoryName(Path.GetFullPath(request.Exe))!;
+        var names = Core.Wrappers.FileNames.Concat(["dsound.dll", "winmm.dll", "OpenAL32.dll", "DefOpenAL32.dll"]).ToList();
+        names.AddRange(names.Where(ModLoader.CanCarry).Select(ModLoader.HookedName).ToList());
+        var files = names.Select(n => Path.Combine(dir, n)).Append(Gothic.AutorunDsound(dir)).SelectMany(f => new[] { f, f + RealBackup, f + AlBackup })
+            .Concat(new[] { ManifestName, "Xidi.ini", Gothic.PreLoad, Gothic.SystemPack }.Select(n => Path.Combine(dir, n)));
+        return request.Marks != 0 || ReadManifest(dir)?.ContainsKey(Path.GetFileName(request.Exe)) == true ? files.Append(request.Exe) : files;
+    }
+
+    /// <summary>The same without the way back, for a caller who has one of its own.</summary>
+    internal static void ApplySteps(InstallRequest request)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(request.Exe))!;
         if (!Directory.Exists(dir)) throw new UserException(Texts.F("The folder {0} does not exist.", dir));
@@ -309,7 +324,7 @@ public static class Installer
     }
 
     /// <summary>Writes only the few bytes that differ, in place: the file keeps its rights, and there is no moment in which half of it is missing.</summary>
-    private static void Overwrite(string path, byte[] before, byte[] after)
+    internal static void Overwrite(string path, byte[] before, byte[] after)
     {
         var from = before.AsSpan().CommonPrefixLength(after);
         var to = after.Length;
@@ -405,13 +420,21 @@ public static class Installer
     internal static void WriteWhole(string file, string text)
     {
         var temp = file + ".new";
-        using (var s = new FileStream(temp, FileMode.Create, FileAccess.Write))
+        try
         {
-            s.Write(Encoding.UTF8.GetBytes(text));
-            // (else the new name may reach the disk before what is in the file)
-            s.Flush(true);
+            using (var s = new FileStream(temp, FileMode.Create, FileAccess.Write))
+            {
+                s.Write(Encoding.UTF8.GetBytes(text));
+                // (else the new name may reach the disk before what is in the file)
+                s.Flush(true);
+            }
+            File.Move(temp, file, true);
         }
-        File.Move(temp, file, true);
+        catch
+        {
+            ErrorLog.TryDelete(temp);
+            throw;
+        }
     }
 
     // (games copied off a CD are often read-only)

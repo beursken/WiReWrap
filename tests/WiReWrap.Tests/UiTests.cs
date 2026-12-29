@@ -174,6 +174,118 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task WhatIsTickedStaysAfterAFailedAttempt() => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, file) = await AddGameAsync(main, t);
+        await game.Fixes.PutAsync(null, Ini("x", "5"));
+        (game.UseOneCore, game.UseLargeAddress) = (true, true);
+        using (new FileStream(game.Exe, FileMode.Open, FileAccess.Read, FileShare.Read)) await DoAsync(game, game.Apply);
+        Assert.True(main.IsError);
+        main.CloseMessage.Execute(null);
+        Assert.Equal((false, true, true, false), (game.IsInstalled, game.UseOneCore, game.UseLargeAddress, game.UseReal));
+        Assert.True(game.Fixes.Rows.Single().IsOn);
+        Assert.Equal(Before, File.ReadAllText(file));
+
+        await DoAsync(game, game.Apply);
+        Assert.True(game.IsInstalled);
+        Assert.Contains("x=5", File.ReadAllText(file));
+    });
+
+    [Fact]
+    public Task TheFilterHidesTheSelectedGameOnlyForAWhile() => ui.RunAsync(async (main, window, t) =>
+    {
+        var games = main.Games;
+        await games.AddAsync(t.Pe(@"One\one.exe"));
+        await games.AddAsync(t.Pe(@"Two\two.exe"));
+        var two = games.Selected;
+        bool SaysSo() => Ui.All<TextBlock>(window).Any(b => b.IsVisible && b.Text == "No game matches the filter.");
+        async Task FilterAsync(string text)
+        {
+            games.Filter = text;
+            await Ui.ShownAsync();
+        }
+
+        await FilterAsync("one");
+        Assert.Null(games.Selected);
+        Assert.False(SaysSo());
+        await FilterAsync("none like it");
+        Assert.True(SaysSo());
+        await FilterAsync("");
+        Assert.Same(two, games.Selected);
+        Assert.False(SaysSo());
+
+        // a game that is added is shown, whatever the filter says
+        await FilterAsync("one");
+        await games.AddAsync(t.Pe(@"Three\three.exe"));
+        await Ui.ShownAsync();
+        Assert.Equal(("", "three"), (games.Filter, games.Selected?.Title));
+    });
+
+    [Fact]
+    public Task ANoteIsKeptWhenAGameComesIn() => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, _) = await AddGameAsync(main, t);
+        main.Games.Part = GamePart.Settings;
+        await Ui.ShownAsync();
+        Ui.All<TextBox>(window).Single(b => b.IsVisible && b.AcceptsReturn).Text = "a note";
+        await main.Games.AddAsync(t.Pe(@"Other\other.exe"));
+        await Ui.ShownAsync();
+        Assert.Equal(("a note", ""), (game.Fixes.Note, main.Games.Selected!.Fixes.Note));
+        Assert.NotSame(game, main.Games.Selected);
+    });
+
+    [Fact]
+    public Task AProgramThatIsNoneIsNamed() => ui.RunAsync(async (main, window, t) =>
+    {
+        // (only its header is there)
+        var (game, _) = await AddGameAsync(main, t);
+        await DoAsync(game, game.Start);
+        Assert.Contains("game.exe", main.Message);
+        Assert.DoesNotContain("%1", main.Message);
+        main.CloseMessage.Execute(null);
+    });
+
+    [Fact]
+    public Task TheWindowComesBackWhereItWas() => ui.RunAsync(async (main, window, t) =>
+    {
+        (window.Width, window.Height) = (1000, 640);
+        await Ui.ShownAsync();
+        window.Close();
+        await main.WriteAsync(() => { });
+        await Ui.ShownAsync();
+        var place = AppSettings.Load(main.Paths).Window;
+        Assert.NotNull(place);
+        Assert.Equal(main.Settings.Window, place);
+
+        main.Settings.Window = new WindowPlace(100, 80, 1200, 780, false);
+        var again = new MainWindow { DataContext = main };
+        try
+        {
+            new System.Windows.Interop.WindowInteropHelper(again).EnsureHandle();
+            Assert.Equal(main.Settings.Window, Placement.Of(again));
+            // no screen is there
+            Placement.Set(again, new WindowPlace(90000, 90000, 91000, 90700, false));
+            Assert.True(Placement.Of(again)!.Left < 90000);
+        }
+        finally { again.Close(); }
+    });
+
+    [Fact]
+    public Task KeysLeadToTheFilterAndOutOfIt() => ui.RunAsync(async (main, window, t) =>
+    {
+        await AddGameAsync(main, t);
+        main.Games.Filter = "game";
+        await Ui.ShownAsync();
+        var box = Ui.All<TextBox>(window).Single(b => b.Name == "FilterBox");
+        box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        Assert.Equal("", main.Games.Filter);
+        box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, Key.F5) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        Assert.True(main.Games.Job.IsRunning);
+        main.Games.Job.Cancel();
+        while (main.Games.Job.IsRunning) await Task.Delay(10);
+    });
+
+    [Fact]
     public Task TroubleStaysInViewUntilItIsClosed() => ui.RunAsync((main, window, t) =>
     {
         main.Tell("done");

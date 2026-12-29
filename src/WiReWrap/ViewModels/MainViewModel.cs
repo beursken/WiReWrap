@@ -145,15 +145,15 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Lets the user fill in an entry. True if it is to be kept.</summary>
     public Func<FixEditorViewModel, bool> AskFix { get; set; } = e => new FixWindow(e).ShowDialog() == true;
 
-    /// <summary>What Windows says about it. The exception's own text puts a long English sentence before that.</summary>
-    internal static string ReasonOf(Win32Exception e) => new Win32Exception(e.NativeErrorCode).Message;
+    /// <summary>What Windows says about it. The exception's own text puts a long English sentence before that. Some of its texts have a gap for the name of the file.</summary>
+    internal static string ReasonOf(Win32Exception e, string target) => new Win32Exception(e.NativeErrorCode).Message.Replace("%1", Path.GetFileName(target));
 
     /// <summary>Opens a page, file or folder. Windows can take its time for that.</summary>
     public async void Open(string target)
     {
         try { await Task.Run(() => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose()); }
         catch (Win32Exception e) when (e.NativeErrorCode == Elevation.Declined) { }
-        catch (Win32Exception e) { Fail(new UserException(Texts.F("{0} could not be opened: {1}", target, ReasonOf(e)), e), "Opening"); }
+        catch (Win32Exception e) { Fail(new UserException(Texts.F("{0} could not be opened: {1}", target, ReasonOf(e, target)), e), "Opening"); }
     }
 
     // ---------------------------------------------------------------- shared by the jobs

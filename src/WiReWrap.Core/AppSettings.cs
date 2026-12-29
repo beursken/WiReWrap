@@ -6,6 +6,9 @@ namespace WiReWrap.Core;
 /// <summary>What a project offered when it was last asked.</summary>
 public sealed record CheckedRelease(Release? Release, DateTimeOffset At);
 
+/// <summary>Where the window was, in the pixels of the screen.</summary>
+public sealed record WindowPlace(int Left, int Top, int Right, int Bottom, bool IsMaximized);
+
 /// <summary>What the program itself remembers.</summary>
 public sealed class AppSettings
 {
@@ -13,6 +16,7 @@ public sealed class AppSettings
 
     /// <summary>Null follows Windows.</summary>
     public string? Language { get; set; }
+    public WindowPlace? Window { get; set; }
     public bool CheckUpdatesOnStart { get; set; } = true;
     public List<string> ExtraFolders { get; set; } = [];
     public List<string> ManualGames { get; set; } = [];

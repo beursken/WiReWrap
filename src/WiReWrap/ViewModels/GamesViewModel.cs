@@ -62,14 +62,43 @@ public sealed class GamesViewModel : ObservableObject
     }
 
     private string _filter = "";
-    public string Filter { get => _filter; set { if (Set(ref _filter, value)) View.Refresh(); } }
+    public string Filter
+    {
+        get => _filter;
+        set
+        {
+            var last = Selected ?? _hidden;
+            if (!Set(ref _filter, value)) return;
+            View.Refresh();
+            // (the list drops a game that it no longer shows: it is chosen again as soon as it is back)
+            if (last is not null && View.Contains(last)) (Selected, _hidden) = (last, null);
+            else (Selected, _hidden) = (null, last);
+            Raise(nameof(HasNoMatch));
+        }
+    }
+    /// <summary>The game that was selected before the filter hid it.</summary>
+    private GameViewModel? _hidden;
+    public bool HasNoMatch => Games.Count > 0 && View.IsEmpty;
 
     private GamePart _part;
     /// <summary>Which part of the selected game is shown. It stays the same from game to game.</summary>
     public GamePart Part { get => _part; set => Set(ref _part, value); }
 
     private GameViewModel? _selected;
-    public GameViewModel? Selected { get => _selected; set { Set(ref _selected, value); Raise(nameof(HasSelection)); value?.LookAsync().Go(); } }
+    public GameViewModel? Selected
+    {
+        get => _selected;
+        set
+        {
+            if (value != _selected) Leaving?.Invoke();
+            if (value is not null) _hidden = null;
+            Set(ref _selected, value);
+            Raise(nameof(HasSelection));
+            value?.LookAsync().Go();
+        }
+    }
+    /// <summary>Before another game is shown: what is still being written belongs to the one shown now.</summary>
+    public event Action? Leaving;
     public bool HasSelection => Selected is not null;
 
     public string Summary => Games.Count == 0 ? "" : Texts.N(Games.Count, "{0} game found, {1} set up", "{0} games found, {1} set up", Games.Count(g => g.IsInstalled));
@@ -129,6 +158,7 @@ public sealed class GamesViewModel : ObservableObject
         View.Refresh();
         Selected = selected;
         IsEmpty = Games.Count == 0;
+        Raise(nameof(HasNoMatch));
         Raise(nameof(Summary));
         Raise(nameof(HasInstalled));
         foreach (var p in _main.OptionPages) p.RefreshScopes();
@@ -157,6 +187,7 @@ public sealed class GamesViewModel : ObservableObject
             _main.Settings.ManualGames.Add(exe);
             _main.SaveSettings();
         }
+        if (!View.Contains(g)) Filter = "";
         Selected = g;
         Update();
     }

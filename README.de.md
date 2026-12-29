@@ -5,6 +5,8 @@
 WiReWrap (**Wi**ndows **Re**tro **Wrap**per) bringt EAX und 3D-Klang in ältere PC-Spiele zurück, als freie Alternative zu Creative ALchemy. Es braucht keine
 Sound-Blaster-Karte: Die Ausgabe läuft über WASAPI und damit auch über Onboard-Chips von Realtek.
 
+![Die Liste der Spiele](docs/screenshot.de.png)
+
 WiReWrap berechnet selbst keinen Klang. Es findet die Spiele und richtet das passende Projekt ein:
 
 | Spiel | Eingerichtet wird |
@@ -67,7 +69,10 @@ Hat ein Update oder eine Reparatur des Spiels die Dateien ersetzt, oder ein Vire
 oben beim Spiel. „Erneut einrichten“ setzt sie wieder ein und sichert dabei die neuen Dateien des Spiels.
 
 „Alle wiederherstellen“ macht das für alle eingerichteten Spiele auf einmal, zum Beispiel bevor du WiReWrap löschst.
-Programmdateien, Verknüpfungen und Ordner lassen sich auch ins Fenster ziehen.
+Programmdateien, Verknüpfungen und Ordner lassen sich auch ins Fenster ziehen. Strg+F führt zum Filter, F5 sucht erneut nach Spielen
+oder unter „Updates“ nach neuen Versionen.
+
+Ein Spiel wird ganz geändert oder gar nicht: Ist eine Datei im Weg, etwa weil das Spiel noch läuft, nimmt WiReWrap zurück, was es bis dahin getan hat.
 
 Das Programm ist nicht signiert, deshalb kann Windows SmartScreen beim ersten Start warnen.
 

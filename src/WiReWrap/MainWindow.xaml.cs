@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
 using WiReWrap.ViewModels;
+using WiReWrap.Views;
 
 namespace WiReWrap;
 
@@ -19,6 +22,41 @@ public partial class MainWindow
     {
         MinWidth = Math.Min(TextScale.Current.Fit(860), SystemParameters.WorkArea.Width);
         MinHeight = Math.Min(TextScale.Current.Fit(540), SystemParameters.WorkArea.Height);
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (DataContext is MainViewModel { Settings.Window: { } place }) Placement.Set(this, place);
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (DataContext is not MainViewModel main) return;
+        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            main.ShownPage = ViewModels.Page.Games;
+            // (the page may only just be made)
+            Dispatcher.InvokeAsync(() => FindPage<GamesPage>(PageHost)?.GoToFilter(), DispatcherPriority.Loaded);
+        }
+        else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None && main.ShownPage is ViewModels.Page.Games or ViewModels.Page.Updates)
+        {
+            var command = main.ShownPage == ViewModels.Page.Games ? main.Games.Scan : main.Updates.Check;
+            if (command.CanExecute(null)) command.Execute(null);
+        }
+        else return;
+        e.Handled = true;
+    }
+
+    private static T? FindPage<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if ((child as T ?? FindPage<T>(child)) is { } page) return page;
+        }
+        return null;
     }
 
     /// <summary>Back from the settings of Windows, the text size may be another one.</summary>
@@ -47,6 +85,11 @@ public partial class MainWindow
     protected override async void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        if (!e.Cancel && DataContext is MainViewModel m && Placement.Of(this) is { } place && place != m.Settings.Window)
+        {
+            m.Settings.Window = place;
+            m.SaveSettings();
+        }
         if (e.Cancel || DataContext is not MainViewModel { IsWriting: true } main) return;
         e.Cancel = true;
         IsEnabled = false;

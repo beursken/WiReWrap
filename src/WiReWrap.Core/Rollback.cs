@@ -1,0 +1,116 @@
+using System.Security;
+
+namespace WiReWrap.Core;
+
+/// <summary>
+/// Remembers files and registry values, and brings them back if something goes wrong on the way: a game is changed as a
+/// whole or not at all.
+/// </summary>
+internal sealed class Rollback
+{
+    private sealed record Before(byte[] Data, FileAttributes Attributes, DateTime Written);
+
+    private readonly Dictionary<string, Before?> _files = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> _newFolders;
+    private readonly HashSet<string> _older;
+    private readonly List<FixEdit> _values;
+
+    private Rollback(IEnumerable<string> files, IEnumerable<FixEdit> edits)
+    {
+        var all = edits.ToList();
+        _values = [.. all.Where(e => e.IsRegistry).Select(e => e with { Value = e.Current })];
+        foreach (var f in files.Concat(all.Where(e => !e.IsRegistry).Select(e => e.Target)))
+            if (!_files.ContainsKey(f)) _files.Add(f, File.Exists(f) ? new Before(Read(f), File.GetAttributes(f), File.GetLastWriteTimeUtc(f)) : null);
+        _newFolders = [.. _files.Keys.Select(f => Path.GetDirectoryName(f)!).Distinct(StringComparer.OrdinalIgnoreCase).Where(d => !Directory.Exists(d))];
+        _older = Older();
+    }
+
+    /// <param name="files">All that the work may touch. Numbered backups beside them are found by themselves.</param>
+    /// <param name="edits">Values that it changes.</param>
+    public static void Guard(IEnumerable<string> files, IReadOnlyList<FixEdit> edits, Action work)
+    {
+        var before = new Rollback(files, edits);
+        try { work(); }
+        catch
+        {
+            before.Undo();
+            throw;
+        }
+    }
+
+    private void Undo()
+    {
+        var isWhole = true;
+        void Try(Action step)
+        {
+            try { step(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
+            {
+                isWhole = false;
+                ErrorLog.Note(e, "Taking back a change that failed");
+            }
+        }
+
+        foreach (var v in _values.Where(v => !v.IsInPlace)) Try(v.Write);
+        var made = _files.Where(f => f.Value is null).Select(f => f.Key).Concat(Older().Except(_older, StringComparer.OrdinalIgnoreCase)).Where(File.Exists).ToList();
+        // (WiReWrap's own list last: where something could not be brought back, it still has to tell what is there)
+        foreach (var (file, before) in _files.OrderBy(f => IsManifest(f.Key)))
+            if (before is not null && (isWhole || !IsManifest(file))) Try(() => BringBack(file, before, made));
+        // (one of these may be the only copy of what could not be brought back)
+        if (!isWhole) return;
+        foreach (var f in made)
+            Try(() =>
+            {
+                Installer.Unlock(f);
+                File.Delete(f);
+            });
+        foreach (var d in _newFolders.Where(d => Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any())) Try(() => Directory.Delete(d));
+    }
+
+    private static void BringBack(string file, Before before, List<string> made)
+    {
+        var now = File.Exists(file) ? Read(file) : null;
+        if (now is null || !now.AsSpan().SequenceEqual(before.Data))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            if (now is not null) Installer.Unlock(file);
+            // (set aside only: moved back, it keeps its rights and needs no room on the disk)
+            if (made.Find(m => Read(m).AsSpan().SequenceEqual(before.Data)) is { } aside)
+            {
+                File.Move(aside, file, true);
+                made.Remove(aside);
+            }
+            else if (now?.Length == before.Data.Length) Installer.Overwrite(file, now, before.Data);
+            else
+            {
+                var temp = file + ".WiReWrap-new";
+                try
+                {
+                    File.WriteAllBytes(temp, before.Data);
+                    File.Move(temp, file, true);
+                }
+                finally { ErrorLog.TryDelete(temp); }
+            }
+        }
+        if (File.GetLastWriteTimeUtc(file) != before.Written)
+        {
+            Installer.Unlock(file);
+            File.SetLastWriteTimeUtc(file, before.Written);
+        }
+        if (File.GetAttributes(file) != before.Attributes) File.SetAttributes(file, before.Attributes);
+    }
+
+    private static bool IsManifest(string file) => Path.GetFileName(file).Equals(Installer.ManifestName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Backups with a number, see <see cref="Installer"/>.</summary>
+    private HashSet<string> Older() => _files.Keys.Where(f => f.EndsWith("-backup", StringComparison.OrdinalIgnoreCase) && Directory.Exists(Path.GetDirectoryName(f)))
+        .SelectMany(f => Directory.GetFiles(Path.GetDirectoryName(f)!, Path.GetFileName(f) + "-*")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static byte[] Read(string file)
+    {
+        using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var b = new byte[s.Length];
+        s.ReadExactly(b);
+        return b;
+    }
+}

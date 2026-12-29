@@ -568,7 +568,8 @@ public sealed class GameViewModel : ObservableObject
             // (a repair, or an attempt that has changed nothing, is not the change to undo)
             if (isDone && engines != old || !result.IsEmpty) Fixes.Remember(result);
             _main.SaveSettings();
-            await RefreshAsync(resetChoice: true);
+            // (what the user has ticked stays for another try)
+            await RefreshAsync(resetChoice: isDone);
         }
     }
 
@@ -664,7 +665,7 @@ public sealed class GameViewModel : ObservableObject
                     foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
                     game = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = folder });
                 }
-                catch (Win32Exception e) { throw new UserException(Texts.F("{0} could not be started: {1}", title, MainViewModel.ReasonOf(e)), e); }
+                catch (Win32Exception e) { throw new UserException(Texts.F("{0} could not be started: {1}", title, MainViewModel.ReasonOf(e, exe)), e); }
                 finally
                 {
                     foreach (var name in variables.Keys) Environment.SetEnvironmentVariable(name, null);

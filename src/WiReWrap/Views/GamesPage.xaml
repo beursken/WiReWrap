@@ -34,13 +34,14 @@
 
             <DockPanel>
                 <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
-                    <Button Margin="0,8,8,0" Command="{Binding Scan}" Content="{l:T 'Search again'}" />
+                    <Button Margin="0,8,8,0" Command="{Binding Scan}" Content="{l:T 'Search again'}" ToolTip="F5" AutomationProperties.AcceleratorKey="F5" />
                     <Button Margin="0,8,8,0" Command="{Binding Add}" Content="{l:T 'Add game'}" ToolTip="{l:T 'You can also drag a program file, a shortcut or a folder into the window'}" />
                     <Button Margin="0,8,8,0" Command="{Binding AddFolder}" Content="{l:T 'Search a folder'}" />
                 </WrapPanel>
                 <ContentControl DockPanel.Dock="Bottom" Content="{Binding Job}" Focusable="False" />
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T 'Filter games'}" />
+                    <TextBox x:Name="FilterBox" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnFilterKey"
+                             ToolTip="{l:T 'Ctrl+F'}" AutomationProperties.Name="{l:T 'Filter games'}" AutomationProperties.AcceleratorKey="{l:T 'Ctrl+F'}" />
                     <TextBlock Text="{l:T 'Filter'}" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -94,6 +95,9 @@
                     <TextBlock Style="{StaticResource Subtle}" Margin="24" VerticalAlignment="Center" TextAlignment="Center"
                                Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}"
                                Text="{l:T 'No game from the lists was found. You can add a game yourself or have another folder searched.'}" />
+                    <TextBlock Style="{StaticResource Subtle}" Margin="24" VerticalAlignment="Center" TextAlignment="Center"
+                               Visibility="{Binding HasNoMatch, Converter={StaticResource Visible}}"
+                               Text="{l:T 'No game matches the filter.'}" />
                 </Grid>
             </DockPanel>
 
@@ -271,7 +275,7 @@
 
                                     <TextBlock Text="{l:T 'Your note on this game'}" Style="{StaticResource SmallTitle}" Margin="0,16,0,4" />
                                     <!-- (not "Fixes.Note": the game's own changes would then throw away what is being written) -->
-                                    <TextBox DataContext="{Binding Fixes}" Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="{l:Fit 64}" MaxHeight="{l:Fit 160}" MaxLength="2000" VerticalScrollBarVisibility="Auto"
+                                    <TextBox x:Name="Note" DataContext="{Binding Fixes}" Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="{l:Fit 64}" MaxHeight="{l:Fit 160}" MaxLength="2000" VerticalScrollBarVisibility="Auto"
                                              AutomationProperties.Name="{l:T 'Your note on this game'}" />
 
                                     <TextBlock Text="{l:T 'Options of the wrappers'}" Style="{StaticResource SmallTitle}" Margin="0,16,0,0" />

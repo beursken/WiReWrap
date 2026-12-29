@@ -33,16 +33,22 @@ public static class Elevation
     public static void Install(InstallRequest request, OptionFile? settings = null, IReadOnlyList<string>? delete = null, IReadOnlyList<FixEdit>? edits = null)
     {
         var (admin, own) = Split(edits ?? []);
-        Run(new ElevatedJob(request, settings?.Path, settings?.ToBytes()) { Delete = delete ?? [], Edits = admin, Exe = request.Exe }, Path.GetDirectoryName(request.Exe)!);
-        Execute(new ElevatedJob(null, null, null) { Edits = own });
+        Explain(() => Rollback.Guard([], own, () =>
+        {
+            Execute(new ElevatedJob(null, null, null) { Edits = own });
+            Run(new ElevatedJob(request, settings?.Path, settings?.ToBytes()) { Delete = delete ?? [], Edits = admin, Exe = request.Exe }, Path.GetDirectoryName(request.Exe)!);
+        }));
     }
 
     /// <summary>Changes values in what a game itself keeps.</summary>
     public static void Edit(string gameFolder, IReadOnlyList<FixEdit> edits)
     {
         var (admin, own) = Split(edits);
-        if (admin.Count > 0) Run(new ElevatedJob(null, null, null) { Edits = admin, Exe = Path.Combine(gameFolder, "game.exe") }, gameFolder);
-        Execute(new ElevatedJob(null, null, null) { Edits = own });
+        Explain(() => Rollback.Guard([], own, () =>
+        {
+            Execute(new ElevatedJob(null, null, null) { Edits = own });
+            if (admin.Count > 0) Run(new ElevatedJob(null, null, null) { Edits = admin, Exe = Path.Combine(gameFolder, "game.exe") }, gameFolder);
+        }));
     }
 
     /// <summary>What belongs to the user is written by this process: the administrator may be somebody else, with a registry and folders of their own.</summary>
@@ -107,27 +113,31 @@ public static class Elevation
             throw new UserException(Texts.T("Administrator rights are used only in the folder of a game. Nothing was changed."));
     }
 
-    private static void Execute(ElevatedJob job)
+    private static void Execute(ElevatedJob job) => Explain(() =>
     {
-        try
+        if (job.Delete.Any(n => !OptionFile.IsName(n)) || job.Delete.Count > 0 && job.Install is null) throw new UserException(Texts.T("Unexpected file."));
+        if (job.IniPath is { } name && !OptionFile.IsName(Path.GetFileName(name))) throw new UserException(Texts.T("Unexpected file."));
+        var delete = job.Delete.Select(n => Path.Combine(Path.GetDirectoryName(job.Install!.Exe)!, n)).ToList();
+        IEnumerable<string> touched = [.. job.Install is { } r ? Installer.Touched(r) : [], .. delete, .. job.IniPath is { } p ? [p] : Array.Empty<string>()];
+        Rollback.Guard(touched, job.Edits, () =>
         {
-            if (job.Delete.Any(n => !OptionFile.IsName(n)) || job.Delete.Count > 0 && job.Install is null) throw new UserException(Texts.T("Unexpected file."));
-            if (job.Install is { } i) Installer.Apply(i);
-            foreach (var n in job.Delete)
+            if (job.Install is { } i) Installer.ApplySteps(i);
+            foreach (var f in delete.Where(File.Exists))
             {
-                var f = new FileInfo(Path.Combine(Path.GetDirectoryName(job.Install!.Exe)!, n));
-                if (!f.Exists) continue;
-                f.IsReadOnly = false;
-                f.Delete();
+                Installer.Unlock(f);
+                File.Delete(f);
             }
             foreach (var e in job.Edits) e.Write();
-            if (job.IniPath is { } path && job.IniData is { } ini)
-            {
-                if (!OptionFile.IsName(Path.GetFileName(path))) throw new UserException(Texts.T("Unexpected file."));
-                if (ini.Length == 0) File.Delete(path);
-                else File.WriteAllBytes(path, ini);
-            }
-        }
+            if (job.IniPath is not { } path || job.IniData is not { } ini) return;
+            if (ini.Length == 0) File.Delete(path);
+            else File.WriteAllBytes(path, ini);
+        });
+    });
+
+    /// <summary>Says what the user can do about a file that cannot be written.</summary>
+    private static void Explain(Action work)
+    {
+        try { work(); }
         // ERROR_SHARING_VIOLATION, ERROR_USER_MAPPED_FILE
         catch (IOException e) when ((e.HResult & 0xFFFF) is 32 or 1224)
         {

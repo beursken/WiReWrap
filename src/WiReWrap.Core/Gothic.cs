@@ -10,8 +10,8 @@ namespace WiReWrap.Core;
 /// </summary>
 internal static class Gothic
 {
-    public const string Autorun = "Autorun";
-    private const string PreLoad = "pre.load", SystemPack = "SystemPack.ini", Dsound = "dsound.dll";
+    public const string Autorun = "Autorun", PreLoad = "pre.load", SystemPack = "SystemPack.ini";
+    private const string Dsound = "dsound.dll";
 
     /// <summary>Known by the DLL with which only these games read their archives.</summary>
     public static bool Is(string dir) => File.Exists(Path.Combine(dir, "vdfs32g.dll"));
