@@ -105,6 +105,18 @@ public class DxWrapperTests
         Assert.Equal(before, t.Names("g").Except(["dxwrapper.ini"]));
     }
 
+    [Fact]
+    public void LeavesTheModsToALoaderThatIsBack()
+    {
+        using var t = new TempDir();
+        var (exe, store) = (t.Pe(@"g\game.exe"), Store(t));
+        File.AppendAllText(t.Pe(@"g\DDraw.dll"), "ASI Loader dsoundHooked.dll", new UnicodeEncoding(false, false));
+        SetUp(exe, Engines.None, Engines.DxDirectDraw, store);
+        SetUp(exe, Engines.DxDirectDraw, Engines.None, store);
+        SetUp(exe, Engines.None, Engines.DxDirect3D9, store);
+        Assert.Equal("EnableD3d9Wrapper", On(exe));
+    }
+
     [Theory]
     [InlineData("dxwrapper.dll", true), InlineData("dxwrapper.ini", true), InlineData("License.txt", true), InlineData("Stub/ddraw.dll", true), InlineData("Stub/d3d9.dll", true)]
     [InlineData("dxwrapper.asi", false), InlineData("Stub/cryptbase.dll", false), InlineData("Stub/winmm.dll", false), InlineData("Stub/../ddraw.dll", false), InlineData("AllSettings.ini", false)]

@@ -84,14 +84,16 @@ public static partial class GameAnalyzer
         foreach (var (file, depth) in Executables(dir))
         {
             var name = Path.GetFileNameWithoutExtension(file);
-            if (Never().IsMatch(name)) continue;
+            var key = GameDatabase.Key(name);
+            // (a word that belongs to the title says nothing about the program: Test Drive)
+            var rest = wanted.Length > 2 && wanted.StartsWith(key, StringComparison.Ordinal) ? "" : wanted.Length > 2 && key.Contains(wanted) ? key.Replace(wanted, "") : name;
+            if (Never().IsMatch(rest)) continue;
             var pe = PeFile.Read(file);
             if (pe.Bits is not (Bits.X86 or Bits.X64)) continue;
             double score = Math.Log2(Math.Max(1, new FileInfo(file).Length / 65536.0)) - depth * 0.7;
-            if (Seldom().IsMatch(name)) score -= 20;
+            if (Seldom().IsMatch(rest)) score -= 20;
             if (pe.Imports.Contains("dsound.dll") || pe.Imports.Contains("openal32.dll")) score += 6;
             if (pe.Imports.Any(i => GraphicsDll().IsMatch(i))) score += 4;
-            var key = GameDatabase.Key(name);
             if (key.Length > 2 && (wanted.Contains(key) || key.Contains(wanted))) score += 4;
             if (hint is not null && file.Equals(hint, StringComparison.OrdinalIgnoreCase)) score += 6;
             found.Add((file, score));

@@ -73,5 +73,5 @@ public static partial class GameLogs
     }
 
     [GeneratedRegex(@"^dxwnd(\.0|\(\d+\))?\.log$", RegexOptions.IgnoreCase)] private static partial Regex DxWndLog();
-    [GeneratedRegex(@"inst|setup", RegexOptions.IgnoreCase)] private static partial Regex SetupLog();
+    [GeneratedRegex(@"install|unins|deinst|instlog|setup|(?<![a-z])inst(?![a-z])", RegexOptions.IgnoreCase)] private static partial Regex SetupLog();
 }

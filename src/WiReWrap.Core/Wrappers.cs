@@ -148,7 +148,7 @@ public static class Wrappers
             var loaders = Installer.GetState(exe).Loaders.Split('|', StringSplitOptions.RemoveEmptyEntries);
             bool Displaces(Engines e) => e != 0 && loaders is [var only] && only == PlaceOf(e);
             if (Displaces(way)) dx.Set(DxWrapperOptions.Mods, "1");
-            else if (Displaces(old)) dx.Set(DxWrapperOptions.Mods, null);
+            else if (Displaces(old) || old == 0 && loaders.Length > 0) dx.Set(DxWrapperOptions.Mods, null);
             return dx;
         }
         if ((after & Engines.DgVoodoo) == 0) return null;

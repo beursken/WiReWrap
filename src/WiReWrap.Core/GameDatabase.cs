@@ -57,7 +57,8 @@ public sealed partial class GameDatabase
         return null;
     }
 
-    public static string Key(string title) => string.Concat(Words(title));
+    /// <summary>What a title is known by, however it is written. One of signs only stands for itself.</summary>
+    public static string Key(string title) => string.Concat(Words(title)) is { Length: > 0 } key ? key : title;
 
     private static readonly HashSet<string> Harmless =
     [
@@ -77,7 +78,7 @@ public sealed partial class GameDatabase
         foreach (var c in Parens().Replace(title, " ").Normalize(NormalizationForm.FormD))
         {
             if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark || c is '\'' or '’' or '™' or '®' or '©') continue;
-            sb.Append(char.IsAsciiLetterOrDigit(c) ? char.ToLowerInvariant(c) : c is '²' ? '2' : ' ');
+            sb.Append(char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : c is '²' ? '2' : ' ');
         }
         return [.. sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Where(w => w is not ("the" or "and" or "of" or "a"))

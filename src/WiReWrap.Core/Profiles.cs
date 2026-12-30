@@ -45,7 +45,14 @@ public sealed record Profile(string Id, string Title, string Help, IReadOnlyDict
             (f.Get(o) ?? o.Default).Equals(p.Values(f.Kind).GetValueOrDefault(o.Key, o.Default), StringComparison.OrdinalIgnoreCase))));
     }
 
-    /// <summary>Whether a game has a value of its own for something the profiles set.</summary>
-    public static bool IsOverridden(string exe) =>
-        Kinds.Any(k => OptionFile.ForGame(k, exe) is var f && Options(k).Any(o => f.Get(o) is not null));
+    /// <summary>Whether a game has a value of its own for something the profiles set. What cannot be read at the moment says nothing.</summary>
+    public static bool IsOverridden(string exe)
+    {
+        try { return Kinds.Any(k => OptionFile.ForGame(k, exe) is var f && Options(k).Any(o => f.Get(o) is not null)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Note(e, "Reading the settings of a game");
+            return false;
+        }
+    }
 }

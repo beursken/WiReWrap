@@ -71,6 +71,46 @@ public class AnalyzerTests
         Assert.Equal(exe, GameAnalyzer.FindExecutables(t.Path, "Deus Ex")[0]);
     }
 
+    [Theory]
+    [InlineData("Test Drive", "TestDrive.exe"), InlineData("Test Drive Unlimited", "TestDrive.exe"), InlineData("Crash Bandicoot", "CrashBandicoot.exe")]
+    public void AWordOfTheTitleDoesNotRuleAProgramOut(string title, string name)
+    {
+        using var t = new TempDir();
+        t.Pe("Movie.exe");
+        t.Pe(GameDatabase.Key(title) + "Editor.exe");
+        Assert.Equal(t.Pe(name), GameAnalyzer.FindExecutables(t.Path, title)[0]);
+    }
+
+    [Fact]
+    public void TitlesInOtherScriptsAreToldApart()
+    {
+        string[] titles = ["Игра", "Другая игра", "游戏", "Игра 2", "Другая 2", "???", "!!!"];
+        Assert.Equal(titles.Length, titles.Select(GameDatabase.Key).Distinct().Count());
+        Assert.Equal(GameDatabase.Key("ИГРА II"), GameDatabase.Key("Игра 2"));
+    }
+
+    [Theory]
+    [InlineData("Against.log", true), InlineData("game.log", true)]
+    [InlineData("install.log", false), InlineData("unins000.log", false), InlineData("GameSetup.log", false), InlineData("inst_1.log", false)]
+    public void OnlyLogsOfASetupAreLeftOut(string name, bool isShown)
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        File.WriteAllText(t[@"g\" + name], "x");
+        Assert.Equal(isShown, GameLogs.Find(new AppPaths(t["d"], t["r"]), exe, t["desk"]).Count == 1);
+    }
+
+    [Fact]
+    public void SettingsThatCannotBeReadDoNotCountAsAGamesOwn()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        var ini = t[@"g\reAL.ini"];
+        File.WriteAllText(ini, "[default]\r\nhrtf=off\r\n");
+        using (new FileStream(ini, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) Assert.False(Profile.IsOverridden(exe));
+        Assert.True(Profile.IsOverridden(exe));
+    }
+
     [Fact]
     public void FindsAGameInAFolder()
     {
