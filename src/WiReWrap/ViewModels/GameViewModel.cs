@@ -836,6 +836,7 @@ public sealed class GameViewModel : ObservableObject
             await LogForAdminAsync(exe, engines);
             await Task.Run(() =>
             {
+                var arguments = FileMarks.StartArguments(exe);
                 // (the shell hands this program's variables on to the game; other ways to start it cannot ask for administrator's rights)
                 lock (Starting)
                 {
@@ -844,7 +845,7 @@ public sealed class GameViewModel : ObservableObject
                     try
                     {
                         foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
-                        game = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = folder });
+                        game = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = true, WorkingDirectory = folder });
                     }
                     catch (Win32Exception e) { throw new UserException(Texts.F("{0} could not be started: {1}", title, MainViewModel.ReasonOf(e, exe)), e); }
                     finally

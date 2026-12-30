@@ -189,9 +189,10 @@ public sealed partial class GameScanner(GameDatabase database)
                 using var p = k!.OpenSubKey(id);
                 if (p?.GetValue("DisplayName") is not string name) continue;
                 var dir = (p.GetValue("InstallLocation") as string)?.Trim('"', ' ');
-                if (string.IsNullOrEmpty(dir) && p.GetValue("DisplayIcon") is string icon)
-                    dir = SafeDirectory(icon.Split(',')[0].Trim('"', ' '));
-                if (!string.IsNullOrEmpty(dir)) yield return new Candidate(name, dir, InstalledPrograms);
+                var icon = (p.GetValue("DisplayIcon") as string)?.Split(',')[0].Trim('"', ' ');
+                if (string.IsNullOrEmpty(dir) && icon is not null) dir = SafeDirectory(icon);
+                // (the icon is mostly the game's own: that tells it from an older program left beside it)
+                if (!string.IsNullOrEmpty(dir)) yield return new Candidate(name, dir, InstalledPrograms, icon);
             }
         }
     }

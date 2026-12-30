@@ -105,7 +105,7 @@ public static partial class GameAnalyzer
     {
         var pe = PeFile.Read(exe);
         var seen = Look(exe, pe);
-        bool ds = seen.Contains(Ds), al = seen.Contains(Al), wave = seen.Contains(Wave);
+        bool ds = seen.Contains(Ds), al = seen.Contains(Al), wave = seen.Contains(Wave), fmod = seen.Contains(Fmod);
         var dir = Path.GetDirectoryName(exe)!;
         try
         {
@@ -120,7 +120,7 @@ public static partial class GameAnalyzer
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Examining " + exe); }
-        return Decide(pe.Bits, ds, al, wave, info) with
+        return Decide(pe.Bits, ds, al, wave, info, fmod) with
         {
             Graphics = (seen.Contains("ddraw.dll") ? Engines.DgDirectDraw : 0) | (seen.Contains("d3d8.dll") ? Engines.DgDirect3D8 : 0) | (seen.Contains("d3d9.dll") ? Engines.DgDirect3D9 : 0)
                 | (seen.Overlaps(["glide.dll", "glide2x.dll", "glide3x.dll"]) ? Engines.DgGlide : 0) | (seen.Contains("d3drm.dll") ? Engines.D3drm : 0),
@@ -130,10 +130,15 @@ public static partial class GameAnalyzer
         };
     }
 
-    internal static GameAnalysis Decide(Bits bits, bool ds, bool al, bool wave, GameInfo? info)
+    /// <param name="fmod">
+    /// FMOD is built into the program, in a version that knows WASAPI: it takes that on every Windows since Vista, unless
+    /// the game asks for DirectSound. One that is known to have EAX does.
+    /// </param>
+    internal static GameAnalysis Decide(Bits bits, bool ds, bool al, bool wave, GameInfo? info, bool fmod = false)
     {
         var (engines, reason) = bits switch
         {
+            Bits.X86 or Bits.X64 when fmod && !al && info is null or { Api: null, Eax.Length: 0 } => (Engines.None, Texts.Mark("The game plays its sound with FMOD, which goes past DirectSound on today’s Windows: reAL and DSOAL most likely have no effect")),
             Bits.X64 when al || info?.Api == "openal" => (Engines.OpenAlSoft, Texts.Mark("64-bit game with OpenAL")),
             Bits.X64 when ds => (Engines.None, Texts.Mark("64-bit game with DirectSound: reAL is only for 32-bit games, but you can try DSOAL")),
             Bits.X64 => (Engines.None, Texts.Mark("64-bit game without OpenAL: like ALchemy, reAL is only for 32-bit games")),
@@ -149,9 +154,9 @@ public static partial class GameAnalyzer
         return new GameAnalysis(bits, ds, al, wave, engines, reason);
     }
 
-    private const string Ds = "dsound.dll", Al = "openal32", Wave = "waveoutopen", Joy = "joygetpos";
+    private const string Ds = "dsound.dll", Al = "openal32", Wave = "waveoutopen", Joy = "joygetpos", Fmod = "fmod wasapi output";
     private static readonly string[] Marks =
-        [Ds, "directsoundcreate", Al, Wave, Joy, "ddraw.dll", "d3d8.dll", "d3d9.dll", "glide.dll", "glide2x.dll", "glide3x.dll", "d3drm.dll", "opengl32.dll", "dinput.dll", "dinput8.dll"];
+        [Ds, "directsoundcreate", Al, Wave, Joy, Fmod, "ddraw.dll", "d3d8.dll", "d3d9.dll", "glide.dll", "glide2x.dll", "glide3x.dll", "d3drm.dll", "opengl32.dll", "dinput.dll", "dinput8.dll"];
     private static readonly (string Mark, byte[] Ansi, byte[] Wide)[] MarkBytes = [.. Marks.Select(m => (m, Encoding.ASCII.GetBytes(m), Encoding.Unicode.GetBytes(m)))];
 
     /// <summary>The interfaces a file asks for, or names because it loads them while running or is packed.</summary>

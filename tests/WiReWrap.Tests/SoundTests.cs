@@ -93,6 +93,7 @@ public class SoundLogTests
     [InlineData(Loaded + Open, SoundState.Plain, 0)]
     [InlineData(Loaded + Open + "[ 3 3] A3D: made for {x}: refused\n", SoundState.Plain, 0)]
     [InlineData(Loaded + Open + "[ 3 3] A3D: made for {x}: A3D 2.0\n", SoundState.A3d, 0)]
+    [InlineData(Loaded + Open + "[ 3 3] A3D: made for {x}: A3D 1.x\n", SoundState.A3d, 0)]
     [InlineData(Loaded + Open + "[ 3 3] EAX 3.0 in use: reverb enabled\n[ 4 3] EAX 2.0 in use\n", SoundState.Eax, 3)]
     public void ReadsRealsLog(string log, SoundState state, int eax)
     {

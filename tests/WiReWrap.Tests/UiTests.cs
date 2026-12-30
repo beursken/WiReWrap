@@ -621,6 +621,25 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task WhatIsSetUpStaysInViewWhenTheSearchFindsABetterProgram() => ui.RunAsync(async (main, window, t) =>
+    {
+        var old = t.Pe(@"own\Thief Gold\thief.exe");
+        main.Settings.ExtraFolders.Add(t["own"]);
+        await main.Games.ScanAsync();
+        var game = main.Games.Games.Single(g => g.Exe == old);
+        (game.UseReal, game.UseOneCore) = (false, true);
+        await DoAsync(game, game.Apply);
+        var better = t.Pe(@"own\Thief Gold\new\thief.exe", text: "dsound.dll" + new string(' ', 1 << 20));
+        await main.Games.ScanAsync();
+        GameViewModel[] Mine() => [.. main.Games.Games.Where(g => g.Exe.StartsWith(t.Path)).OrderBy(g => g.Exe)];
+        Assert.Equal([(better, false), (old, true)], Mine().Select(g => (g.Exe, g.IsInstalled)));
+        var left = Mine()[1];
+        await DoAsync(left, left.Remove);
+        await main.Games.ScanAsync();
+        Assert.Equal([better], Mine().Select(g => g.Exe));
+    });
+
+    [Fact]
     public Task AKeptProgramStillKnowsItsGame() => ui.RunAsync(async (main, window, t) =>
     {
         string first = t.Pe(@"Neo\one\game.exe"), second = t.Pe(@"Neo\two\other.exe");

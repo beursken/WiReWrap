@@ -49,6 +49,21 @@ public class AnalyzerTests
     public void PicksTheEngine(Bits bits, bool ds, bool al, string? api, Engines expected) =>
         Assert.Equal(expected, GameAnalyzer.Decide(bits, ds, al, false, Info(api)).Recommended);
 
+    [Theory]
+    [InlineData("", null, Engines.None)]
+    [InlineData("OPENAL32.dll", null, Engines.Real | Engines.OpenAlSoft)]
+    [InlineData("", "dsound", Engines.Real)]
+    [InlineData("", null, Engines.Real, 2)]
+    public void FmodOnTodaysWindowsPassesDirectSoundBy(string also, string? api, Engines expected, params int[] eax)
+    {
+        using var t = new TempDir();
+        var exe = t.Pe("game.exe", text: "FMOD WASAPI Output\0dsound.dll\0" + also);
+        Assert.Equal(expected, GameAnalyzer.Analyze(exe, Info(api) with { Eax = eax }).Recommended);
+        // (a library beside the game tells less: many a game asks it for DirectSound)
+        t.Pe("fmodex.dll", text: "FMOD WASAPI Output\0dsound.dll");
+        Assert.Equal(Engines.Real, GameAnalyzer.Analyze(t.Pe("other.exe"), null).Recommended);
+    }
+
     [Fact]
     public void SeesSoundLoadedByAnEngineDll()
     {
@@ -120,6 +135,17 @@ public class AnalyzerTests
         var g = new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate("Deus Ex", t["Deus Ex"], "Test"));
         Assert.Equal(t[@"Deus Ex\System\DeusEx.exe"], g?.Exe);
         Assert.Null(new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate("Something", t["Something"], "Test")));
+    }
+
+    [Fact]
+    public void AnOldProgramLeftBesideTheGameIsNotTakenForIt()
+    {
+        using var t = new TempDir();
+        var old = t.Pe(@"StarCraft\StarCraft.exe", text: "dsound.dll");
+        var now = t.Pe(@"StarCraft\x86\StarCraft.exe", text: "dsound.dll\0Do not check for the presence of Blizzard Launcher");
+        string? Found(string? icon) => new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate("StarCraft", t["StarCraft"], GameScanner.InstalledPrograms, icon))?.Exe;
+        Assert.Equal((old, now, old), (Found(null), Found(now), Found(t["StarCraft.ico"])));
+        Assert.Equal(("", "-launch"), (FileMarks.StartArguments(old), FileMarks.StartArguments(now)));
     }
 
     [Fact]

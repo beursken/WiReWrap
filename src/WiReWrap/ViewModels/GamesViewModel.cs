@@ -148,6 +148,7 @@ public sealed class GamesViewModel : ObservableObject
                 if (list.Find(g => Covers(chosen.GetValueOrDefault(g.Folder) ?? g.Exe, g.Executables, exe)) is not { } same) list.Add(_scanner.Value.FromExe(exe, titles.GetValueOrDefault(exe)));
                 // (what is set up for that program has to stay in view)
                 else if (!chosen.TryAdd(same.Folder, exe) && !exe.Equals(chosen[same.Folder], StringComparison.OrdinalIgnoreCase) && HasOwn(exe, fixes)) list.Add(_scanner.Value.FromExe(exe, titles.GetValueOrDefault(exe)));
+            list.AddRange(LeftBeside(list, chosen));
             return list.AsParallel().AsOrdered().WithCancellation(stop)
                 .Select(g => known.FirstOrDefault(k => k.IsFor(g)) ?? Make(g)).OfType<GameViewModel>().ToList();
         }, stop);
@@ -162,6 +163,20 @@ public sealed class GamesViewModel : ObservableObject
         Update();
         if (!failed.IsEmpty) _main.Tell(Texts.T("These games could not be examined:") + "\n" + string.Join("\n", failed), true);
     }, canCancel: true);
+
+    /// <summary>
+    /// Programs in other folders of the games found in which something is set up: the search may take another program for
+    /// the game than it did before, and nobody could restore what is there.
+    /// </summary>
+    private static List<FoundGame> LeftBeside(List<FoundGame> list, Dictionary<string, string> chosen)
+    {
+        var shown = list.Select(g => Path.GetDirectoryName(chosen.GetValueOrDefault(g.Folder) ?? g.Exe)!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. from g in list
+                   from exe in g.Executables
+                   let dir = Path.GetDirectoryName(exe)!
+                   where !shown.Contains(dir) && File.Exists(Path.Combine(dir, Installer.ManifestName)) && shown.Add(dir)
+                   select g with { Folder = dir, Exe = exe, Executables = [exe] }];
+    }
 
     /// <summary>Whether an entry stands for this program as well: it can be chosen there and lies in the same folder.</summary>
     private static bool Covers(string chosen, IReadOnlyList<string> executables, string exe) => exe.Equals(chosen, StringComparison.OrdinalIgnoreCase)

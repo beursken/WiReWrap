@@ -69,7 +69,7 @@ public static class RealOptions
     private static Option Num(string key, string group, string title, string help, int def, int min, int max) =>
         Make.Num(S, key, group, title, help, def.ToString(), min, max);
 
-    /// <summary>Every setting reAL 3.3 reads (src/config.c), with its own limits and defaults.</summary>
+    /// <summary>Every setting reAL 4.0 reads (src/config.c), with its own limits and defaults.</summary>
     public static IReadOnlyList<Option> All { get; } =
     [
         Pick("speakers", Sound, "Speakers", "“Automatic” follows the Windows setting.", "auto",
@@ -83,7 +83,7 @@ public static class RealOptions
         Num("cmssintensity", Sound, "CMSS-3D level", "Volume of the rear channels: −100 is strongest, 99 weakest.", 0, -100, 99),
         Pick("resampler", Sound, "Resampler", "“Bright” gives very old games with 11 kHz sounds their treble back.", "sinc",
             ("sinc", "Sinc (clean)"), ("bright", "Bright"), ("linear", "Linear"), ("alchemy", "Like ALchemy (from reAL 3.3)")),
-        Flag("a3d", Sound, "Aureal A3D 2.0", "Experimental. Turn on for single games only; also needs winmm.dll.", false),
+        Flag("a3d", Sound, "Aureal A3D", "For games with A3D 2.0, from reAL 4 also with A3D 1.x. Turn on for single games only: a game that also knows EAX may then use A3D instead. Also needs winmm.dll.", false),
         Num("a3dreflections", Sound, "A3D reflections (%)", "Volume of the echoes from walls.", 100, 0, 200),
 
         Num("buffers", Out, "Buffers", "As in ALchemy. More buffers help against crackling but add delay.", 4, 2, 64),

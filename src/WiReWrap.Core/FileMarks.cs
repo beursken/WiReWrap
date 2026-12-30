@@ -24,6 +24,13 @@ public static class FileMarks
         return v.Length > 0 ? v : null;
     }
 
+    /// <summary>
+    /// What a game has to be started with so that it runs itself. Blizzard's newer ones otherwise start Battle.net and end;
+    /// they name the switch against it in their help.
+    /// </summary>
+    public static string StartArguments(string exe) =>
+        ReadAll(exe) is { } b && b.AsSpan().IndexOf("Do not check for the presence of Blizzard Launcher"u8) >= 0 ? "-launch" : "";
+
     /// <summary>A few words on a DLL that is neither.</summary>
     public static string Describe(string path)
     {
