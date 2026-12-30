@@ -756,6 +756,45 @@ public class UiTests(Ui ui)
     });
 
     [Theory]
+    [InlineData(@"D:\Games\a\a.exe", @"D:\", true)]
+    [InlineData(@"D:\Games\a\a.exe", @"d:\games", true)]
+    [InlineData(@"D:\Games\a\a.exe", @"D:\Games\", true)]
+    [InlineData(@"D:\Games2\a.exe", @"D:\Games", false)]
+    [InlineData(@"D:\Games\a.exe", @"C:\", false)]
+    public void AFolderCanBeAWholeDrive(string file, string folder, bool isIn) => Assert.Equal(isIn, GameScanner.IsIn(file, folder));
+
+    [Fact]
+    public Task ADownloadThatLacksAFileIsOfferedAnew() => ui.RunAsync((main, window, t) =>
+    {
+        AddReal(t);
+        main.Updates.Refresh();
+        var real = main.Updates.Of(ComponentKind.Real);
+        Assert.Equal("3.2.2", real.Installed);
+        File.Delete(t[@"data\components\reAL\3.2.2\dsound.dll"]);
+        main.Updates.Refresh();
+        Assert.Null(real.Installed);
+        Assert.True(real.CanDownload);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheSameChangeEnteredAgainTakesThePlaceOfTheOldEntry() => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, _) = await AddGameAsync(main, t);
+        await game.Fixes.PutAsync(null, Ini("x", "5"));
+        await game.Fixes.PutAsync(null, Ini("y", "6"));
+        var better = Ini("x", "5") with { Why = "sharper" };
+        await game.Fixes.PutAsync(null, better);
+        Assert.Equal([Ini("y", "6"), better], game.Fixes.Rows.Select(r => r.Fix));
+        Assert.All(game.Fixes.Rows, r => Assert.True(r.IsOn));
+        // (and so does another one that is changed into it)
+        var last = better with { Why = "sharpest" };
+        await game.Fixes.PutAsync(Ini("y", "6"), last);
+        Assert.Equal([last], game.Fixes.Rows.Select(r => r.Fix));
+        Assert.True(game.Fixes.Rows[0].IsOn);
+    });
+
+    [Theory]
     [InlineData("Do it", true)]
     [InlineData("Leave it", false)]
     [InlineData("Back", null)]

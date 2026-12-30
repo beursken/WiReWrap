@@ -94,11 +94,13 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
 
     private string Root(ComponentKind kind) => Path.Combine(paths.ComponentsDir, Of(kind).Folder);
 
-    /// <summary>The newest version kept here, or null.</summary>
+    /// <summary>The newest version kept here, or null. One that a virus scanner has taken files from is no longer there: it is fetched anew.</summary>
     public string? InstalledVersion(ComponentKind kind) =>
         !Directory.Exists(Root(kind)) ? null
-            : Directory.GetDirectories(Root(kind)).Where(d => File.Exists(Path.Combine(d, "release.json")))
+            : Directory.GetDirectories(Root(kind)).Where(d => IsComplete(kind, d))
                 .Select(d => Path.GetFileName(d)).OrderByDescending(v => v, VersionComparer.Instance).FirstOrDefault();
+
+    private static bool IsComplete(ComponentKind kind, string folder) => Of(kind).Needed.Append("release.json").All(f => File.Exists(Path.Combine(folder, f)));
 
     public string? Folder(ComponentKind kind) => InstalledVersion(kind) is { } v ? Path.Combine(Root(kind), v) : null;
 
@@ -299,7 +301,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         for (var tries = 1; ; tries++)
         {
             // (somebody else was faster)
-            if (File.Exists(Path.Combine(target, "release.json")) && Of(kind).Needed.All(f => File.Exists(Path.Combine(target, f)))) return;
+            if (IsComplete(kind, target)) return;
             try
             {
                 if (Directory.Exists(target)) Directory.Delete(target, true);

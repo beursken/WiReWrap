@@ -271,12 +271,11 @@ public sealed partial class GameScanner(GameDatabase database)
         }
     }
 
-    private static bool Inside(string a, string b)
-    {
-        a = Clean(a) + "\\";
-        b = Clean(b) + "\\";
-        return a.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(a, StringComparison.OrdinalIgnoreCase);
-    }
+    private static bool Inside(string a, string b) => IsIn(a, b) || IsIn(b, a);
+
+    /// <summary>Whether it is the folder or lies in it. That may be a whole drive, whose name ends with a backslash already.</summary>
+    public static bool IsIn(string path, string folder) =>
+        (Clean(path).TrimEnd('\\') + "\\").StartsWith(Clean(folder).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
 
     private static string Clean(string path)
     {

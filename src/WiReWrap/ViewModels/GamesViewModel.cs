@@ -269,8 +269,7 @@ public sealed class GamesViewModel : ObservableObject
     /// <summary>The folder is not searched any more. Games that are set up there stay in the list, or nobody could restore them.</summary>
     private Task RemoveFolderAsync(string folder)
     {
-        var inside = Path.TrimEndingDirectorySeparator(folder) + "\\";
-        foreach (var g in Games.Where(g => g.IsInstalled && g.Exe.StartsWith(inside, StringComparison.OrdinalIgnoreCase))) AddFound(g.Exe, g.Title);
+        foreach (var g in Games.Where(g => g.IsInstalled && GameScanner.IsIn(g.Exe, folder))) AddFound(g.Exe, g.Title);
         _main.Settings.ExtraFolders.Remove(folder);
         _main.SaveSettings();
         RefreshFolders();

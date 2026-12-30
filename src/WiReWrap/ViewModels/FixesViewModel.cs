@@ -84,16 +84,20 @@ public sealed class FixesViewModel : ObservableObject
     /// <summary>Takes a fix into the user's own, in the place of another one or as a new one, and ticks it.</summary>
     public async Task PutAsync(GameFix? old, GameFix fix)
     {
-        Own = Own with { Fixes = [.. (old is null ? Own.Fixes.Append(fix) : Own.Fixes.Select(f => f == old ? fix : f)).Distinct()] };
+        // (only one line is shown for the same change: the newer words for it count)
+        var others = Own.Fixes.Where(f => f == old || !IsSameChange(f, fix));
+        Own = Own with { Fixes = [.. old is null ? others.Append(fix) : others.Select(f => f == old ? fix : f)] };
         if (old is not null) _wanted.Remove(old);
         foreach (var r in Rows.Where(r => r.Fix != fix && r.Fix.IsSamePlace(fix))) _wanted[r.Fix] = false;
         _wanted[fix] = true;
         await _game.LookAsync();
     }
 
+    private static bool IsSameChange(GameFix a, GameFix b) => a.IsSamePlace(b) && a.Value == b.Value;
+
     private async Task DeleteAsync(GameFix fix)
     {
-        if (!_main.Ask(new(_game.Title, Texts.F("Delete this entry of your own?\n\n{0}", Describe(fix)) + (Applied.Any(a => a.Fix == fix) ? "\n\n" + Texts.T("What it has changed in the game stays until you untick it or restore the original.") : ""),
+        if (!_main.Ask(new(_game.Title, Texts.F("Delete this entry of your own?\n\n{0}", Describe(fix)) + (Applied.Any(a => IsSameChange(a.Fix, fix)) ? "\n\n" + Texts.T("What it has changed in the game stays until you untick it or restore the original.") : ""),
                 Texts.T("Delete"), Texts.T("Keep")))) return;
         Own = Own with { Fixes = [.. Own.Fixes.Where(f => f != fix)] };
         _wanted.Remove(fix);
@@ -117,14 +121,14 @@ public sealed class FixesViewModel : ObservableObject
         return () =>
         {
             // (changed again since, by the game or the user: that is not to be put back)
-            var stale = applied.Where(a => looks[all.FindIndex(f => f.IsSamePlace(a.Fix) && f.Value == a.Fix.Value)] is { State: FixState.Different }).ToList();
+            var stale = applied.Where(a => looks[all.FindIndex(f => IsSameChange(f, a.Fix))] is { State: FixState.Different }).ToList();
             if (stale.Count > 0)
             {
                 _main.Settings.Fixes = [.. _main.Settings.Fixes.Except(stale)];
                 _main.SaveSettings();
             }
             // (looked at often: rows made anew would lose the keyboard focus and what is being clicked)
-            var found = all.Zip(looks, (f, l) => (f, l, IsOwn: own.Contains(f), Applied: applied.FirstOrDefault(a => a.Fix.IsSamePlace(f) && a.Fix.Value == f.Value))).ToList();
+            var found = all.Zip(looks, (f, l) => (f, l, IsOwn: own.Contains(f), Applied: applied.FirstOrDefault(a => IsSameChange(a.Fix, f)))).ToList();
             if (found.SequenceEqual(_found)) return;
             _found = found;
             Rows = [.. found.Select(r => new FixViewModel(this, r.f, r.l, r.IsOwn, r.Applied))];
