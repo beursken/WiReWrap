@@ -66,7 +66,7 @@ public static partial class Report
 
             // (of each project the newest; the game's own logs are its own business)
             foreach (var l in GameLogs.Find(paths, exe).Where(l => l.Source is not null).GroupBy(l => (l.Source, l.IsMusic)).Select(g => g.MaxBy(l => l.When)!))
-                Log("Log of " + (l.IsMusic ? "reDM" : ComponentStore.NameOf(l.Source!.Value)), l.File);
+                Log("Log of " + (l.IsMusic ? "reDM" : ComponentStore.NameOf(l.Source!.Value)), l.File, isReal: l.Source == ComponentKind.Real);
         }
         Log("Errors of WiReWrap", ErrorLog.FileOf(paths), first: 0);
         return Anonymize(t.ToString());
@@ -78,9 +78,10 @@ public static partial class Report
                 if (file.Get(o) is { } v) Line(o.Key, v);
         }
 
-        void Log(string title, string? file, int first = 200)
+        void Log(string title, string? file, int first = 200, bool isReal = false)
         {
             if (file is null || GameLogs.Lines(file) is not { } lines) return;
+            if (isReal) lines = SoundLog.LastRun(string.Join('\n', lines)).Split('\n');
             Head($"{title} ({File.GetLastWriteTime(file):yyyy-MM-dd HH:mm})");
             foreach (var l in lines.Length <= first + 50 ? lines : [.. lines[..first], $"… {lines.Length - first - 50} lines left out …", .. lines[^50..]]) t.AppendLine(l);
         }

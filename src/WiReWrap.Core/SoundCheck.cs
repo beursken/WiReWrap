@@ -84,16 +84,20 @@ public static partial class SoundLog
         return b[..s.ReadAtLeast(b, b.Length, false)];
     }
 
-    /// <summary>Whether it was this game that reDM has written its log in: there is one for all of them.</summary>
-    public static bool IsMusicOf(AppPaths paths, string exe)
+    /// <summary>What reDM has written in the last run, if that was this game: there is one log for all of them.</summary>
+    public static string? MusicOf(AppPaths paths, string exe)
     {
         try
         {
-            return File.Exists(paths.MusicLog) && Runs().Matches(IniFile.Ansi.GetString(Beginning(paths.MusicLog))).LastOrDefault() is { } run
-                && run.Groups[1].Value.Equals(exe, StringComparison.OrdinalIgnoreCase);
+            if (!File.Exists(paths.MusicLog)) return null;
+            var run = LastRun(IniFile.Ansi.GetString(Beginning(paths.MusicLog)));
+            return Runs().Match(run) is { Success: true } m && m.Groups[1].Value.Equals(exe, StringComparison.OrdinalIgnoreCase) ? run : null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
+
+    /// <summary>Whether reDM had to leave out sounds of instruments in the last run of this game.</summary>
+    public static bool LacksInstruments(AppPaths paths, string exe) => MusicOf(paths, exe)?.Contains("synth refused a wave download") == true;
 
     /// <summary>
     /// Takes the last logs of reAL away before a start; reAL alone begins its log anew each time. With reDM in the game it does not: the second copy in

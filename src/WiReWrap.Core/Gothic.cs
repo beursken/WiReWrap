@@ -23,6 +23,35 @@ public static class Gothic
     /// <summary>Whether the dsound.dll beside this game stays without effect by itself.</summary>
     public static bool OpensMusicFirst(string exe) => Path.GetDirectoryName(exe)! is var dir && Is(dir) && !HasLoader(dir);
 
+    /// <summary>The last reAL known to play only instruments that are not compressed. Those that are, reDM leaves out.</summary>
+    private static readonly Version LastWithout = new(3, 3, 1);
+
+    /// <summary>Whether instruments would be missing in this game's music with this version of reAL.</summary>
+    public static bool LosesInstruments(string exe, string? real)
+    {
+        if (!Version.TryParse(real, out var v) || v > LastWithout) return false;
+        var music = Path.Combine(Path.GetDirectoryName(exe)!, "..", "_work", "Data", "Music");
+        try { return Directory.Exists(music) && Directory.EnumerateFiles(music, "*.dls", SearchOption.AllDirectories).Any(HasCompressed); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>Whether a collection of instruments (DLS, a RIFF file) has sounds that are not plain PCM.</summary>
+    private static bool HasCompressed(string file)
+    {
+        using var r = new BinaryReader(File.OpenRead(file), Encoding.Latin1);
+        var s = r.BaseStream;
+        while (s.Position + 12 <= s.Length)
+        {
+            var (id, size) = (new string(r.ReadChars(4)), r.ReadUInt32());
+            var end = s.Position + size + (size & 1);
+            // (a list is gone into: what follows its name are chunks again)
+            if (id is "RIFF" or "LIST") end = s.Position + 4;
+            else if (id == "fmt " && r.ReadUInt16() != 1) return true;
+            s.Position = end;
+        }
+        return false;
+    }
+
     public static string AutorunDsound(string dir) => Path.Combine(dir, Autorun, Dsound);
 
     /// <summary>

@@ -1,3 +1,4 @@
+using System.Text;
 using WiReWrap.Core;
 using Xunit;
 
@@ -97,6 +98,46 @@ public class SoundLogTests
     {
         var c = SoundLog.ParseReal(log, default)!;
         Assert.Equal((state, eax), (c.State, c.Eax));
+    }
+
+    /// <summary>A collection of instruments with sounds in these formats: 1 is PCM, 2 is ADPCM.</summary>
+    internal static byte[] Dls(params short[] formats)
+    {
+        static byte[] Chunk(string id, params byte[][] parts)
+        {
+            var data = parts.SelectMany(p => p).ToArray();
+            return [.. Encoding.ASCII.GetBytes(id), .. BitConverter.GetBytes(data.Length), .. data, .. new byte[data.Length & 1]];
+        }
+        var waves = formats.Select(f => Chunk("LIST", "wave"u8.ToArray(), Chunk("fmt ", BitConverter.GetBytes(f), new byte[15]), Chunk("data", new byte[7]))).ToArray();
+        return Chunk("RIFF", "DLS "u8.ToArray(), Chunk("vers", new byte[8]), Chunk("LIST", ["wvpl"u8.ToArray(), .. waves]));
+    }
+
+    [Theory]
+    [InlineData(new short[] { 1, 1 }, "3.3.1", false)]
+    [InlineData(new short[] { 1, 2 }, "3.3.1", true)]
+    // (a newer one may have learned it; if not, its log says so)
+    [InlineData(new short[] { 1, 2 }, "3.4.0", false)]
+    [InlineData(new short[] { 1, 2 }, null, false)]
+    public void FindsCompressedInstruments(short[] formats, string? real, bool expected)
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\System\Gothic2.exe");
+        Directory.CreateDirectory(t[@"g\_work\Data\Music"]);
+        File.WriteAllBytes(t[@"g\_work\Data\Music\a.dls"], Dls(formats));
+        Assert.Equal(expected, Gothic.LosesInstruments(exe, real));
+    }
+
+    [Fact]
+    public void AReportShowsTheLastRun()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t["data"], t["roaming"]);
+        var exe = t.Pe(@"g\game.exe");
+        static string Run(int pid) => Loaded + $"[       1 0001]   module: C:\\dsound.dll (pid {pid})\n" + string.Concat(Enumerable.Range(0, 300).Select(i => $"[1 1] run {pid}\n"));
+        File.WriteAllText(t[@"g\reAL.log"], Run(7) + Run(8));
+        var r = Report.Create(paths, new ComponentStore(paths), "1.0.0", new Report.Game("Test", exe, GameAnalyzer.Analyze(exe, null)));
+        Assert.Contains("] run 8", r);
+        Assert.DoesNotContain("] run 7", r);
     }
 
     [Fact]

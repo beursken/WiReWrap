@@ -855,6 +855,10 @@ public class UiTests(Ui ui)
         Assert.False(game.LacksReDm);
         Assert.True(main.Settings.IsOwn(t[@"g\reAL.ini"]));
 
+        // (another program is just writing the file)
+        using (new FileStream(t[@"g\reAL.ini"], FileMode.Open, FileAccess.Write, FileShare.Read)) await game.LookAsync();
+        await game.LookAsync();
+
         // its file goes: the game would be left without music
         File.Delete(t[@"data\registered\reDM.dll"]);
         await main.Real.CheckSystemAsync();
@@ -863,6 +867,40 @@ public class UiTests(Ui ui)
         main.CloseMessage.Execute(null);
         await game.LookAsync();
         Assert.True(game.LacksReDm);
+    });
+
+    [Fact]
+    public Task MissingInstrumentsAreNamedAndReDmGoesWithItsLastGame() => ui.RunAsync(async (main, window, t) =>
+    {
+        AddReal(t);
+        var exe = t.Pe(@"g\System\Gothic2.exe");
+        t.Pe(@"g\System\vdfs32g.dll");
+        Installer.Apply(new InstallRequest(exe, SourceFile.Of(t.Pe(@"src\dsound.dll", text: "reAL.ini reAL-version:3.2.2")), null, null));
+        await main.Games.AddAsync(exe);
+        var game = main.Games.Selected!;
+        await game.LookAsync();
+        Assert.DoesNotContain("instruments", game.LacksReDmText);
+        Directory.CreateDirectory(t[@"g\_work\Data\Music\new"]);
+        File.WriteAllBytes(t[@"g\_work\Data\Music\new\a.dls"], SoundLogTests.Dls(1, 2));
+        await game.LookAsync();
+        Assert.Contains("instruments will be missing", game.LacksReDmText);
+        await DoAsync(game, game.TurnReDmOn);
+
+        Directory.CreateDirectory(t[@"data\logs"]);
+        File.WriteAllText(t[@"data\logs\reDM.log"], $"[1 1] reAL 3.3.1 (x) loaded into {exe}\n[1 1] music: synth refused a wave download (-4, 9 bytes)\n");
+        await game.LookAsync();
+        Assert.Contains(game.Checks, c => c.IsWarning && c.Text.StartsWith("reDM: reAL could not load some instruments"));
+
+        var asked = new List<string>();
+        main.Ask = q =>
+        {
+            asked.Add(q.Title);
+            return true;
+        };
+        await DoAsync(game, game.Remove);
+        while (main.Registered.IsReDmHere) await Task.Delay(10);
+        Assert.Equal("Turn off reDM for Windows too?", asked[^1]);
+        Assert.Empty(main.Real.ForAllOfWindows);
     });
 
     [Fact]

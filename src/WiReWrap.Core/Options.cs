@@ -125,8 +125,19 @@ public static class RealOptions
     public static Option ReDm { get; } = All.First(o => o.Key == "redm");
 
     /// <summary>What applies to a game: its own value, or the one for all games.</summary>
-    public static string? ValueFor(Option o, AppPaths paths, string exe) =>
-        OptionFile.ForGame(ComponentKind.Real, exe).Get(o) ?? OptionFile.Global(ComponentKind.Real, paths).Get(o);
+    public static string? ValueFor(Option o, AppPaths paths, string exe) => OwnValue(o, exe) ?? Read(o, () => OptionFile.Global(ComponentKind.Real, paths));
+
+    /// <summary>The game's own value.</summary>
+    public static string? OwnValue(Option o, string exe) => Read(o, () => OptionFile.ForGame(ComponentKind.Real, exe));
+
+    // (what cannot be read, since another program is just writing it, says nothing)
+    private static string? Read(Option o, Func<OptionFile> open)
+    {
+        string? value = null;
+        try { Patience.Try(() => value = open().Get(o)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Reading the settings of reAL"); }
+        return value;
+    }
 }
 
 public static class AlsoftOptions

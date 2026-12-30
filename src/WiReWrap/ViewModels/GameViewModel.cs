@@ -100,18 +100,20 @@ public sealed class GameViewModel : ObservableObject
     public async Task LookAsync()
     {
         var id = ++_look;
+        var real = _main.Store.InstalledVersion(ComponentKind.Real);
         var (exe, info, engines, started, paths, probe) = (Exe, _game.Info, State.Engines, _started, _main.Paths, UseDxWnd && _canWrite is null);
         _looking++;
         try
         {
             var fixes = Fixes.LookAsync();
-            var (eax, checks, canWrite, logs, wrappers, lacksReDm, isAdmin) = await Task.Run(() =>
+            var (eax, checks, canWrite, logs, wrappers, lacksReDm, isAdmin, loses) = await Task.Run(() =>
             {
                 var lines = new List<CheckLine>();
                 var isAdminGame = engines.HasFlag(Engines.Real) && Gothic.OpensMusicFirst(exe) && AdminStart.IsUsual(exe);
                 var lacks = engines.HasFlag(Engines.Real) && NeedsReDm(exe, isAdminGame);
                 if (engines.HasFlag(Engines.Real)) lines.Add(Describe(ComponentKind.Real, SoundLog.RealFile(exe), started, "reAL", () =>
                     lacks ? WhyNoLog.MusicFirst : !SoundLog.HasRealLog(paths, exe) && AdminStart.IsNeeded(exe) ? WhyNoLog.Admin : WhyNoLog.Unknown));
+                if (engines.HasFlag(Engines.Real) && SoundLog.LacksInstruments(paths, exe)) lines.Add(new CheckLine(Texts.T("reDM: reAL could not load some instruments, so they are missing in the music."), IsWarning: true));
                 // (DSOAL plays through an OpenAL Soft of its own, and the log does not say which of the two has written it)
                 var openAl = new[] { ComponentKind.Dsoal, ComponentKind.OpenAlSoft }.Where(k => engines.HasFlag(k == ComponentKind.Dsoal ? Engines.Dsoal : Engines.OpenAlSoft)).Select(ComponentStore.NameOf).ToList();
                 if (openAl.Count > 0) lines.Add(Describe(ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe), started, string.Join(" / ", openAl), () =>
@@ -120,7 +122,7 @@ public sealed class GameViewModel : ObservableObject
                     GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).Select(l => new LogLine(l)).ToList(),
                     OptionFile.Kinds.Where(k => (engines & EnginesOf(k)) != 0).Select(k => new WrapperLine(ComponentStore.NameOf(k), ChangesOf(k, exe), _editWrapper[k])).ToList(),
                     // (a log that was written since shows that it is loaded all the same)
-                    lacks && (SoundLog.RealFile(exe) is not { } log || File.GetLastWriteTime(log) < started), isAdminGame);
+                    lacks && (SoundLog.RealFile(exe) is not { } log || File.GetLastWriteTime(log) < started), isAdminGame, lacks && !isAdminGame && Gothic.LosesInstruments(exe, real));
             });
             var show = await fixes;
             if (id != _look) return;
@@ -133,9 +135,9 @@ public sealed class GameViewModel : ObservableObject
             var changed = eax?.File != _eax?.File || eax?.IsOn != _eax?.IsOn;
             _eax = eax;
             if (changed) RaiseAll(nameof(HasEaxSwitch), nameof(EaxSwitchText), nameof(EaxFile), nameof(EaxOn));
-            if (isAdmin != _isAdminGame)
+            if (isAdmin != _isAdminGame || loses != _losesInstruments)
             {
-                _isAdminGame = isAdmin;
+                (_isAdminGame, _losesInstruments) = (isAdmin, loses);
                 RaiseAll(nameof(CanTurnReDmOn), nameof(LacksReDmText));
             }
             (Checks, LacksReDm) = (checks, lacksReDm);
@@ -548,8 +550,8 @@ public sealed class GameViewModel : ObservableObject
         var hadReal = State.Engines.HasFlag(Engines.Real);
         await RunAsync(Choice, Fixes.Plan(), wanted: await Recommended.AskAsync(Choice));
         if (CanTurnReDmOn && !hadReal && _main.Ask(new(Texts.T("Turn on reDM?"),
-                Texts.T("This game opens its music through DirectMusic first. Windows then loads its own DirectSound, and reAL most likely stays without effect.\n\nWith reDM, reAL plays the music too and is loaded in time. For this, Windows is told to use it as DirectMusic for your user account. Only games with reDM turned on use it."),
-                Texts.T("Turn on reDM"), Texts.T("Continue without")) { IsDoDefault = true })) await TurnReDmOnAsync();
+                Texts.T("This game opens its music through DirectMusic first. Windows then loads its own DirectSound, and reAL most likely stays without effect.\n\nWith reDM, reAL plays the music too and is loaded in time. For this, Windows is told to use it as DirectMusic for your user account. Only games with reDM turned on use it.") + MissingInstruments,
+                Texts.T("Turn on reDM"), Texts.T("Continue without")) { IsDoDefault = !_losesInstruments, IsWarning = _losesInstruments })) await TurnReDmOnAsync();
     }
 
     // ---------------------------------------------------------------- a game that opens its music before its sound
@@ -557,12 +559,13 @@ public sealed class GameViewModel : ObservableObject
     private bool _needsReDm;
     /// <summary>Whether reAL is set up, but most likely never loaded.</summary>
     public bool LacksReDm { get => _needsReDm; private set { if (Set(ref _needsReDm, value)) RaiseAll(nameof(CanTurnReDmOn), nameof(LacksReDmText)); } }
-    private bool _isAdminGame;
+    private bool _isAdminGame, _losesInstruments;
+    private string MissingInstruments => _losesInstruments ? "\n\n" + Texts.T("But instruments will be missing in the music: this game has compressed ones, which reAL cannot play yet. It is better to install the extension Union or SystemPack and to set reAL up anew, since it is then loaded without reDM.") : "";
     /// <summary>With administrator's rights, Windows passes over what is registered for the user alone.</summary>
     public bool CanTurnReDmOn => LacksReDm && !_isAdminGame;
     public string LacksReDmText => _isAdminGame
         ? Texts.T("reAL most likely stays without effect here: this game opens DirectMusic first, and Windows then loads its own DirectSound. reDM could help, but Windows starts this game with administrator rights and then ignores reDM. In the properties of the program file, turn off “Run this program as an administrator” and the compatibility mode if they are turned on.")
-        : Texts.T("reAL most likely stays without effect here: this game opens DirectMusic first, and Windows then loads its own DirectSound. With reDM, reAL plays the music too and is loaded in time.");
+        : Texts.T("reAL most likely stays without effect here: this game opens DirectMusic first, and Windows then loads its own DirectSound. With reDM, reAL plays the music too and is loaded in time.") + MissingInstruments;
     public ICommand TurnReDmOn { get; }
 
     private bool NeedsReDm(string exe, bool isAdminGame) => Gothic.OpensMusicFirst(exe)
@@ -588,6 +591,17 @@ public sealed class GameViewModel : ObservableObject
         if (ok) _main.Tell(Texts.F("reDM is turned on for {0}. Choose “Creative EAX 2” as the sound provider in the game.", Title));
     }
 
+    private bool UsesReDm => State.Engines.HasFlag(Engines.Real) && RealOptions.ValueFor(RealOptions.ReDm, _main.Paths, Exe) is { } on && Option.IsTrue(on);
+
+    /// <summary>After the last game with reDM: Windows would go on loading it for every program that plays music through DirectMusic.</summary>
+    private async Task OfferReDmOffAsync()
+    {
+        if (!_main.Registered.IsReDmHere || _main.Games.Games.Any(g => g.UsesReDm)) return;
+        if (_main.Ask(new(Texts.T("Turn off reDM for Windows too?"),
+                Texts.T("No game that is set up here uses reDM any more, but it is still registered as DirectMusic for your user account. That does no harm: it passes everything on to Windows. Only keep it if a game that is not in the list uses it."),
+                Texts.T("Turn off"), Texts.T("Keep")) { IsDoDefault = true })) await Job.RunAsync(Texts.T("Adjusting Windows …"), _main.Real.UnregisterReDmAsync);
+    }
+
     private void SetOwnRealIni(string exe)
     {
         _main.Settings.SetOwn(OptionFile.PathOf(ComponentKind.Real, exe), true);
@@ -610,8 +624,10 @@ public sealed class GameViewModel : ObservableObject
         if (delete.Count > 0 && !_main.Ask(new(Title,
                 Texts.F("Also delete the settings that WiReWrap has made for this game?\n\n{0}\n\nIf you keep them, they apply again as soon as you set up the game anew.", string.Join("\n", delete.Select(f => "• " + Path.GetFileName(f)))),
                 Texts.T("Delete"), Texts.T("Keep")))) delete = [];
+        var hadReDm = !engines.HasFlag(Engines.Real) && UsesReDm;
         var ok = await Job.RunAsync(JobText(engines), () => ApplyCoreAsync(engines, fixes, delete, undo, wanted), canCancel: true);
         _main.Games.Update();
+        if (ok && hadReDm) await OfferReDmOffAsync();
         if (ok) _main.Tell(DoneText(engines));
     }
 

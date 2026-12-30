@@ -21,7 +21,7 @@ public static partial class GameLogs
         var logs = new List<(ComponentKind? Source, string File)>();
         logs.AddRange(SoundLog.RealFiles(exe).Select(f => ((ComponentKind?)ComponentKind.Real, f)));
         if (OwnRealLog(exe) is { } own) logs.Add((ComponentKind.Real, own));
-        if (SoundLog.IsMusicOf(paths, exe)) logs.Add((ComponentKind.Real, paths.MusicLog));
+        if (SoundLog.MusicOf(paths, exe) is not null) logs.Add((ComponentKind.Real, paths.MusicLog));
         logs.Add((ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe)));
         // Xidi names its log after the program and the number of the process: Xidi.dinput8_game_1234.log
         var xidi = new Regex($@"^Xidi(\.\w+)?_{Regex.Escape(Path.GetFileNameWithoutExtension(exe))}(\.exe)?_\d+\.log$", RegexOptions.IgnoreCase);
@@ -38,7 +38,7 @@ public static partial class GameLogs
 
     /// <summary>The place the user has chosen for this game's log of reAL.</summary>
     private static string? OwnRealLog(string exe) =>
-        OptionFile.ForGame(ComponentKind.Real, exe).Get(RealOptions.All.First(o => o.Key == "logfile")) is { Length: > 0 } f && Path.GetExtension(f).ToLowerInvariant() is ".log" or ".txt"
+        RealOptions.OwnValue(RealOptions.All.First(o => o.Key == "logfile"), exe) is { Length: > 0 } f && Path.GetExtension(f).ToLowerInvariant() is ".log" or ".txt"
             ? Path.GetFullPath(f, Path.GetDirectoryName(exe)!) : null;
 
     private static IEnumerable<string> Files(string dir, string pattern)

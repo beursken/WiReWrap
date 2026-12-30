@@ -270,6 +270,13 @@ public sealed class OptionsViewModel : ObservableObject
         RefreshSystem();
     }
 
+    /// <summary>The other way round, once no game needs it any more.</summary>
+    internal async Task UnregisterReDmAsync()
+    {
+        await _main.WriteAsync(() => _system.SetReDm(false, ""));
+        RefreshSystem();
+    }
+
     private void RefreshSystem()
     {
         RaiseAll(nameof(ComRedirect), nameof(ReDmServer));
