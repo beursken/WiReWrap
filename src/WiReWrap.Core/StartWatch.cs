@@ -29,10 +29,12 @@ public static class StartWatch
 
     internal static bool RunsFrom(string folder)
     {
-        var root = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
+        folder = Path.GetFullPath(folder);
+        // (a game may lie on a drive itself: what else runs from that drive is not the game)
+        var isDrive = Path.GetDirectoryName(folder) is null;
         foreach (var p in Process.GetProcesses())
             using (p)
-                if (FileOf(p.Id)?.StartsWith(root, StringComparison.OrdinalIgnoreCase) == true) return true;
+                if (FileOf(p.Id) is { } file && (isDrive ? folder.Equals(Path.GetDirectoryName(file), StringComparison.OrdinalIgnoreCase) : GameScanner.IsIn(file, folder))) return true;
         return false;
     }
 

@@ -9,6 +9,9 @@ public sealed record FixPlan(IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix
 {
     public static readonly FixPlan None = new([], []);
 
+    /// <summary>Films to bring back.</summary>
+    public IReadOnlyList<VideoMove> Videos { get; init; } = [];
+
     /// <summary>What was taken back earlier and is to be carried out again.</summary>
     public IReadOnlyList<AppliedFix> Again { get; init; } = [];
 }
@@ -82,7 +85,7 @@ public sealed class FixesViewModel : ObservableObject
     private async Task EditAsync(GameFix? old)
     {
         var editor = new FixEditorViewModel(_game.Exe, _game.Analysis.Bits, old);
-        if (_main.AskFix(editor) && editor.Fix is { } fix) await PutAsync(old, fix);
+        if (_main.AskFix(editor)) await PutAsync(old, editor.Fix);
     }
 
     /// <summary>Takes a fix into the user's own, in the place of another one or as a new one, and ticks it.</summary>
@@ -172,6 +175,8 @@ public sealed class FixesViewModel : ObservableObject
     public bool CanTake(IEnumerable<GameFix> fixes) => Rows.Any(r => fixes.Contains(r.Fix) && r.CanChange && !r.IsOn);
     public bool AreInPlace(IEnumerable<GameFix> fixes) => Rows.Where(r => fixes.Contains(r.Fix)).Select(r => r.IsInPlace).DefaultIfEmpty(false).All(x => x);
 
+    internal bool AreTicked(IEnumerable<GameFix> fixes) => Rows.Any(r => fixes.Contains(r.Fix) && r.IsOn && !r.IsInPlace);
+
     public FixPlan Plan()
     {
         var changes = Rows.Where(r => r.IsOn != r.IsInPlace).ToList();
@@ -205,7 +210,9 @@ public sealed class FixViewModel(FixesViewModel owner, GameFix fix, FixLook look
 
     public string Title => fix.Why.Length > 0 ? Texts.T(fix.Why) : $"{fix.Key} = {fix.Value}";
     public override string ToString() => Title;
-    public string Details => $"{fix.Name} · {(fix.Section is null ? "" : $"[{fix.Section}] ")}{fix.Key}: " + (look.State switch
+    /// <summary>The file, with its folder where that is not the one of the program: a game may have two of the same name.</summary>
+    private string Place => fix.IsRegistry || !fix.Place.Contains(@"\..\") ? fix.Name : Path.Combine(Path.GetFileName(Path.GetDirectoryName(fix.Place)!), fix.Name);
+    public string Details => $"{Place} · {(fix.Section is null ? "" : $"[{fix.Section}] ")}{fix.Key}: " + (look.State switch
     {
         FixState.Different => $"{Shown(look.Now)} → {Shown(fix.Value)}",
         FixState.Same when applied is not null => Texts.F("{0} (set by WiReWrap, before: {1})", Shown(fix.Value), applied.Before ?? Texts.T("not there")),

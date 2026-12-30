@@ -48,11 +48,8 @@ public static partial class SoundLog
     public static Dictionary<string, string> Variables(AppPaths paths, string exe, Engines engines)
     {
         var v = new Dictionary<string, string>();
-        if (engines.HasFlag(Engines.Real))
-        {
-            // (a more detailed log that the user has asked for stays)
-            if (!HasRealLog(paths, exe)) v["REAL_LOG"] = "1";
-        }
+        // (a more detailed log that the user has asked for stays)
+        if (engines.HasFlag(Engines.Real) && !HasRealLog(paths, exe)) v["REAL_LOG"] = "1";
         if ((engines & (Engines.OpenAlSoft | Engines.Dsoal)) != 0)
         {
             Directory.CreateDirectory(paths.LogsDir);
@@ -82,19 +79,32 @@ public static partial class SoundLog
         if (file is null) return null;
         try
         {
-            var text = Encoding.Latin1.GetString(Beginning(file));
+            var text = Encoding.Latin1.GetString(MainPart(file));
             var when = File.GetLastWriteTime(file);
             return kind == ComponentKind.Real ? ParseReal(text, when) : ParseAlsoft(text, when);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    // (what matters stands near the beginning; detailed logs grow large)
-    private static byte[] Beginning(string file)
+    /// <summary>The log or, of a large one, its end if the last run begins there, or else its beginning: what matters stands near the beginning of a run.</summary>
+    private static byte[] MainPart(string file)
     {
+        const int Most = 8 << 20;
         using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var b = new byte[Math.Min(s.Length, 8 << 20)];
-        return b[..s.ReadAtLeast(b, b.Length, false)];
+        if (s.Length > Most)
+        {
+            s.Position = s.Length - Most;
+            var end = Part();
+            if (Runs().IsMatch(Encoding.Latin1.GetString(end))) return end;
+            s.Position = 0;
+        }
+        return Part();
+
+        byte[] Part()
+        {
+            var b = new byte[Math.Min(s.Length - s.Position, Most)];
+            return b[..s.ReadAtLeast(b, b.Length, false)];
+        }
     }
 
     /// <summary>What reDM has written in the last run, if that was this game: there is one log for all of them.</summary>
@@ -106,7 +116,7 @@ public static partial class SoundLog
         try
         {
             if (!File.Exists(file)) return null;
-            var run = LastRun(IniFile.Ansi.GetString(Beginning(file)));
+            var run = LastRun(IniFile.Ansi.GetString(MainPart(file)));
             return Runs().Match(run) is { Success: true } m && m.Groups[1].Value.Equals(exe, StringComparison.OrdinalIgnoreCase) ? run : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
@@ -122,7 +132,7 @@ public static partial class SoundLog
     public static bool ShowsRealAlone(string? file, DateTime? started)
     {
         if (file is null) return false;
-        try { return !(File.GetLastWriteTime(file) < started) && !WithReDm().IsMatch(LastRun(Encoding.Latin1.GetString(Beginning(file)))); }
+        try { return !(File.GetLastWriteTime(file) < started) && !WithReDm().IsMatch(LastRun(Encoding.Latin1.GetString(MainPart(file)))); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 

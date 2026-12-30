@@ -60,7 +60,6 @@ public sealed class ProfileViewModel(ProfilesViewModel owner, Profile profile) :
     /// <summary>What screen readers call the entry in the list.</summary>
     public override string ToString() => Title;
     public string Help => Texts.T(profile.Help);
-    public string Icon => profile.Id switch { "headphones" => "\uE7F6", "auto" => "\uE895", _ => "\uE7F5" };
     public bool IsSelected { get => owner.IsCurrent(profile); set { if (value && !IsSelected) owner.ChooseAsync(profile).Go(); } }
     public void Refresh() => Raise("");
 }

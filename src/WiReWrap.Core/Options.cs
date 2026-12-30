@@ -38,7 +38,7 @@ public sealed record Option(string Section, string Key, string Group, string Tit
         if (value.AsSpan().IndexOfAny('\r', '\n') >= 0) return Texts.T("Line breaks are not possible.");
         if (Type != OptionType.Number) return null;
         if (Choices.Any(c => c.Value.Equals(value, StringComparison.OrdinalIgnoreCase))) return null;
-        var ok = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n)
+        var ok = double.TryParse(value, NumberStyles.Float & ~NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out var n)
                  && n >= Min && n <= Max && (!Integer || n == Math.Floor(n));
         if (ok) return null;
         var (min, max) = (Min.ToString(CultureInfo.InvariantCulture), Max.ToString(CultureInfo.InvariantCulture));
@@ -237,7 +237,7 @@ public sealed class OptionFile
     public ComponentKind Kind { get; }
     public string Path { get; }
     private readonly IniFile _ini;
-    // reAL also takes keys above the first section
+    // reAL also takes keys above the first section, and DXVK's file has no sections
     private readonly bool _headless;
 
     // the files of dgVoodoo, DxWnd and dxwrapper always hold every key: there the default is written instead of nothing
@@ -248,8 +248,13 @@ public sealed class OptionFile
     {
         Kind = kind;
         Path = path;
-        _headless = kind == ComponentKind.Real;
-        var (ignoreCase, encoding, alsoft) = kind == ComponentKind.OpenAlSoft ? (false, IniFile.Utf8, true) : (true, IniFile.Ansi, false);
+        _headless = kind is ComponentKind.Real or ComponentKind.Dxvk;
+        var (ignoreCase, encoding, alsoft) = kind switch
+        {
+            ComponentKind.OpenAlSoft => (false, IniFile.Utf8, true),
+            ComponentKind.Dxvk => (false, IniFile.Utf8, false),
+            _ => (true, IniFile.Ansi, false),
+        };
         IniFile? ini = null;
         Patience.Try(() => ini = File.Exists(path) ? IniFile.Load(path, ignoreCase, encoding, alsoft)
             : kind == ComponentKind.DxWnd ? IniFile.Parse(DxWndOptions.Template, ignoreCase, encoding)
@@ -265,6 +270,7 @@ public sealed class OptionFile
         ComponentKind.Xidi => XidiOptions.All,
         ComponentKind.DxWnd => DxWndOptions.All,
         ComponentKind.DxWrapper => DxWrapperOptions.All,
+        ComponentKind.Dxvk => DxvkOptions.All,
         _ => [],
     };
 
@@ -292,6 +298,7 @@ public sealed class OptionFile
         ComponentKind.Xidi => "Xidi.ini",
         ComponentKind.DxWnd => "dxwnd.dxw",
         ComponentKind.DxWrapper => "dxwrapper.ini",
+        ComponentKind.Dxvk => "dxvk.conf",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     });
 
@@ -311,7 +318,7 @@ public sealed class OptionFile
 
     public void Set(Option o, string? value)
     {
-        if (value is not null && _headless && IniFile.Ansi.GetString(IniFile.Ansi.GetBytes(value)) != value)
+        if (value is not null && Kind == ComponentKind.Real && IniFile.Ansi.GetString(IniFile.Ansi.GetBytes(value)) != value)
             throw new UserException(Texts.F("{0}: This path contains characters that reAL cannot read.", Texts.T(o.Title)));
         if (value?.Contains('#') == true && Kind == ComponentKind.OpenAlSoft)
             throw new UserException(Texts.F("{0}: OpenAL Soft cannot read a value with “#”, since a comment begins there.", Texts.T(o.Title)));

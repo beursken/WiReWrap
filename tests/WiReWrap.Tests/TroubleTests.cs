@@ -19,6 +19,7 @@ public class TroubleTests
             Assert.StartsWith(Texts.T("Another program is using a file at the moment."), inUse);
             Assert.EndsWith($"({t["a.txt"]})", inUse);
         }
+        Assert.EndsWith(@"(D:\Baldur's Gate\dsound.dll)", Trouble.TextOf(new UnauthorizedAccessException(@"Access to the path 'D:\Baldur's Gate\dsound.dll' is denied.")));
         var missing = Trouble.TextOf(Assert.ThrowsAny<IOException>(() => File.ReadAllText(t["b.txt"])));
         Assert.Contains(new Win32Exception(2).Message, missing);
         Assert.Contains(t["b.txt"], missing);

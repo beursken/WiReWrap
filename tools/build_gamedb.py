@@ -94,6 +94,10 @@ for name, note in json.loads((ROOT / "tools/notes.json").read_text(encoding="utf
         continue
     g["note"] = note
 
+# a later game for 64-bit Windows only has the same name
+for name in "Prey", "Star Wars Battlefront 2", "Star Wars: Battlefront":
+    games[key(name)]["x86"] = True
+
 out = sorted(games.values(), key=lambda g: g["name"].lower())
 for g in out:
     for k in [k for k, v in g.items() if v in (None, "", False, [])]:

@@ -14,6 +14,7 @@ WiReWrap's own code is under the [MIT License](LICENSE). It contains no code of 
 | [Xidi](https://github.com/samuelgr/Xidi) by Samuel Grossman | BSD-3-Clause | `Xidi.32.dll`, `Xidi.64.dll`, its `dinput.dll`, `dinput8.dll`, `winmm.dll` |
 | [DxWnd](https://sourceforge.net/projects/dxwnd/) by gho, only on request | GPL-3.0, whose text is kept beside it | `dxwnd.dll`, its loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll`, `opengl32.dll` |
 | [dxwrapper](https://github.com/elishacloud/dxwrapper) by Elisha Riedlinger, only on request | zlib, with parts under other licences; its `License.txt` is kept beside it | `dxwrapper.dll`, `dxwrapper.ini`, its loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll` |
+| [DXVK](https://github.com/doitsujin/dxvk) by Philip Rebohle and others, only on request | zlib | `d3d8.dll`, `d3d9.dll` |
 
 Each is fetched only once it is set up for a game, as published from their releases on GitHub, or SourceForge for DxWnd, and their files are not changed.
 
@@ -49,6 +50,11 @@ and not under the MIT License.
 
 `src/WiReWrap.Core/Data/recommendations.json` was written for this project. It takes single facts (which wrapper or setting
 helps which game) from [PCGamingWiki](https://www.pcgamingwiki.com/), whose pages are linked, but none of its text.
+
+## Videos and links
+
+`src/WiReWrap.Core/Data/extras.json` was written for this project as well. It names files and links to the pages of fixes and patches by others.
+These single facts come from [PCGamingWiki](https://www.pcgamingwiki.com/), whose pages are linked; none of its text and none of the linked files is contained.
 
 ## Self-contained releases
 

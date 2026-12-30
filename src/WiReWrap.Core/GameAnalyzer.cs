@@ -41,6 +41,8 @@ public enum Engines
     OneCore = 131072,
     /// <summary>DSOAL's dsound.dll in reAL's place, with the OpenAL Soft that comes with it (32 and 64-bit).</summary>
     Dsoal = 262144,
+    /// <summary>DXVK in place of Direct3D 8 and 9: they are drawn with Vulkan.</summary>
+    Dxvk = 524288,
 
     /// <summary>What is changed in the program file itself.</summary>
     Marks = LargeAddress | OneCore,
@@ -53,12 +55,19 @@ public enum Engines
 [Flags]
 public enum InputApis { None = 0, DirectInput = 1, DirectInput8 = 2, WinMm = 4 }
 
-public sealed record GameAnalysis(Bits Bits, bool DirectSound, bool OpenAl, bool WaveOut, Engines Recommended, string Reason)
+/// <summary>The interfaces after Direct3D 9. The wrappers here do not reach them; they are only told.</summary>
+[Flags]
+public enum NewDirect3D { None = 0, Direct3D10 = 1, Direct3D11 = 2, Direct3D12 = 4 }
+
+public sealed record GameAnalysis(Bits Bits, bool DirectSound, bool OpenAl, Engines Recommended, string Reason)
 {
     /// <summary>The parts of dgVoodoo for what the game knows, and Direct3D Retained Mode; only told, never set up unasked.</summary>
     public Engines Graphics { get; init; }
     public InputApis Input { get; init; }
     public bool OpenGl { get; init; }
+    public NewDirect3D Newer { get; init; }
+    /// <summary>The highest version of EAX whose marks are in the game's files, or 0.</summary>
+    public int Eax { get; init; }
     /// <summary>The program file has the mark for 4 GB.</summary>
     public bool LargeAddress { get; init; }
     /// <summary>The same for the mark for one core.</summary>
@@ -91,7 +100,7 @@ public static partial class GameAnalyzer
             var pe = PeFile.Read(file);
             if (pe.Bits is not (Bits.X86 or Bits.X64)) continue;
             double score = Math.Log2(Math.Max(1, new FileInfo(file).Length / 65536.0)) - depth * 0.7;
-            if (Seldom().IsMatch(rest)) score -= 20;
+            if (Seldom().IsMatch(rest) || IsSpare(file, pe)) score -= 20;
             if (pe.Imports.Contains("dsound.dll") || pe.Imports.Contains("openal32.dll")) score += 6;
             if (pe.Imports.Any(i => GraphicsDll().IsMatch(i))) score += 4;
             if (key.Length > 2 && (wanted.Contains(key) || key.Contains(wanted))) score += 4;
@@ -100,6 +109,10 @@ public static partial class GameAnalyzer
         }
         return [.. found.OrderByDescending(f => f.Score).Select(f => f.Path)];
     }
+
+    /// <summary>A copy kept below the game's folder, to be put there when needed: it asks for DLLs that lie above it, where Windows does not look. One that Windows has itself, such as a wrapper's dsound.dll above, says nothing.</summary>
+    private static bool IsSpare(string file, PeFile pe) => Path.GetDirectoryName(file) is { } dir && Path.GetDirectoryName(dir) is { } above
+        && pe.Imports.Any(i => !File.Exists(Path.Combine(dir, i)) && File.Exists(Path.Combine(above, i)) && !File.Exists(Path.Combine(Environment.SystemDirectory, i)));
 
     public static GameAnalysis Analyze(string exe, GameInfo? info)
     {
@@ -126,6 +139,9 @@ public static partial class GameAnalyzer
                 | (seen.Overlaps(["glide.dll", "glide2x.dll", "glide3x.dll"]) ? Engines.DgGlide : 0) | (seen.Contains("d3drm.dll") ? Engines.D3drm : 0),
             Input = (seen.Contains("dinput.dll") ? InputApis.DirectInput : 0) | (seen.Contains("dinput8.dll") ? InputApis.DirectInput8 : 0) | (seen.Contains(Joy) ? InputApis.WinMm : 0),
             OpenGl = seen.Contains("opengl32.dll"),
+            Newer = (seen.Overlaps(["d3d10.dll", "d3d10_1.dll"]) ? NewDirect3D.Direct3D10 : 0) | (seen.Contains("d3d11.dll") ? NewDirect3D.Direct3D11 : 0) | (seen.Contains("d3d12.dll") ? NewDirect3D.Direct3D12 : 0),
+            // (FMOD brings the marks of every version with it)
+            Eax = fmod ? 0 : EaxMarks.Where(m => seen.Contains(m.Mark)).Select(m => m.Version).DefaultIfEmpty().Max(),
             LargeAddress = pe.LargeAddress, OneCore = pe.OneCore,
         };
     }
@@ -145,19 +161,38 @@ public static partial class GameAnalyzer
             not Bits.X86 => (Engines.None, Texts.Mark("No readable program file")),
             _ when info?.Api == "openal" => (Engines.OpenAlSoft, Texts.Mark("EAX runs through OpenAL in this game")),
             _ when info?.Api == "dsound" => (Engines.Real, Texts.Mark("EAX runs through DirectSound in this game")),
-            _ when ds && al => (Engines.Real | Engines.OpenAlSoft, Texts.Mark("The game knows DirectSound and OpenAL")),
-            _ when al => (Engines.OpenAlSoft, Texts.Mark("The game uses OpenAL")),
-            _ when ds => (Engines.Real, Texts.Mark("The game uses DirectSound")),
+            _ when ds && al => (Engines.Real | Engines.OpenAlSoft, ""),
+            _ when al => (Engines.OpenAlSoft, ""),
+            _ when ds => (Engines.Real, ""),
             _ when wave => (Engines.Real | Engines.RealWinmm, Texts.Mark("The game uses waveOut only")),
             _ => (Engines.Real, Texts.Mark("Interface not recognisable, DirectSound is most likely")),
         };
-        return new GameAnalysis(bits, ds, al, wave, engines, reason);
+        return new GameAnalysis(bits, ds, al, engines, reason);
     }
 
     private const string Ds = "dsound.dll", Al = "openal32", Wave = "waveoutopen", Joy = "joygetpos", Fmod = "fmod wasapi output";
     private static readonly string[] Marks =
-        [Ds, "directsoundcreate", Al, Wave, Joy, Fmod, "ddraw.dll", "d3d8.dll", "d3d9.dll", "glide.dll", "glide2x.dll", "glide3x.dll", "d3drm.dll", "opengl32.dll", "dinput.dll", "dinput8.dll"];
+        [Ds, "directsoundcreate", Al, Wave, Joy, Fmod, "ddraw.dll", "d3d8.dll", "d3d9.dll", "glide.dll", "glide2x.dll", "glide3x.dll", "d3drm.dll", "opengl32.dll", "dinput.dll", "dinput8.dll",
+         "d3d10.dll", "d3d10_1.dll", "d3d11.dll", "d3d12.dll"];
     private static readonly (string Mark, byte[] Ansi, byte[] Wide)[] MarkBytes = [.. Marks.Select(m => (m, Encoding.ASCII.GetBytes(m), Encoding.Unicode.GetBytes(m)))];
+
+    /// <summary>What a game names to ask for EAX: the identifiers of its property sets, and for OpenAL the names of the extensions.</summary>
+    private static readonly (int Version, string Mark, byte[] Bytes)[] EaxMarks =
+    [
+        .. new[]
+        {
+            (1, "4a4e6fc1-c341-11d1-b73a-444553540000"), (2, "0306a6a8-b224-11d2-99e5-0000e8d8c722"), (3, "a8fa6882-b476-11d3-bdb9-00c0f02ddf87"),
+            (4, "1d4870ad-0def-43c0-a40c-523632296342"), (5, "57e13437-b932-4ab2-b8bd-5266c1a887ee"),
+        }.Select(m => (m.Item1, m.Item2, Lower(new Guid(m.Item2).ToByteArray()))),
+        .. Enumerable.Range(2, 4).Select(n => (n, $"eax{n}.0", Encoding.ASCII.GetBytes($"eax{n}.0"))),
+    ];
+
+    private static byte[] Lower(byte[] b)
+    {
+        for (var i = 0; i < b.Length; i++)
+            if (b[i] - (uint)'A' <= 'Z' - 'A') b[i] |= 0x20;
+        return b;
+    }
 
     /// <summary>The interfaces a file asks for, or names because it loads them while running or is packed.</summary>
     private static HashSet<string> Look(string file, PeFile pe)
@@ -165,8 +200,9 @@ public static partial class GameAnalyzer
         var seen = new HashSet<string>(Marks.Where(pe.Imports.Contains));
         if (pe.Imports.Contains("openal32.dll")) seen.Add(Al);
         if (FileMarks.ReadAll(file) is not { } b) return seen;
-        for (var i = 0; i < b.Length; i++)
-            if (b[i] - (uint)'A' <= 'Z' - 'A') b[i] |= 0x20;
+        Lower(b);
+        foreach (var (_, mark, bytes) in EaxMarks)
+            if (b.AsSpan().IndexOf(bytes) >= 0) seen.Add(mark);
         foreach (var (mark, ansi, wide) in MarkBytes)
             if (!seen.Contains(mark) && (b.AsSpan().IndexOf(ansi) >= 0 || b.AsSpan().IndexOf(wide) >= 0)) seen.Add(mark);
         if (seen.Contains("directsoundcreate")) seen.Add(Ds);
@@ -194,7 +230,7 @@ public static partial class GameAnalyzer
 
     [GeneratedRegex(@"unins|uninst|^setup|^install|vc_?redist|dxsetup|dxwebsetup|directx|dotnet|crash|touchup|cleanup|^eareg|^ereg|physx|oalinst|punkbuster|pbsvc|gamespy|7z|register|^lotricon$|dosbox", RegexOptions.IgnoreCase)]
     private static partial Regex Never();
-    [GeneratedRegex(@"launch|config|setup|settings|editor|server|ded$|worldbuilder|builder|patch|updat|bench|tool|viewer|report|test|sdk|help|radeon|autorun", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"launch|config|setup|settings|editor|server|ded$|worldbuilder|builder|patch|updat|bench|tool|viewer|report|test|sdk|help|radeon|autorun|unrealed|syscheck|cdkey", RegexOptions.IgnoreCase)]
     private static partial Regex Seldom();
     [GeneratedRegex(@"^(d3d\d+|ddraw|opengl32|dxgi|binkw32|dinput8?|mss32|fmodex|fmod)\.dll$", RegexOptions.IgnoreCase)]
     private static partial Regex GraphicsDll();

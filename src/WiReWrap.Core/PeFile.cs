@@ -30,7 +30,7 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
             };
             return new PeFile(bits, ReadImports(pe)) { LargeAddress = h.CoffHeader.Characteristics.HasFlag(Characteristics.LargeAddressAware), OneCore = h.CoffHeader.Characteristics.HasFlag(Characteristics.UpSystemOnly) };
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentException)
         {
             return None;
         }
@@ -46,8 +46,8 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
             if (pe.PEHeaders.PEHeader?.ResourceTableDirectory is not { RelativeVirtualAddress: not 0 } dir) return false;
             return pe.GetSectionData(dir.RelativeVirtualAddress).GetContent().AsSpan().IndexOf(text) >= 0;
         }
-        // (a damaged program may name a place that cannot be)
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentOutOfRangeException) { return false; }
+        // (a damaged program may name a place that cannot be, and one of more than 2 GB is not taken at all)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentException) { return false; }
     }
 
     private static HashSet<string> ReadImports(PEReader pe)

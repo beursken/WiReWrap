@@ -64,8 +64,8 @@ public sealed partial class GameScanner(GameDatabase database)
         if (info is null || !Directory.Exists(c.Folder) || IsShared(c.Folder)) return null;
         var exes = GameAnalyzer.FindExecutables(c.Folder, info.Name, c.Exe);
         if (exes.Count == 0) return null;
-        // a folder's name alone is weak: with a 64-bit program in it, it is a later game of the same name
-        if (c.Source is PlainFolder or OwnFolder && info.Api != "openal" && PeFile.Read(exes[0]).Bits == Bits.X64) return null;
+        // a folder's name alone is weak: with a 64-bit program in it, it is a later game of the same name (of some, that is known)
+        if ((info.X86 || c.Source is PlainFolder or OwnFolder && info.Api != "openal") && PeFile.Read(exes[0]).Bits == Bits.X64) return null;
         return new FoundGame(info.Name, Clean(c.Folder), exes[0], exes, c.Source, info);
     }
 
@@ -103,6 +103,7 @@ public sealed partial class GameScanner(GameDatabase database)
         var at = dir;
         for (var i = 0; i < 3 && info is null && at is not null; i++, at = Path.GetDirectoryName(at)) info = database.Match(Path.GetFileName(at));
         info ??= database.Match(Path.GetFileNameWithoutExtension(exe));
+        if (info is { X86: true } && PeFile.Read(exe).Bits == Bits.X64) info = null;
         return new FoundGame(title ?? info?.Name ?? TitleOf(exe), dir, exe, [exe], ByHand, info);
     }
 
@@ -134,6 +135,44 @@ public sealed partial class GameScanner(GameDatabase database)
     /// <summary>The folder of the game with this number, if it is installed.</summary>
     internal static string? SteamFolder(string id, IEnumerable<string> libraries) =>
         libraries.Select(apps => (apps, Acf: Path.Combine(apps, $"appmanifest_{id}.acf"))).Where(x => File.Exists(x.Acf)).Select(x => SteamGame(x.apps, x.Acf)?.Folder).FirstOrDefault(Directory.Exists);
+
+    /// <summary>The store that is still installing or updating the game, or null. What is missing by then, no wrapper can make up for.</summary>
+    public static string? InstallingStore(string exe)
+    {
+        static bool Has(string dir, string pattern) => Directory.EnumerateFiles(dir, pattern, new EnumerationOptions()).Any();
+        try
+        {
+            for (var d = new FileInfo(exe).Directory; d is { Exists: true, Parent: { } parent }; d = parent)
+            {
+                // (Galaxy calls its files so until all are there)
+                if (Has(d.FullName, "goggame-*")) return Directory.GetDirectories(d.FullName).Prepend(d.FullName).Any(x => Has(x, "*.download")) ? "GOG Galaxy" : null;
+            }
+            return SteamEntries(exe).Any(e => int.TryParse(VdfState().Match(e.Text).Groups[1].Value, out var state) && (state & SteamInstalled) == 0) ? "Steam" : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Looking whether a game is complete"); }
+        return null;
+    }
+    private const int SteamInstalled = 4;
+
+    /// <summary>What Steam has noted on the game to which the program belongs.</summary>
+    private static IEnumerable<(string Id, string Text)> SteamEntries(string exe)
+    {
+        for (var d = new FileInfo(exe).Directory; d is { Parent: { } parent }; d = parent)
+            if (parent is { Name: var common, Parent: { } apps } && common.Equals("common", StringComparison.OrdinalIgnoreCase) && apps.Name.Equals("steamapps", StringComparison.OrdinalIgnoreCase))
+                return apps.GetFiles("appmanifest_*.acf").Select(f => (Id: SteamId().Match(f.Name).Groups[1].Value, Text: Read(f.FullName)))
+                    .Where(e => e.Id.Length > 0 && VdfDir().Match(e.Text).Groups[1].Value.Equals(d.Name, StringComparison.OrdinalIgnoreCase));
+        return [];
+    }
+
+    /// <summary>
+    /// The address with which Steam starts the game, for a program that cannot be started without it, or null.
+    /// Early games on Steam are packed: all they ask Windows for is kernel32.dll, and started directly they only say "Failed to find Steam".
+    /// </summary>
+    public static string? SteamStart(string exe)
+    {
+        try { return PeFile.Read(exe).Imports is { Count: 1 } imports && imports.Contains("kernel32.dll") && SteamEntries(exe).Select(e => e.Id).FirstOrDefault() is { } id ? "steam://rungameid/" + id : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Looking whether a game needs Steam"); return null; }
+    }
 
     private static IEnumerable<Candidate> Gog()
     {
@@ -190,7 +229,7 @@ public sealed partial class GameScanner(GameDatabase database)
                 if (p?.GetValue("DisplayName") is not string name) continue;
                 var dir = (p.GetValue("InstallLocation") as string)?.Trim('"', ' ');
                 var icon = (p.GetValue("DisplayIcon") as string)?.Split(',')[0].Trim('"', ' ');
-                if (string.IsNullOrEmpty(dir) && icon is not null) dir = SafeDirectory(icon);
+                if (string.IsNullOrEmpty(dir) && icon is not null) dir = Path.GetDirectoryName(icon);
                 // (the icon is mostly the game's own: that tells it from an older program left beside it)
                 if (!string.IsNullOrEmpty(dir)) yield return new Candidate(name, dir, InstalledPrograms, icon);
             }
@@ -218,7 +257,7 @@ public sealed partial class GameScanner(GameDatabase database)
                     if (!PathValue().IsMatch(v) || key.GetValue(v) is not string s) continue;
                     s = s.Trim('"', ' ');
                     if (s.Length < 4 || s[1] != ':') continue;
-                    var dir = s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? SafeDirectory(s) : s;
+                    var dir = s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(s) : s;
                     if (dir is not null) yield return new Candidate(name, dir, RegistryKeys);
                 }
             if (depth >= 4) yield break;
@@ -308,12 +347,6 @@ public sealed partial class GameScanner(GameDatabase database)
         catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException) { return path; }
     }
 
-    private static string? SafeDirectory(string file)
-    {
-        try { return Path.GetDirectoryName(file); }
-        catch (ArgumentException) { return null; }
-    }
-
     private static string? ReadString(RegistryKey hive, string key, string value)
     {
         using var k = hive.OpenSubKey(key);
@@ -328,6 +361,10 @@ public sealed partial class GameScanner(GameDatabase database)
     private static partial Regex VdfPath();
     [GeneratedRegex("\"name\"\\s+\"([^\"]*)\"")]
     private static partial Regex VdfName();
+    [GeneratedRegex("\"StateFlags\"\\s+\"(\\d+)\"")]
+    private static partial Regex VdfState();
+    [GeneratedRegex(@"^appmanifest_(\d+)\.acf$", RegexOptions.IgnoreCase)]
+    private static partial Regex SteamId();
     [GeneratedRegex("\"installdir\"\\s+\"([^\"]*)\"")]
     private static partial Regex VdfDir();
     [GeneratedRegex(@"path|dir|folder|location|^exe|^$", RegexOptions.IgnoreCase)]

@@ -12,6 +12,7 @@
                 <Setter Property="FontSize" Value="{l:Font 28}" />
                 <Setter Property="LineHeight" Value="{l:Font 36}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="0,0,0,8" />
                 <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
             </Style>
             <Style x:Key="SectionTitle" TargetType="TextBlock">
@@ -22,12 +23,14 @@
                 <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
             </Style>
             <Style x:Key="SmallTitle" TargetType="TextBlock">
+                <Setter Property="LineHeight" Value="{l:Font 20}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="AutomationProperties.HeadingLevel" Value="Level3" />
             </Style>
             <Style x:Key="Subtle" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="LineHeight" Value="{l:Font 20}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
             <!-- (lines of about 60 characters, as longer ones are hard to follow) -->
@@ -62,7 +65,7 @@
                         <ControlTemplate TargetType="ContentControl">
                             <Grid>
                                 <Border x:Name="Tint" Background="{TemplateBinding BorderBrush}" CornerRadius="4" Opacity="0.14" />
-                                <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="12,12">
+                                <Border x:Name="Edge" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="12,12">
                                     <DockPanel>
                                         <l:Icon Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding BorderBrush}"
                                                    FontSize="{l:Font 16}" Margin="0,2,12,0" VerticalAlignment="Top" />
@@ -73,6 +76,7 @@
                             <ControlTemplate.Triggers>
                                 <DataTrigger Binding="{Binding (SystemParameters.HighContrast)}" Value="True">
                                     <Setter TargetName="Tint" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" />
                                     <Setter Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" />
                                 </DataTrigger>
                             </ControlTemplate.Triggers>

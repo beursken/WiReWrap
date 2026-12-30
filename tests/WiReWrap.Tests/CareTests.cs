@@ -228,9 +228,9 @@ public class CareTests
     [Fact]
     public void KnowsTheNamesOfSettingsFiles()
     {
-        Assert.All(["reAL.ini", "alsoft.ini", "dgVoodoo.conf", "XIDI.INI", "dxwnd.dxw", "dxwrapper.ini"], n => Assert.True(OptionFile.IsName(n)));
+        Assert.All(["reAL.ini", "alsoft.ini", "dgVoodoo.conf", "XIDI.INI", "dxwnd.dxw", "dxwrapper.ini", "dxvk.conf"], n => Assert.True(OptionFile.IsName(n)));
         Assert.All(["", "game.exe", "WiReWrap.json", @"..\reAL.ini", "reAL.ini.bak"], n => Assert.False(OptionFile.IsName(n)));
-        Assert.Equal(6, OptionFile.Kinds.Count);
+        Assert.Equal(7, OptionFile.Kinds.Count);
     }
 
     [Fact]
@@ -255,6 +255,7 @@ public class DamagedSettingsTests
     [InlineData("{ \"Language\": \"d")]
     [InlineData("null")]
     [InlineData("")]
+    [InlineData("{ \"ExtraFolders\": null }")]
     public void AreSetAsideAndNotOverwritten(string damaged)
     {
         using var t = new TempDir();
@@ -264,6 +265,15 @@ public class DamagedSettingsTests
         s.Save(paths);
         Assert.Equal(damaged, File.ReadAllText(s.SetAside!));
         Assert.Null(AppSettings.Load(paths).SetAside);
+    }
+
+    [Fact]
+    public void KnowAFolderHoweverItIsWritten()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t.Path, t.Path);
+        File.WriteAllText(paths.StateFile, """{ "ChosenExe": { "C:\\Games\\Quest": "a.exe", "c:\\games\\quest": "b.exe" } }""");
+        Assert.Equal("b.exe", AppSettings.Load(paths).ChosenExe[@"C:\GAMES\QUEST"]);
     }
 
     [Fact]

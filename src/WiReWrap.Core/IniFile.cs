@@ -87,10 +87,16 @@ public sealed class IniFile
         }
         var last = -1;
         foreach (var (i, sec) in Walk(includeHeaders: true))
-            if (sec is not null && InSection(sec, section, headless) && _lines[i].Trim().Length > 0) last = i;
+            if ((sec is not null || section.Length == 0) && InSection(sec, section, headless) && _lines[i].Trim().Length > 0) last = i;
         if (last >= 0)
         {
             _lines.Insert(last + 1, line);
+            return;
+        }
+        // (a file without sections: what follows one belongs to it)
+        if (section.Length == 0)
+        {
+            _lines.Insert(0, line);
             return;
         }
         if (_lines.Count > 0 && _lines[^1].Trim().Length > 0) _lines.Add("");

@@ -14,6 +14,8 @@ public sealed record ElevatedJob(InstallRequest? Install)
     public string? Exe { get; init; }
     /// <summary>Names of settings files to delete beside the game of <see cref="Install"/>.</summary>
     public IReadOnlyList<string> Delete { get; init; } = [];
+    /// <summary>Films to set aside or to bring back in the game of <see cref="Exe"/>.</summary>
+    public IReadOnlyList<VideoMove> Videos { get; init; } = [];
     public string Language { get; init; } = Texts.Current.Code;
 }
 
@@ -35,24 +37,26 @@ public static class Elevation
     /// <param name="settings">Settings files to write along with it, so that Windows asks only once.</param>
     /// <param name="delete">Names of settings files beside the game that go with it.</param>
     /// <param name="edits">Values to change in what the game itself keeps.</param>
-    public static void Install(InstallRequest request, IReadOnlyList<OptionFile>? settings = null, IReadOnlyList<string>? delete = null, IReadOnlyList<FixEdit>? edits = null)
+    /// <param name="videos">Films to bring back along with it.</param>
+    public static void Install(InstallRequest request, IReadOnlyList<OptionFile>? settings = null, IReadOnlyList<string>? delete = null, IReadOnlyList<FixEdit>? edits = null,
+        IReadOnlyList<VideoMove>? videos = null)
     {
         var (admin, own) = Split(edits ?? []);
         Explain(() => Rollback.Guard([], own, () =>
         {
             Execute(new ElevatedJob(null) { Edits = own });
-            Run(new ElevatedJob(request) { Settings = [.. (settings ?? []).Select(s => new SettingsData(s.Path, s.ToBytes()))], Delete = delete ?? [], Edits = admin, Exe = request.Exe }, Path.GetDirectoryName(request.Exe)!);
+            Run(new ElevatedJob(request) { Settings = [.. (settings ?? []).Select(s => new SettingsData(s.Path, s.ToBytes()))], Delete = delete ?? [], Edits = admin, Exe = request.Exe, Videos = videos ?? [] }, Path.GetDirectoryName(request.Exe)!);
         }));
     }
 
-    /// <summary>Changes values in what a game itself keeps.</summary>
-    public static void Edit(string gameFolder, IReadOnlyList<FixEdit> edits)
+    /// <summary>Changes values in what a game itself keeps, and sets films aside or brings them back.</summary>
+    public static void Edit(string gameFolder, IReadOnlyList<FixEdit> edits, IReadOnlyList<VideoMove>? videos = null)
     {
         var (admin, own) = Split(edits);
         Explain(() => Rollback.Guard([], own, () =>
         {
             Execute(new ElevatedJob(null) { Edits = own });
-            if (admin.Count > 0) Run(new ElevatedJob(null) { Edits = admin, Exe = Path.Combine(gameFolder, "game.exe") }, gameFolder);
+            if (admin.Count > 0 || videos is { Count: > 0 }) Run(new ElevatedJob(null) { Edits = admin, Videos = videos ?? [], Exe = Path.Combine(gameFolder, "game.exe") }, gameFolder);
         }));
     }
 
@@ -114,6 +118,7 @@ public static class Elevation
         var folders = new[] { game, job.Exe is { } exe ? FolderOf(exe) : null }.OfType<string>().Concat(settings);
         if (folders.Any(f => (f + "\\").StartsWith(windows, StringComparison.OrdinalIgnoreCase))
             || job.Edits.Any(e => job.Exe is null || !e.IsAllowedFor(job.Exe))
+            || job.Videos.Any(v => job.Exe is null || !IntroVideos.IsAllowed(v, job.Exe))
             || settings.Any(s => !(game is not null ? s.Equals(game, StringComparison.OrdinalIgnoreCase) : Directory.EnumerateFiles(s, "*.exe").Any())))
             throw new UserException(Texts.T("Administrator rights are used only in the folder of a game. Nothing was changed."));
     }
@@ -126,7 +131,6 @@ public static class Elevation
         IEnumerable<string> touched = [.. job.Install is { } r ? Installer.Touched(r) : [], .. delete, .. job.Settings.Select(s => s.Path)];
         Rollback.Guard(touched, job.Edits, () =>
         {
-            if (job.Install is { } i) Installer.ApplySteps(i);
             foreach (var f in delete.Where(File.Exists))
             {
                 Installer.Unlock(f);
@@ -144,6 +148,10 @@ public static class Elevation
                     if (isLocked) File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
                 }
             }
+            // (last: it adds to Xidi's settings what loads a mod's DLL)
+            if (job.Install is { } i) Installer.ApplySteps(i);
+            // (these take themselves back, as they are too large to be kept in memory for it)
+            IntroVideos.Move(job.Videos);
         });
     });
 

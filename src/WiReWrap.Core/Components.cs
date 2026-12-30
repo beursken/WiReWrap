@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Formats.Tar;
 using System.Globalization;
 using System.IO.Compression;
 using System.Net;
@@ -10,7 +11,7 @@ using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
 
-public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper }
+public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk }
 
 public enum ExtraKind { D3drm, GlideSplash }
 
@@ -42,7 +43,7 @@ public sealed record Release(string Version, string AssetName, string Url, strin
 public sealed class UserException(string message, Exception? inner = null) : Exception(message, inner)
 {
     /// <summary>GitHub answers only 60 questions an hour, counted for everybody behind the same internet connection.</summary>
-    public bool IsLimit => InnerException is HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests };
+    public bool IsLimit { get; init; }
 }
 
 /// <summary>Fetches the projects from their releases on GitHub, or SourceForge, and keeps them, one folder per version.</summary>
@@ -69,10 +70,13 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         ComponentKind.DxWnd => new("DxWnd", "dxwnd", "DxWnd", a => DxWndRar().IsMatch(a), ["dxwnd.dll", @"proxy\ddraw.dll", @"proxy\d3d8.dll", @"proxy\d3d9.dll", @"proxy\opengl32.dll", "gpl-3.0.txt"]),
         // (not the packages for single DirectX versions, Windows XP and debugging)
         ComponentKind.DxWrapper => new("dxwrapper", "elishacloud/dxwrapper", "dxwrapper", a => a.Equals("dxwrapper.zip", StringComparison.OrdinalIgnoreCase), ["dxwrapper.dll", "dxwrapper.ini", @"Stub\ddraw.dll", @"Stub\d3d8.dll", @"Stub\d3d9.dll", "License.txt"]),
+        // (not "dxvk-native", which is for Linux; of the DLLs only those for Direct3D 8 and 9)
+        ComponentKind.Dxvk => new("DXVK", "doitsujin/dxvk", "dxvk", a => DxvkTar().IsMatch(a), [@"x32\d3d9.dll", @"x32\d3d8.dll", @"x64\d3d9.dll"]),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
     [GeneratedRegex(@"^v(\d+)_(\d+)_(\d+)(_fx\d+)?_build\.rar$", RegexOptions.IgnoreCase)] private static partial Regex DxWndRar();
+    [GeneratedRegex(@"^dxvk-\d+(\.\d+)*\.tar\.gz$", RegexOptions.IgnoreCase)] private static partial Regex DxvkTar();
     [GeneratedRegex(@"^DSOAL(_r\d+)?\.zip$", RegexOptions.IgnoreCase)] private static partial Regex DsoalZip();
     [GeneratedRegex(@"(?<![A-Za-z0-9])r\d+(?![A-Za-z0-9])")] private static partial Regex DsoalBuild();
     [GeneratedRegex(@"^dgVoodoo\d+(_\d+)*\.zip$", RegexOptions.IgnoreCase)] private static partial Regex DgVoodooZip();
@@ -106,6 +110,9 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
 
     public string RealDsound => Path.Combine(Need(ComponentKind.Real), "dsound.dll");
     public string RealWinmm => Path.Combine(Need(ComponentKind.Real), "winmm.dll");
+    /// <summary>Whether it is kept here already, for the version in use.</summary>
+    public bool HasRealWinmm => Folder(ComponentKind.Real) is { } dir && IsWinmm(Path.Combine(dir, "winmm.dll"));
+    private static bool IsWinmm(string file) => File.Exists(file) && FileMarks.RealVersion(file) is not null;
     public string OpenAlSoft(Bits bits) => Path.Combine(Need(ComponentKind.OpenAlSoft), bits == Bits.X64 ? "Win64" : "Win32", "soft_oal.dll");
 
     /// <summary>A project's own settings file with its explanations, where a game's begins. Not every project has one.</summary>
@@ -215,7 +222,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         if (release.Sha256 is null && !unverified) throw Unverified(release);
         var data = await FetchAsync(release.Url, release.AssetName, release.Sha256, progress, stop);
         // (what is fetched from the same package later on must at least be the same package)
-        release = release with { Sha256 = release.Sha256 ?? Convert.ToHexString(SHA256.HashData(data.GetBuffer().AsSpan(0, (int)data.Length))) };
+        release = release with { Sha256 = release.Sha256 ?? Installer.Hash(data.GetBuffer().AsSpan(0, (int)data.Length)) };
         var target = Path.Combine(Root(kind), release.Version);
         var temp = NewFolder();
         try
@@ -247,10 +254,12 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     /// </summary>
     private static void UnpackRar(ComponentKind kind, MemoryStream data, string temp)
     {
-        var rar = Path.Combine(temp, "package.rar");
-        Guard("package.rar", () => File.WriteAllBytes(rar, data.ToArray()));
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "tar.exe")) { CreateNoWindow = true, UseShellExecute = false };
-        foreach (var a in (string[])["-x", "-f", rar, "-C", temp, "--", .. Of(kind).Needed.Select(f => f.Replace('\\', '/'))]) start.ArgumentList.Add(a);
+        const string Name = "package.rar";
+        var rar = Path.Combine(temp, Name);
+        Guard(Name, () => File.WriteAllBytes(rar, data.ToArray()));
+        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "tar.exe")) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = temp };
+        // (from within the folder: tar does not understand every letter in a path)
+        foreach (var a in (string[])["-x", "-f", Name, "--", .. Of(kind).Needed.Select(f => f.Replace('\\', '/'))]) start.ArgumentList.Add(a);
         try
         {
             using var p = Process.Start(start)!;
@@ -266,6 +275,11 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     private static void Unpack(ComponentKind kind, Release release, MemoryStream data, string temp)
     {
         if (kind == ComponentKind.DxWnd) UnpackRar(kind, data, temp);
+        else if (IsTar(release.AssetName))
+        {
+            foreach (var (name, content) in ReadTar(release.AssetName, data, n => Wanted(kind, n) is not null))
+                if (Wanted(kind, name) is { } to) WriteTo(Path.Combine(temp, to), content);
+        }
         else if (!release.AssetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) Guard(release.AssetName, () => File.WriteAllBytes(Path.Combine(temp, Of(kind).Needed[0]), data.ToArray()));
         else
         {
@@ -281,6 +295,36 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         if (Of(kind).Needed.FirstOrDefault(m => !File.Exists(Path.Combine(temp, m))) is { } missing)
             throw new UserException(Texts.F("The package {0} lacks {1}.", release.AssetName, missing));
         File.WriteAllText(Path.Combine(temp, "release.json"), JsonSerializer.Serialize(release));
+    }
+
+    private static bool IsTar(string name) => name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The files in a .tar.gz package, which is how DXVK comes.</summary>
+    /// <param name="wanted">Of the others only the names are given back.</param>
+    private static List<(string Name, byte[] Content)> ReadTar(string package, MemoryStream data, Func<string, bool> wanted)
+    {
+        var files = new List<(string, byte[])>();
+        try
+        {
+            using var tar = new TarReader(new GZipStream(data, CompressionMode.Decompress, leaveOpen: true));
+            for (var all = 0L; tar.GetNextEntry() is { } e;)
+            {
+                if (e.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile)) continue;
+                // (a small package may unpack to a huge one)
+                if ((all += e.Length) > MaxPackage) throw new InvalidDataException(package);
+                var content = new MemoryStream();
+                if (wanted(e.Name)) e.DataStream?.CopyTo(content);
+                files.Add((e.Name, content.ToArray()));
+            }
+        }
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException or FormatException) { throw new UserException(Texts.F("{0} is damaged.", package), e); }
+        return files;
+    }
+
+    private static void WriteTo(string file, byte[] content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        Guard(Path.GetFileName(file), () => File.WriteAllBytes(file, content));
     }
 
     /// <summary>DSOAL's package holds nothing but another one, with the files in it.</summary>
@@ -321,7 +365,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     {
         var dir = Need(ComponentKind.Real);
         var file = Path.Combine(dir, "winmm.dll");
-        if (File.Exists(file) && FileMarks.RealVersion(file) is not null) return;
+        if (IsWinmm(file)) return;
         var release = JsonSerializer.Deserialize<Release>(await File.ReadAllTextAsync(Path.Combine(dir, "release.json"), stop))!;
         if (!await TakeWinmmAsync(release, file, stop))
         {
@@ -410,6 +454,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
             return parts is [_, "Win32" or "Win64", "dsound.dll" or "dsoal-aldrv.dll"] || parts is [_, "Documentation", var doc] && (doc.Contains("License") || doc == DsoalVersion) ? Path.Combine([.. parts.Skip(1)]) : null;
         if (kind == ComponentKind.Xidi)
             return parts is [_, "Win32" or "x64", _] or [_, "LICENSE"] && !parts[^1].Contains("HookModule") ? Path.Combine([.. parts.Skip(1)]) : null;
+        if (kind == ComponentKind.Dxvk) return parts is [_, "x32" or "x64", "d3d8.dll" or "d3d9.dll"] ? Path.Combine([.. parts.Skip(1)]) : null;
         return rel switch
         {
             "bin/Win32/soft_oal.dll" => @"Win32\soft_oal.dll",
@@ -447,7 +492,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         catch (OperationCanceledException e) when (!stop.IsCancellationRequested) { throw NoAnswer(HostOf(url), e); }
         catch (Exception e) when (e is HttpRequestException or IOException) { throw NotReached(HostOf(url), e); }
         data.Position = 0;
-        if (sha256 is { } want && !Convert.ToHexString(SHA256.HashData(data)).Equals(want, StringComparison.OrdinalIgnoreCase))
+        if (sha256 is { } want && !Installer.Hash(data).Equals(want, StringComparison.OrdinalIgnoreCase))
             throw new UserException(Texts.F("The checksum of {0} is wrong. The download was thrown away.", name));
         data.Position = 0;
         return data;
@@ -467,9 +512,10 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         catch (TaskCanceledException e) when (!stop.IsCancellationRequested) { throw NoAnswer(host, e); }
         if (r.IsSuccessStatusCode) return r;
         r.Dispose();
-        throw new UserException(host == "GitHub" && r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests
+        var isLimit = host == "GitHub" && r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests;
+        throw new UserException(isLimit
             ? Texts.T("GitHub takes no more requests at the moment. Please try again in an hour.")
-            : Texts.F("{0} reports an error ({1}).", host, (int)r.StatusCode), new HttpRequestException($"Status {(int)r.StatusCode}", null, r.StatusCode));
+            : Texts.F("{0} reports an error ({1}).", host, (int)r.StatusCode), new HttpRequestException($"Status {(int)r.StatusCode}", null, r.StatusCode)) { IsLimit = isLimit };
     }
 
     internal sealed record SfAnswer([property: JsonPropertyName("release")] SfRelease? Release);

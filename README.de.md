@@ -24,6 +24,7 @@ denn ein Wrapper kann ein gut laufendes Spiel auch verschlechtern:
 |---|---|
 | Grafik: Glide, DirectDraw, Direct3D bis 9 | [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2) mit seinen wichtigsten Optionen. Bei Darstellungsfehlern zuerst die virtuelle GeForce 9800 GT mit passendem Grafikspeicher probieren |
 | Dasselbe bis Direct3D 9, wenn dgVoodoo 2 nicht hilft | [dxwrapper](https://github.com/elishacloud/dxwrapper) mit seinen wichtigsten Optionen und eingebautem DDrawCompat, nur nach Rückfrage |
+| Direct3D 8 und 9, wenn beide nicht helfen | [DXVK](https://github.com/doitsujin/dxvk) mit seinen wichtigsten Optionen, über Vulkan. Es braucht eine Grafikkarte mit Vulkan 1.4; unter Windows leisten die Autoren keine Hilfe. Nicht für Mehrspieler, wo ersetzte Grafikdateien als Schummeln gelten können |
 | Maus, Tastatur, Controller bei DirectInput 1 bis 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
 | Xbox-Controller bei DirectInput oder WinMM | [Xidi](https://github.com/samuelgr/Xidi) mit seinen wichtigsten Optionen; braucht die Visual-C++-Laufzeit, die WiReWrap bei Microsoft laden kann |
 | Nur Vollbild, oder läuft zu schnell | [DxWnd](https://sourceforge.net/projects/dxwnd/) mit seinen wichtigsten Optionen, nur nach Rückfrage (experimentell) |
@@ -58,6 +59,13 @@ seitdem geändert. Möglich sind Einstellungsdateien (`.ini`, `.cfg`, `.conf`, `
 Dokumente oder AppData und Schlüssel von Spielen unter `HKCU\Software` und `HKLM\SOFTWARE`. „Diese Konfiguration speichern“
 schreibt alles in eine Datei zum Weitergeben. Eine Datei von anderen kann nichts ändern, was nicht zum Spiel zu gehören scheint.
 
+„Videos beim Start überspringen“, ebenfalls unter „Einstellungen“, listet Logos und Intros im Ordner des Spiels auf: solche, die für das Spiel bekannt sind, und andere, auf die nur ihr Name hindeutet.
+Angeboten werden nur Dateien, die ihrem Inhalt nach wirklich Videos sind. Ein angekreuztes Video bekommt einen anderen Namen, sodass das Spiel es nicht findet; gelöscht wird nichts.
+Startet ein Spiel ohne seine Videos nicht, entferne die Häkchen oder wähle „Original wiederherstellen“. Spiele, die ihre Videos bekanntermaßen brauchen, sind ausgenommen.
+
+„Einrichten“ zeigt, welche Schnittstellen im Spiel erkannt wurden: DirectSound, EAX und seine Version, OpenAL, Direct3D bis 12, Glide, OpenGL und DirectInput.
+Bei 83 Spielen stehen dort auch Links zu Breitbild-Korrekturen, Fan-Patches und neuen Engines. WiReWrap lädt und installiert davon nichts.
+
 „Klang“ stellt reAL und OpenAL Soft gemeinsam ein: Kopfhörer, zwei Lautsprecher, 5.1 oder 7.1.
 Die Einstellungen von OpenAL Soft gelten auch für DSOAL.
 
@@ -84,14 +92,14 @@ Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper brauch
 |---|---|
 | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), der Lader vieler Mods | Er bleibt. Der Wrapper kommt als `<Name>Hooked.dll` dahinter, beides wirkt. Ausnahmen: dxwrapper, das seinen Platz einnimmt und `.asi`-Mods selbst lädt, DxWnd, und reAL mit seiner `winmm.dll` |
 | Andere `dinput.dll` oder `dinput8.dll`, wenn du Xidi einrichtest | Xidi tritt an die Stelle und lädt sie nach (`[Import]` in `Xidi.ini`) |
-| Gothic 1 und 2 mit Union oder SystemPack | Union bekommt reAL oder DSOAL zusätzlich in `System\Autorun`; für SystemPack wird die Datei in `pre.load` eingetragen und `FixMss` auf 0 gesetzt. „Original wiederherstellen“ macht beides rückgängig |
+| Gothic 1 und 2 mit Union oder SystemPack | Union bekommt reAL oder DSOAL zusätzlich in `System\Autorun`; für SystemPack wird die Datei in `pre.load` eingetragen und `FixMss` auf 0 gesetzt. „Original wiederherstellen“ macht beides rückgängig. Ohne beide öffnet das Spiel zuerst DirectMusic und lädt reAL nie; WiReWrap bietet dann an, reDM einzuschalten, für dein Benutzerkonto und ohne Administratorrechte. reAL 3.3.1 kann komprimierte Instrumente nicht abspielen, und Gothic 2 hat viele davon: Mit reDM fehlen sie in der Musik, deshalb sind Union oder SystemPack der bessere Weg. Ein Spiel, das Windows mit Administratorrechten startet, beachtet reDM nicht |
 | `dinput8.dll`, wenn du dinputto8 einrichtest | Sie bleibt, dinputto8 lädt sie von selbst |
 | ReShade, wenn du dgVoodoo 2 einrichtest | Es wird gesichert und ruht. ReShade für „Direct3D 10/11/12“ installieren, dann wirkt beides |
 | Alles andere | Es wird gesichert und ruht, bis du den Wrapper entfernst |
 
 ## Wenn etwas nicht klappt
 
-„Protokolle“ beim Spiel zeigt, was reAL, OpenAL Soft, dinputto8, Xidi, DxWnd, dxwrapper und das Spiel selbst aufgeschrieben haben,
+„Protokolle“ beim Spiel zeigt, was reAL, OpenAL Soft, dinputto8, Xidi, DxWnd, dxwrapper, DXVK und das Spiel selbst aufgeschrieben haben,
 und verschiebt sie auf Wunsch in den Papierkorb. Die Protokolle von Xidi liegen sonst auf dem Desktop.
 
 
@@ -108,7 +116,8 @@ Nach Updates der verwendeten Projekte und von WiReWrap selbst sieht das Programm
 | Komponenten, Protokolle von OpenAL Soft, eigene Fehler (`WiReWrap.log`), der letzte Bericht und Einstellungen des Programms | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, alle Spiele | `%APPDATA%\reAL\reAL.ini` (dieselbe Datei wie bei `reALcfg.exe`) |
 | OpenAL Soft und DSOAL, alle Spiele | `%APPDATA%\alsoft.ini` |
-| Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw` und `dxwrapper.ini` neben der Programmdatei |
+| Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini` und `dxvk.conf` neben der Programmdatei |
+| Übersprungene Videos | `*.WiReWrap-skipped`, dort, wo das Video lag |
 
 Mit der Umgebungsvariable `WIREWRAP_HOME` liegt alles, was nicht zu einem Spiel gehört, in einem eigenen Ordner.
 

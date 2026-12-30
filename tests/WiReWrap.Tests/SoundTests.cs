@@ -188,6 +188,18 @@ public class SoundLogTests
         Assert.Equal(SoundState.Eax, SoundLog.ParseReal(Copy(7) + Copy(8) + Open + Eax + Copy(8), default)!.State);
     }
 
+    [Fact]
+    public void TheLastRunCountsInAHugeLogToo()
+    {
+        using var t = new TempDir();
+        static string Copy(int pid) => Loaded + $"[       1 0001]   module: C:\\dsound.dll (pid {pid})\n";
+        var filler = string.Concat(Enumerable.Repeat("[ 4 4] a detailed log says much\n", 300_000));
+        File.WriteAllText(t["a.log"], Copy(7) + Open + "[ 3 3] EAX 4.0 in use\n" + filler + Copy(8) + "device init failed\n");
+        Assert.Equal(SoundState.DeviceFailed, SoundLog.Read(ComponentKind.Real, t["a.log"])!.State);
+        File.WriteAllText(t["b.log"], Copy(7) + Open + "[ 3 3] EAX 4.0 in use\n" + filler);
+        Assert.Equal(SoundState.Eax, SoundLog.Read(ComponentKind.Real, t["b.log"])!.State);
+    }
+
     [Theory]
     [InlineData("[ALSOFT] (II) Initializing library v1.25.2-x y\n", SoundState.NoSound)]
     [InlineData("[ALSOFT] (II) Initializing library v1.25.2-x y\n[ALSOFT] (II) Post-start: Stereo\n", SoundState.Plain)]

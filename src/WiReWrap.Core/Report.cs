@@ -32,6 +32,7 @@ public static partial class Report
         Line(".NET", Environment.Version);
         Line("Graphics", string.Join(", ", GraphicsCards()));
         Line("Visual C++ runtime", $"x86 {VcRuntime.Version(Bits.X86) ?? "missing"}, x64 {VcRuntime.Version(Bits.X64) ?? "missing"}");
+        Line("Vulkan", $"x86 {Vulkan.IsInstalled(Bits.X86)}, x64 {Vulkan.IsInstalled(Bits.X64)}");
 
         Head("Downloaded");
         foreach (var k in Enum.GetValues<ComponentKind>()) Line(ComponentStore.NameOf(k), store.InstalledVersion(k));
@@ -47,7 +48,7 @@ public static partial class Report
             Line("Title", game.Title);
             Line("Program", Path.GetFileName(exe));
             Line("Architecture", a.Bits);
-            Line("Recognised", $"graphics {a.Graphics}, input {a.Input}, OpenGL {a.OpenGl}, 4 GB {a.LargeAddress}, one core {a.OneCore}");
+            Line("Recognised", $"graphics {a.Graphics}, input {a.Input}, OpenGL {a.OpenGl}, newer {a.Newer}, DirectSound {a.DirectSound}, OpenAL {a.OpenAl}, EAX {a.Eax}, 4 GB {a.LargeAddress}, one core {a.OneCore}");
             Line("Recommended", a.Recommended);
             Line("Set up", s.Engines);
             if (s.Lost != Engines.None) Line("Gone or replaced", $"{s.Lost} ({s.LostFiles})");

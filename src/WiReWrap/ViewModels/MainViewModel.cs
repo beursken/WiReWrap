@@ -6,7 +6,7 @@ using WiReWrap.Core;
 
 namespace WiReWrap.ViewModels;
 
-public enum Page { Games, Sound, Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper, Updates, About }
+public enum Page { Games, Sound, Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper, Dxvk, Updates, About }
 
 public sealed class MainViewModel : ObservableObject
 {
@@ -23,6 +23,7 @@ public sealed class MainViewModel : ObservableObject
     public OptionsViewModel Xidi { get; }
     public OptionsViewModel DxWnd { get; }
     public OptionsViewModel DxWrapper { get; }
+    public OptionsViewModel Dxvk { get; }
     public IReadOnlyList<OptionsViewModel> OptionPages { get; }
     public UpdatesViewModel Updates { get; }
     public AboutViewModel About { get; }
@@ -41,7 +42,8 @@ public sealed class MainViewModel : ObservableObject
         Xidi = new OptionsViewModel(this, ComponentKind.Xidi);
         DxWnd = new OptionsViewModel(this, ComponentKind.DxWnd);
         DxWrapper = new OptionsViewModel(this, ComponentKind.DxWrapper);
-        OptionPages = [Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper];
+        Dxvk = new OptionsViewModel(this, ComponentKind.Dxvk);
+        OptionPages = [Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper, Dxvk];
         Updates = new UpdatesViewModel(this);
         Profiles = new ProfilesViewModel(this);
         About = new AboutViewModel(this);
@@ -107,7 +109,7 @@ public sealed class MainViewModel : ObservableObject
 
     public object CurrentPage => (Page)PageIndex switch
     {
-        Page.Sound => Profiles, Page.Real => Real, Page.Alsoft => Alsoft, Page.DgVoodoo => DgVoodoo, Page.Xidi => Xidi, Page.DxWnd => DxWnd, Page.DxWrapper => DxWrapper, Page.Updates => Updates, Page.About => About, _ => Games,
+        Page.Sound => Profiles, Page.Real => Real, Page.Alsoft => Alsoft, Page.DgVoodoo => DgVoodoo, Page.Xidi => Xidi, Page.DxWnd => DxWnd, Page.DxWrapper => DxWrapper, Page.Dxvk => Dxvk, Page.Updates => Updates, Page.About => About, _ => Games,
     };
 
     // ---------------------------------------------------------------- what came of it

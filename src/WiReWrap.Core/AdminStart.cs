@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace WiReWrap.Core;
@@ -19,11 +20,28 @@ public static class AdminStart
         {
             using var k = root.OpenSubKey(Layers);
             return k?.GetValueNames().Any(n => dir.Equals(Path.GetDirectoryName(n), StringComparison.OrdinalIgnoreCase) && IsAdmin(k.GetValue(n) as string)) == true;
-        }) || AsksItself(exe);
+        }) || AsksItself(exe) || IsRaised(exe);
     }
 
     /// <summary>Besides the mark for it, the compatibility modes for Windows 95, 98 and XP bring it with them.</summary>
     internal static bool IsAdmin(string? layers) => (layers ?? "").Split(' ').Any(l => l is "RUNASADMIN" or "WIN95" or "WIN98" || l.StartsWith("WINXP", StringComparison.Ordinal));
 
     internal static bool AsksItself(string exe) => PeFile.HasInResources(exe, "requireAdministrator"u8);
+
+    /// <summary>
+    /// What Windows itself says. Its own list of old programs gives some of them these rights (Quake 4), which stands
+    /// nowhere else. The function is not documented: without it, the other signs have to do.
+    /// </summary>
+    internal static bool IsRaised(string exe)
+    {
+        try
+        {
+            uint flags = 0;
+            return CheckElevation(exe, ref flags, 0, out var level, out _) == 0 && level > 0;
+        }
+        catch (EntryPointNotFoundException) { return false; }
+    }
+
+    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern uint CheckElevation(string file, ref uint flags, nint token, out uint level, out uint reason);
 }

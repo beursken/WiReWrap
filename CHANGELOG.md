@@ -18,6 +18,7 @@ First version.
 - For single games on request: dgVoodoo 2, dinputto8, Xidi, D3DRM.dll, the 3dfx start screen, and the mark that lets a 32-bit game use 4 GB
 - DxWnd for single games, only after asking and without its own program (experimental)
 - Downloads Microsoft's Visual C++ runtime for Xidi, checks its signature and starts its setup
+- Limits the frame rate of a game on its page, through the wrapper that is ticked or else dgVoodoo 2
 - Main options of dgVoodoo 2, Xidi and DxWnd per game, among them the virtual graphics card
 - Downloads a project, in its current version, only once it is set up for a game; nothing is bundled
 - Uses packages or unpacked folders of the projects that you already have, after comparing them with the project's checksums
@@ -38,6 +39,8 @@ First version.
 - Searches and downloads can be cancelled; a download that stands still is given up after 30 seconds
 - A package without a checksum on GitHub is downloaded only after asking
 - “Restore all” brings back the original files and settings in every game that is set up, and turns off what was set for all of Windows
+- Leads games that ask Windows for DirectSound over COM, often through eax.dll, to the DLL in their own folder, also with administrator's rights
+- Starts packed Steam games through Steam, and waits until Steam or GOG Galaxy has finished installing a game
 - Takes a redirection of DirectSound over COM back if its file is gone
 - Asks before unsaved settings are lost, keeps them in view if they cannot be saved, and asks before a game that is still set up is taken off the list
 - Folders of your own that are searched are shown and can be removed again
@@ -46,6 +49,10 @@ First version.
 - The page of a game has three parts: setting it up, its settings, and its logs with what the last run has shown
 - Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request
 - Sets up dxwrapper, with its main options, as another way for games with DirectDraw or Direct3D up to 9; only after asking
+- Sets up DXVK, with its main options, as a further way for games with Direct3D 8 or 9; never by itself, and it says so if Vulkan is missing
+- Shows the interfaces recognised in a game, among them EAX with its version and Direct3D 10 to 12
+- Skips the videos at the start of games: known ones for 75 games and others found by their name, only files that really are videos; they are renamed, not deleted
+- Links to widescreen fixes, fan patches and new engines for 83 games
 - Recommended configurations for 87 games, with their source; configurations can be saved, passed on and loaded
 - Changes single values in the settings files and registry keys of games, from the list or entries of your own, shows them before and puts back what stood there
 - A note of your own for every game

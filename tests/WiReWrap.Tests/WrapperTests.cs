@@ -9,7 +9,7 @@ public class WrapperTests
     private static SourceFile Src(string path) => SourceFile.Of(path);
     private static WrapperFile File_(TempDir t, string name, Engines e, bool x64 = false, string text = "ours") => new(name, Src(t.Pe(Path.Combine("src", e.ToString(), name), x64, text)), e, "1.2");
     private static InstallRequest Request(string exe, params WrapperFile[] files) => new(exe, null, null, null) { Wrappers = files };
-    private static GameAnalysis Game(Bits bits, Engines graphics = 0, InputApis input = 0) => new(bits, true, false, false, Engines.Real, "") { Graphics = graphics, Input = input };
+    private static GameAnalysis Game(Bits bits, Engines graphics = 0, InputApis input = 0) => new(bits, true, false, Engines.Real, "") { Graphics = graphics, Input = input };
 
     [Fact]
     public void PutsWrappersInAndTheModsFileBack()

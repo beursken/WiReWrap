@@ -24,6 +24,7 @@ game that runs well worse:
 |---|---|
 | Graphics: Glide, DirectDraw, Direct3D up to 9 | [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2), with its main options. On rendering errors, first try the virtual GeForce 9800 GT with suitable video memory |
 | The same up to Direct3D 9, if dgVoodoo 2 does not help | [dxwrapper](https://github.com/elishacloud/dxwrapper), with its main options and DDrawCompat built in, only after asking |
+| Direct3D 8 and 9, if neither helps | [DXVK](https://github.com/doitsujin/dxvk), with its main options, through Vulkan. It needs a graphics card with Vulkan 1.4; its authors do not support it on Windows. Not for multiplayer, where replaced graphics files can count as cheating |
 | Mouse, keyboard, controllers in DirectInput 1 to 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
 | Xbox controllers in DirectInput or WinMM | [Xidi](https://github.com/samuelgr/Xidi), with its main options; needs Microsoft's Visual C++ runtime, which WiReWrap can download from Microsoft |
 | Fullscreen only, or running too fast | [DxWnd](https://sourceforge.net/projects/dxwnd/), with its main options, only after asking (experimental) |
@@ -38,6 +39,9 @@ game that runs well worse:
 - Knows 517 games with EAX and looks for them in Steam, GOG, Epic, Ubisoft Connect, the registry and usual game folders
 - Shows the options of reAL and OpenAL Soft, for all games or a single one; those of OpenAL Soft also apply to DSOAL
 - Shows after a start from WiReWrap whether the game really used EAX
+- Shows which interfaces it recognised in a game: DirectSound, EAX and its version, OpenAL, Direct3D up to 12, Glide, OpenGL, DirectInput
+- Skips the videos at the start of a game, if you like
+- Links to widescreen fixes, fan patches and new engines for 83 games
 - Sound profiles (headphones, two speakers, 5.1, 7.1) set reAL and OpenAL Soft at once
 - Looks for updates of the projects you use, and of itself, once a day, and verifies downloads by checksum
 - Offers to undo the last change if a game ends right after its start
@@ -69,6 +73,12 @@ settings files (`.ini`, `.cfg`, `.conf`, `.ltx`, `.txt`) in the folder of the ga
 under `HKCU\Software` and `HKLM\SOFTWARE`. “Save this configuration” writes all of it into a file to pass on. A file from
 somebody else can change nothing that does not seem to belong to the game.
 
+“Skip videos at the start”, on the same page, lists the logos and intros in the folder of the game: those known for the game, and others that only their name points to.
+WiReWrap offers only files that really are videos by their content. A ticked one gets another name, so the game no longer finds it; nothing is deleted. Should a game not start
+without its videos, untick them or choose “Restore original”. Games known to need them are left out.
+
+Where there are widescreen fixes, fan patches or new engines for a game, “Set up” links to them. WiReWrap neither downloads nor installs any of them.
+
 “Last run” under “Logs” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft, also the one in DSOAL, then write a log, for that start
 only. A launcher that starts the game anew can prevent it.
 
@@ -99,8 +109,9 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 | Downloaded components, logs of OpenAL Soft and reDM, errors of WiReWrap (`WiReWrap.log`), the last report and the program's settings | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, all games | `%APPDATA%\reAL\reAL.ini` (the same file `reALcfg.exe` uses) |
 | OpenAL Soft and DSOAL, all games | `%APPDATA%\alsoft.ini` |
-| A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw` and `dxwrapper.ini` next to its program file |
+| A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini` and `dxvk.conf` next to its program file |
 | Backups | `*.reAL-backup` and `*.WiReWrap-backup` in the game's folder |
+| Skipped videos | `*.WiReWrap-skipped`, where the video was |
 
 If an update or a repair of a game has replaced these files, or a virus scanner has removed them, the game's page says
 so. "Set up again" puts them back and backs up the game's new files.

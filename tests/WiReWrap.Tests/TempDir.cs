@@ -27,4 +27,29 @@ public sealed class TempDir : IDisposable
         File.WriteAllBytes(file, [.. b, .. System.Text.Encoding.ASCII.GetBytes(text)]);
         return file;
     }
+
+    /// <summary>A 32-bit program with one section, in which only its imports are.</summary>
+    public static byte[] PeThatAsksFor(params string[] dlls)
+    {
+        const int Rva = 0x1000, Raw = 0x400;
+        var b = new byte[Raw + 0x200];
+        void Put(int at, int value) => BitConverter.TryWriteBytes(b.AsSpan(at), value);
+        b[0] = (byte)'M'; b[1] = (byte)'Z'; b[0x3c] = 0x80;
+        b[0x80] = (byte)'P'; b[0x81] = (byte)'E';
+        Put(0x84, 0x1014c); // (x86, one section)
+        Put(0x94, 224 | 2 << 16);
+        Put(0x98, 0x10b);
+        Put(0x98 + 92, 16);
+        Put(0x98 + 104, Rva);
+        Put(0x98 + 108, 0x200);
+        const int Section = 0x98 + 224;
+        foreach (var (at, value) in new[] { (8, 0x200), (12, Rva), (16, 0x200), (20, Raw) }) Put(Section + at, value);
+        var text = 0x100;
+        for (var i = 0; i < dlls.Length; i++)
+        {
+            Put(Raw + i * 20 + 12, Rva + text);
+            text += System.Text.Encoding.ASCII.GetBytes(dlls[i], b.AsSpan(Raw + text)) + 1;
+        }
+        return b;
+    }
 }

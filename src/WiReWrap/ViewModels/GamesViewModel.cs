@@ -153,9 +153,10 @@ public sealed class GamesViewModel : ObservableObject
                 .Select(g => known.FirstOrDefault(k => k.IsFor(g)) ?? Make(g)).OfType<GameViewModel>().ToList();
         }, stop);
         Job.CanCancel = false;
-        // (meanwhile a game may have been taken off the list)
+        // (meanwhile a game may have been taken off the list, or added to it)
+        bool IsNew(GameViewModel g) => g.IsManual && IsManual(g.Exe) && !manual.Contains(g.Exe, StringComparer.OrdinalIgnoreCase);
         found.RemoveAll(g => g.IsManual && !IsManual(g.Exe));
-        foreach (var g in Games.Where(g => !found.Contains(g) && g.Job.IsIdle).ToList()) Games.Remove(g);
+        foreach (var g in Games.Where(g => !found.Contains(g) && g.Job.IsIdle && !IsNew(g)).ToList()) Games.Remove(g);
         var kept = Games.ToList();
         foreach (var g in found.Where(g => !kept.Any(k => k.Exe.Equals(g.Exe, StringComparison.OrdinalIgnoreCase)))) Games.Add(g);
         await Task.WhenAll(kept.Where(g => g.Job.IsIdle).Select(g => g.RefreshAsync()));

@@ -15,10 +15,7 @@ namespace WiReWrap.Core;
 /// <param name="Version">What the files themselves say, or null.</param>
 public sealed record LocalPackage(ComponentKind Kind, string Source, string? Sha256, string? Version, string Folder) : IDisposable
 {
-    public void Dispose()
-    {
-        if (Directory.Exists(Folder)) ErrorLog.TryDelete(Folder);
-    }
+    public void Dispose() => ErrorLog.TryDelete(Folder);
 }
 
 /// <summary>What became of the look for a package in the project's releases.</summary>
@@ -32,7 +29,7 @@ public sealed partial class ComponentStore
 
     [GeneratedRegex(@"\d+([._]\d+)+")] private static partial Regex VersionNumber();
 
-    public static bool IsPackage(string file) => Path.GetExtension(file).ToLowerInvariant() is ".zip" or ".rar";
+    public static bool IsPackage(string file) => Path.GetExtension(file).ToLowerInvariant() is ".zip" or ".rar" || IsTar(file);
 
     /// <summary>
     /// Finds the projects in a package, or in a folder that holds packages or unpacked files. They are told by what is
@@ -69,7 +66,7 @@ public sealed partial class ComponentStore
             var name = Path.GetFileName(file);
             if (new FileInfo(file).Length > MaxPackage) return;
             using var data = new MemoryStream(await File.ReadAllBytesAsync(file, stop));
-            var sha = Convert.ToHexString(SHA256.HashData(data));
+            var sha = Installer.Hash(data);
             data.Position = 0;
             if (Extra.WithChecksum(sha) is { } extra)
             {
@@ -78,6 +75,12 @@ public sealed partial class ComponentStore
             }
             else if (Path.GetExtension(name).Equals(".rar", StringComparison.OrdinalIgnoreCase)) Add(ComponentKind.DxWnd, file, sha, temp => UnpackRar(ComponentKind.DxWnd, data, temp));
             else if (Of(ComponentKind.DInputTo8).IsAsset(name)) Add(ComponentKind.DInputTo8, file, sha, temp => Guard(name, () => File.WriteAllBytes(Path.Combine(temp, name), data.ToArray())));
+            else if (IsTar(name))
+            {
+                var entries = ReadTar(name, data, _ => true).GroupBy(e => e.Name).ToDictionary(g => g.Key, g => g.First().Content);
+                foreach (var (kind, _, found) in Find([.. entries.Keys]))
+                    Add(kind, file, sha, temp => CopyAll(found, temp, (from, to) => WriteTo(to, entries[from])));
+            }
             else if (IsPackage(name))
             {
                 try
@@ -146,7 +149,7 @@ public sealed partial class ComponentStore
 
     /// <summary>The same as <see cref="Wanted"/> for a path that begins inside the folder some packages have around their files.</summary>
     private static string? Place(ComponentKind kind, string path) =>
-        Wanted(kind, kind is ComponentKind.Real or ComponentKind.Dsoal or ComponentKind.OpenAlSoft or ComponentKind.Xidi ? "top/" + path : path);
+        Wanted(kind, kind is ComponentKind.Real or ComponentKind.Dsoal or ComponentKind.OpenAlSoft or ComponentKind.Xidi or ComponentKind.Dxvk ? "top/" + path : path);
 
     /// <summary>Whether the files are the project's by what they say about themselves. Many a DLL has the name of one of Windows.</summary>
     private static bool Recognise(ComponentKind kind, string folder, string name, out string? version)
@@ -164,6 +167,8 @@ public sealed partial class ComponentStore
             ComponentKind.DInputTo8 when info.ProductName?.StartsWith("DirectInput1-7 to 8", StringComparison.Ordinal) == true => info.FileVersion,
             ComponentKind.Xidi when info.ProductName == "Xidi" => info.FileVersion,
             ComponentKind.DxWrapper when info.FileDescription?.StartsWith("Wraps or hooks DirectX", StringComparison.Ordinal) == true => info.FileVersion,
+            // (its version number is that of Windows' own file; the package bears the right one)
+            ComponentKind.Dxvk when info.ProductName == "DXVK" => "",
             // (says nothing about itself, but nothing else comes with these files)
             ComponentKind.DxWnd => "",
             _ => null,
@@ -210,7 +215,7 @@ public sealed partial class ComponentStore
         }
         if (!File.Exists(source)) return false;
         using var data = new MemoryStream(await File.ReadAllBytesAsync(source, stop));
-        if (!Convert.ToHexString(SHA256.HashData(data)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase)) return false;
+        if (!Installer.Hash(data).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase)) return false;
         data.Position = 0;
         ExtractWinmm(data, to);
         return true;

@@ -42,6 +42,6 @@ public static partial class Trouble
         _ => (e.HResult & 0xFFFF0000) == 0x80070000 ? e.HResult & 0xFFFF : 0,
     };
 
-    // (.NET puts the file it is about between single quotes)
-    [GeneratedRegex(@"'([A-Za-z]:\\[^']+|\\\\[^']+)'")] private static partial Regex FileIn();
+    // (.NET puts the file it is about between single quotes; its name may have one as well: Baldur's Gate)
+    [GeneratedRegex(@"'((?:[A-Za-z]:\\|\\\\).+)'")] private static partial Regex FileIn();
 }

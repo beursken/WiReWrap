@@ -12,7 +12,7 @@ public sealed record WindowPlace(int Left, int Top, int Right, int Bottom, bool 
 /// <summary>What the program itself remembers.</summary>
 public sealed class AppSettings
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, RespectNullableAnnotations = true };
 
     /// <summary>Null follows Windows.</summary>
     public string? Language { get; set; }
@@ -23,7 +23,7 @@ public sealed class AppSettings
     /// <summary>Titles of those among them that were found by a search before: their folders alone may not tell the game.</summary>
     public Dictionary<string, string> ManualTitles { get; set; } = [];
     /// <summary>Folder of a game to the program the user picked there.</summary>
-    public Dictionary<string, string> ChosenExe { get; set; } = [];
+    public Dictionary<string, string> ChosenExe { get; set => field = AnyCase(value); } = AnyCase<string>([]);
 
     /// <summary>Settings files of games in which EAX was turned on, with the values they had before.</summary>
     public Dictionary<string, Dictionary<string, string>> EaxBefore { get; set; } = [];
@@ -31,14 +31,25 @@ public sealed class AppSettings
     /// <summary>Values that were changed in the settings files and registry keys of games. Replaced as a whole: a search on another thread reads it.</summary>
     public IReadOnlyList<AppliedFix> Fixes { get; set; } = [];
 
-    /// <summary>Of those, what the last change to a game took back, so that it can be undone.</summary>
+    /// <summary>Films of games that were set aside. The files themselves have the last word.</summary>
+    public IReadOnlyList<SkippedVideo> SkippedVideos { get; set; } = [];
+
+    /// <summary>Of the values, what the last change to a game took back, so that it can be undone.</summary>
     public IReadOnlyList<AppliedFix> TakenBack { get; set; } = [];
 
     /// <summary>What the user has written down for games, by the key of the title, or by the program file where the game is in no list.</summary>
     public Dictionary<string, OwnGame> Own { get; set; } = [];
 
     /// <summary>Program files of games, with what was set up before the last change.</summary>
-    public Dictionary<string, Engines> Before { get; set; } = [];
+    public Dictionary<string, Engines> Before { get; set => field = AnyCase(value); } = AnyCase<Engines>([]);
+
+    /// <summary>For paths, which may be written otherwise the next time.</summary>
+    private static Dictionary<string, T> AnyCase<T>(Dictionary<string, T> from)
+    {
+        var to = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, value) in from) to[path] = value;
+        return to;
+    }
 
     /// <summary>Settings files beside games that WiReWrap has made. Those that were there already are not in here.</summary>
     public List<string> OwnFiles { get; set; } = [];
@@ -73,7 +84,7 @@ public sealed class AppSettings
         try
         {
             if (!File.Exists(paths.StateFile)) return new();
-            try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(paths.StateFile)) ?? throw new JsonException(); }
+            try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(paths.StateFile), Json) ?? throw new JsonException(); }
             catch (JsonException e)
             {
                 ErrorLog.Note(e, "Reading the settings");

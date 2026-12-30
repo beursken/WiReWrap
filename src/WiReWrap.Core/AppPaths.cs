@@ -11,7 +11,10 @@ public sealed class AppPaths(string dataDir, string roamingDir)
     {
         var home = Environment.GetEnvironmentVariable("WIREWRAP_HOME");
         if (!string.IsNullOrWhiteSpace(home))
+        {
+            home = Path.GetFullPath(home);
             return new AppPaths(Path.Combine(home, "data"), Path.Combine(home, "roaming"));
+        }
         return new AppPaths(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WiReWrap"),
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));

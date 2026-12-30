@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -29,6 +30,7 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     public string? XidiVersion { get; init; }
     public string? DxWndVersion { get; init; }
     public string? DxWrapperVersion { get; init; }
+    public string? DxvkVersion { get; init; }
     /// <summary>Files under a wrapper's name that are not ours, separated by "|".</summary>
     public string ForeignWrappers { get; init; } = "";
     /// <summary>Names under which a mod loader is there that lets a wrapper work behind it, separated by "|".</summary>
@@ -51,6 +53,7 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
         ComponentKind.Xidi => XidiVersion,
         ComponentKind.DxWnd => DxWndVersion,
         ComponentKind.DxWrapper => DxWrapperVersion,
+        ComponentKind.Dxvk => DxvkVersion,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -79,6 +82,8 @@ public static class Installer
         /// <summary>For a changed program file: what it was before.</summary>
         public string? Original { get; init; }
         public uint? Checksum { get; init; }
+        /// <summary>For a <see cref="ComRedirect"/>: the date that the program was given, where <see cref="Original"/> is the one from before.</summary>
+        public string? Dated { get; init; }
     }
 
     private sealed record Slot(string Path, string Backup, SourceFile? Source, Func<string, bool> IsOurs, WrapperFile? Wrapper = null)
@@ -110,13 +115,13 @@ public static class Installer
             if (note.Engine.HasFlag(Engines.RealWinmm) && FileMarks.RealVersion(mm) is null) lost.Add(("winmm.dll", Engines.RealWinmm));
         }
         // (a file that cannot be read just now is not gone)
-        lost.RemoveAll(f => Path.Combine(dir, f.Name) is var path && File.Exists(path) && FileMarks.ReadAll(path) is null);
+        lost.RemoveAll(f => Path.Combine(dir, f.Name) is var path && File.Exists(path) && HashOf(path) is null);
         string? Version(Engines engine) => ours.Where(e => (e.Value.Engine & engine) != 0).Select(e => e.Value.Version).Order(VersionComparer.Instance).FirstOrDefault();
         return new InstallState(real, FileMarks.RealVersion(mm) is not null, Version(Engines.OpenAlSoft),
             ForeignDsound(dir, loaders.Contains("dsound.dll"), manifest.GetValueOrDefault("dsound.dll")?.Sha256))
         {
             Wrappers = ours.Where(IsHere).Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
-            DsoalVersion = Version(Engines.Dsoal), DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper),
+            DsoalVersion = Version(Engines.Dsoal), DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper), DxvkVersion = Version(Engines.Dxvk),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
                 && !(n == "winmm.dll" && FileMarks.RealVersion(mm) is not null))),
             Loaders = string.Join('|', loaders),
@@ -147,8 +152,10 @@ public static class Installer
         var names = Core.Wrappers.FileNames.Concat(["dsound.dll", "winmm.dll", "OpenAL32.dll", "DefOpenAL32.dll"]).ToList();
         names.AddRange(names.Where(ModLoader.CanCarry).Select(ModLoader.HookedName).ToList());
         var files = names.Select(n => Path.Combine(dir, n)).Append(Gothic.AutorunDsound(dir)).SelectMany(f => new[] { f, f + RealBackup, f + AlBackup })
-            .Concat(new[] { ManifestName, "Xidi.ini", Gothic.PreLoad, Gothic.SystemPack }.Select(n => Path.Combine(dir, n)));
-        return request.Marks != 0 || ReadManifest(dir)?.ContainsKey(Path.GetFileName(request.Exe)) == true ? files.Append(request.Exe) : files;
+            .Concat(new[] { ManifestName, "Xidi.ini", Gothic.PreLoad, Gothic.SystemPack }.Select(n => Path.Combine(dir, n)))
+            .Concat((ReadManifest(dir)?.Keys ?? Enumerable.Empty<string>()).Where(ComRedirect.IsName).Select(n => Path.Combine(dir, n))).Append(ComRedirect.FileOf(Path.GetFullPath(request.Exe)));
+        // (the program itself: marks change it, and a ComRedirect its date)
+        return files.Append(request.Exe);
     }
 
     /// <summary>The same without the way back, for a caller who has one of its own.</summary>
@@ -191,7 +198,7 @@ public static class Installer
         slots.Add(new Slot(Path.Combine(dir, "OpenAL32.dll"), AlBackup, request.OpenAl, OursByHash));
         // Unreal Engine 2 games carry their own OpenAL under this name and prefer it
         var def = Path.Combine(dir, "DefOpenAL32.dll");
-        if (File.Exists(def) || File.Exists(def + AlBackup)) slots.Add(new Slot(def, AlBackup, request.OpenAl, OursByHash));
+        if (File.Exists(def) || File.Exists(def + AlBackup) || manifest.ContainsKey("DefOpenAL32.dll")) slots.Add(new Slot(def, AlBackup, request.OpenAl, OursByHash));
 
         if (request.Wrappers.Any(w => w != dsoal && !Core.Wrappers.FileNames.Contains(w.Name, StringComparer.OrdinalIgnoreCase))) throw new UserException(Texts.T("Unexpected file."));
         if (request.Winmm is not null && request.Wrappers.Any(w => w.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase)))
@@ -257,6 +264,7 @@ public static class Installer
             if (Directory.Exists(autorun) && !Directory.EnumerateFileSystemEntries(autorun).Any()) Directory.Delete(autorun);
             WriteManifest(dir, manifest);
         }
+        LeadComHere(request.Exe, dsound is not null && IsDsound(Path.Combine(dir, "dsound.dll")), manifest);
         if (Gothic.Is(dir)) Gothic.LetSystemPackLoad(dir, dsound is not null && !hasUnion, manifest, () => WriteManifest(dir, manifest));
         Mark(request, dir, manifest);
     }
@@ -284,6 +292,60 @@ public static class Installer
         var data = ini.ToBytes();
         if (IniFile.Ansi.GetString(data).Trim() is "" or "[Import]") Patience.Delete(path);
         else Patience.Try(() => File.WriteAllBytes(path, data));
+    }
+
+    /// <summary>
+    /// Lets a game that asks Windows for DirectSound over COM find the dsound.dll beside it. The files for this go again
+    /// with that DLL.
+    /// </summary>
+    private static void LeadComHere(string exe, bool isWanted, Dictionary<string, Entry> manifest)
+    {
+        exe = Path.GetFullPath(exe);
+        var dir = Path.GetDirectoryName(exe)!;
+        if (!isWanted)
+        {
+            foreach (var (name, entry) in manifest.Where(e => ComRedirect.IsName(e.Key)).ToList())
+            {
+                var path = Path.Combine(dir, name);
+                if (IsHash(path, entry.Sha256))
+                {
+                    Unlock(path);
+                    Patience.Delete(path);
+                    var program = path[..^ComRedirect.Extension.Length];
+                    // (an update of the game has brought a date of its own)
+                    if (long.TryParse(entry.Original, out var ticks) && (entry.Dated is null || entry.Dated == DateOf(program))) SetDate(program, new DateTime(ticks, DateTimeKind.Utc));
+                }
+                manifest.Remove(name);
+                WriteManifest(dir, manifest);
+            }
+            return;
+        }
+        var file = ComRedirect.FileOf(exe);
+        // (one that belongs to the game stays)
+        if (File.Exists(file) || !ComRedirect.Helps(exe)) return;
+        var data = Encoding.UTF8.GetBytes(ComRedirect.Text);
+        var ours = Path.GetFileName(file);
+        var now = DateOf(exe);
+        // (somebody has deleted the file only: the date is still the one from here)
+        var original = manifest.TryGetValue(ours, out var old) && old.Dated == now ? old.Original : now;
+        manifest[ours] = new Entry(Hash(data), "") { Engine = Engines.None, Original = original };
+        WriteManifest(dir, manifest);
+        Patience.Try(() => File.WriteAllBytes(file, data));
+        // (Windows remembers that there was no such file until the program has another date)
+        SetDate(exe, DateTime.UtcNow);
+        manifest[ours] = manifest[ours] with { Dated = DateOf(exe) };
+        WriteManifest(dir, manifest);
+    }
+
+    private static string? DateOf(string file) => File.Exists(file) ? File.GetLastWriteTimeUtc(file).Ticks.ToString(CultureInfo.InvariantCulture) : null;
+
+    private static void SetDate(string file, DateTime date)
+    {
+        if (!File.Exists(file)) return;
+        var attributes = File.GetAttributes(file);
+        Unlock(file);
+        Patience.Try(() => File.SetLastWriteTimeUtc(file, date));
+        if (attributes.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(file, attributes);
     }
 
     /// <summary>Marks the program file as wanted, or brings it back to what it was.</summary>
@@ -317,7 +379,12 @@ public static class Installer
             manifest[name] = marked;
             WriteManifest(dir, manifest);
         }
-        if (Hash(file) != now) Overwrite(request.Exe, before, file);
+        if (Hash(file) != now)
+        {
+            var date = File.GetLastWriteTimeUtc(request.Exe);
+            Overwrite(request.Exe, before, file);
+            SetDate(request.Exe, date);
+        }
         if (marked is null) manifest.Remove(name);
         else manifest[name] = marked;
         WriteManifest(dir, manifest);
@@ -449,8 +516,22 @@ public static class Installer
         if (a.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(path, a & ~FileAttributes.ReadOnly);
     }
 
-    internal static string Hash(byte[] data) => Convert.ToHexString(SHA256.HashData(data));
-    private static bool IsHash(string path, string hash) => FileMarks.ReadAll(path) is { } b && Hash(b) == hash;
+    internal static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexString(SHA256.HashData(data));
+    internal static string Hash(Stream data) => Convert.ToHexString(SHA256.HashData(data));
+
+    /// <summary>The checksum of a file of any size, or null where it is not there or cannot be read.</summary>
+    private static string? HashOf(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return Hash(s);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static bool IsHash(string path, string hash) => HashOf(path) == hash;
     private static bool SameFile(string a, string b) => FileMarks.ReadAll(a) is { } x && FileMarks.ReadAll(b) is { } y && x.AsSpan().SequenceEqual(y);
 
     public static bool CanWrite(string dir)

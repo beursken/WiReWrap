@@ -91,7 +91,13 @@ public static class Gothic
         }
 
         var path = Path.Combine(dir, SystemPack);
-        if (!File.Exists(path) || !(isWanted || manifest.ContainsKey(SystemPack))) return;
+        if (!isWanted && !manifest.ContainsKey(SystemPack)) return;
+        if (!File.Exists(path))
+        {
+            // (SystemPack was uninstalled meanwhile)
+            if (!isWanted) Forget(SystemPack);
+            return;
+        }
         var ini = IniFile.Load(path, true, IniFile.Ansi);
         var (from, to) = isWanted ? ("1", "0") : ("0", "1");
         if (isWanted && ini.Get("DEBUG", "FixMss") == from) Note(SystemPack, true);

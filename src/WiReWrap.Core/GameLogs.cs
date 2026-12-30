@@ -19,21 +19,24 @@ public static partial class GameLogs
         var dir = Path.GetDirectoryName(exe)!;
         desktop ??= Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         var logs = new List<(ComponentKind? Source, string File)>();
-        logs.AddRange(SoundLog.RealFiles(exe).Select(f => ((ComponentKind?)ComponentKind.Real, f)));
+        Add(ComponentKind.Real, SoundLog.RealFiles(exe));
         if (SoundLog.ChosenFile(paths, exe) is { } own) logs.Add((ComponentKind.Real, own));
         if (SoundLog.MusicOf(paths, exe) is not null) logs.Add((ComponentKind.Real, paths.MusicLog));
         logs.Add((ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe)));
         // Xidi names its log after the program and the number of the process: Xidi.dinput8_game_1234.log
         var xidi = new Regex($@"^Xidi(\.\w+)?_{Regex.Escape(Path.GetFileNameWithoutExtension(exe))}(\.exe)?_\d+\.log$", RegexOptions.IgnoreCase);
-        logs.AddRange(Files(desktop, "Xidi*.log").Where(f => xidi.IsMatch(Path.GetFileName(f))).Select(f => ((ComponentKind?)ComponentKind.Xidi, f)));
-        logs.AddRange(Files(dir, "dxwnd*.log").Where(f => DxWndLog().IsMatch(Path.GetFileName(f))).Select(f => ((ComponentKind?)ComponentKind.DxWnd, f)));
+        Add(ComponentKind.Xidi, Files(desktop, "Xidi*.log").Where(f => xidi.IsMatch(Path.GetFileName(f))));
+        Add(ComponentKind.DxWnd, Files(dir, "dxwnd*.log").Where(f => DxWndLog().IsMatch(Path.GetFileName(f))));
         logs.Add((ComponentKind.DxWrapper, Path.Combine(dir, $"dxwrapper-{Path.GetFileNameWithoutExtension(exe)}.log")));
+        Add(ComponentKind.Dxvk, new[] { "d3d9", "d3d8" }.Select(n => Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(exe)}_{n}.log")));
         // (dinputto8 writes under its own DLL's name)
         logs.Add((ComponentKind.DInputTo8, Path.Combine(dir, "dinput.log")));
         // (some uninstallers read what the setup has written down)
-        logs.AddRange(Files(dir, "*.log").Where(f => !SetupLog().IsMatch(Path.GetFileName(f))).Take(MaxOwn).Select(f => ((ComponentKind?)null, f)));
+        Add(null, Files(dir, "*.log").Where(f => !SetupLog().IsMatch(Path.GetFileName(f))).Take(MaxOwn));
         return [.. logs.DistinctBy(l => l.File.ToUpperInvariant()).Select(l => (l.Source, Info: new FileInfo(l.File))).Where(l => l.Info.Exists)
             .Select(l => new GameLog(l.Source, l.Info.FullName, l.Info.Length, l.Info.LastWriteTime, l.Info.FullName == paths.MusicLog))];
+
+        void Add(ComponentKind? source, IEnumerable<string> files) => logs.AddRange(files.Select(f => (source, f)));
     }
 
     private static IEnumerable<string> Files(string dir, string pattern)

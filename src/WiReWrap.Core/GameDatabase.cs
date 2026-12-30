@@ -12,6 +12,8 @@ public sealed record GameInfo
     /// <summary>"openal", "dsound" or null where the lists do not say.</summary>
     public string? Api { get; init; }
     public string Note { get; init; } = "";
+    /// <summary>A later game, for 64-bit Windows only, has the same name.</summary>
+    public bool X86 { get; init; }
     public string[] Aliases { get; init; } = [];
 }
 
@@ -43,19 +45,23 @@ public sealed partial class GameDatabase
     /// Finds a game by title. Only additions that name the same game ("GOTY Edition", "Gold", a year) are looked
     /// past; "Remake", "Remastered", "Definitive" or another number make it another game.
     /// </summary>
-    public GameInfo? Match(string? title)
+    /// <param name="exact">Looks past nothing.</param>
+    public GameInfo? Match(string? title, bool exact = false)
     {
         if (string.IsNullOrWhiteSpace(title)) return null;
         var words = Words(title);
         if (words.Count == 0) return null;
         if (_byKey.TryGetValue(string.Concat(words), out var g)) return g;
-        while (words.Count > 1 && (Harmless.Contains(words[^1]) || YearWord().IsMatch(words[^1])))
+        while (!exact && words.Count > 1 && (Harmless.Contains(words[^1]) || YearWord().IsMatch(words[^1])))
         {
             words.RemoveAt(words.Count - 1);
             if (_byKey.TryGetValue(string.Concat(words), out g)) return g;
         }
         return null;
     }
+
+    /// <summary>Whether the title ends with a year, which may tell it from another game: Unreal Tournament 2004.</summary>
+    public static bool HasYear(string title) => Words(title) is [.., var last] && YearWord().IsMatch(last);
 
     /// <summary>What a title is known by, however it is written. One of signs only stands for itself.</summary>
     public static string Key(string title) => string.Concat(Words(title)) is { Length: > 0 } key ? key : title;

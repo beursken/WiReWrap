@@ -8,7 +8,7 @@ public class DxWrapperTests
 {
     private const string Preset = "[General]\r\nWrapperMode = AUTO\r\n\r\n[Plugins]\r\nLoadPlugins = 0\r\n\r\n[Compatibility]\r\nDd7to9 = 0\r\nD3d8to9 = 0\r\nDDrawCompat = 0\r\nEnableD3d9Wrapper = 0\r\n";
 
-    private static GameAnalysis Game(Engines graphics, Bits bits = Bits.X86) => new(bits, false, false, false, Engines.None, "") { Graphics = graphics };
+    private static GameAnalysis Game(Engines graphics, Bits bits = Bits.X86) => new(bits, false, false, Engines.None, "") { Graphics = graphics };
 
     /// <summary>A store that already has dxwrapper.</summary>
     private static ComponentStore Store(TempDir t)
@@ -49,6 +49,25 @@ public class DxWrapperTests
         Assert.Equal(Engines.DxDirect3D9, Wrappers.DxWrapperFor(Game(Engines.DgVoodoo)));
         Assert.Equal(Engines.DxDirect3D8, Wrappers.DxWrapperFor(Game(Engines.DgDirectDraw | Engines.DgDirect3D8)));
         Assert.Equal(Engines.DxDirectDraw, Wrappers.DxWrapperFor(Game(Engines.None)));
+    }
+
+    [Theory]
+    [InlineData(Engines.DgDirect3D8, "FPSLimit")]
+    [InlineData(Engines.DgGlide | Engines.Real, "FPSLimit")]
+    [InlineData(Engines.DxWnd, "maxfps0")]
+    [InlineData(Engines.DxDirect3D9, "LimitPerFrameFPS")]
+    [InlineData(Engines.DxDDrawCompat, null)]
+    [InlineData(Engines.Real | Engines.Xidi, null)]
+    public void TheFrameRateIsHeldDownByWhatDraws(Engines choice, string? key) => Assert.Equal(key, Wrappers.FrameLimitOf(choice)?.Option.Key);
+
+    [Fact]
+    public void ALimiterIsOnlyOfferedWhereItCanWork()
+    {
+        Assert.Equal(Engines.DgDirect3D8, Wrappers.FrameLimiterFor(Game(Engines.DgDirect3D8) with { OpenGl = true }));
+        Assert.Equal(Engines.DgDirectDraw | Engines.DgDirect3D8 | Engines.DgDirect3D9, Wrappers.FrameLimiterFor(Game(Engines.None)));
+        Assert.Equal(Engines.None, Wrappers.FrameLimiterFor(Game(Engines.None) with { OpenGl = true }));
+        Assert.Equal(Engines.DgDirect3D9, Wrappers.FrameLimiterFor(Game(Engines.DgDirect3D9, Bits.X64)));
+        Assert.Equal(Engines.None, Wrappers.FrameLimiterFor(Game(Engines.None, Bits.X64)));
     }
 
     [Fact]

@@ -31,6 +31,9 @@ public class ModTests
         BitConverter.TryWriteBytes(damaged.AsSpan(0x98 + 96 + 2 * 8), -1);
         File.WriteAllBytes(t[@"g\damaged.exe"], damaged);
         Assert.False(AdminStart.AsksItself(t[@"g\damaged.exe"]));
+        // (it wants the highest rights there are, which only Windows is asked about)
+        Assert.True(AdminStart.IsRaised(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "regedit.exe")));
+        Assert.False(AdminStart.IsRaised(t[@"g\other.exe"]));
         File.WriteAllText(t[@"g\reAL.ini"], "hrtf=on\r\nlog=0\r\n");
         Assert.True(SoundLog.Variables(paths, exe, Engines.Real).ContainsKey("REAL_LOG"));
         SoundLog.TurnRealLogOn(exe);
@@ -129,6 +132,19 @@ public class ModTests
         Installer.Apply(new InstallRequest(exe, null, null, null));
         Assert.Equal(before, t.Names("g"));
         if (hasSettings) Assert.Null(IniFile.Load(ini, true, IniFile.Ansi).Get("Import", "dinput8.dll"));
+    }
+
+    [Fact]
+    public void XidiLoadsTheModAlsoWhereSettingsComeWithIt()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        t.Pe(@"g\dinput8.dll", text: "a mod");
+        var settings = OptionFile.ForGame(ComponentKind.Xidi, exe, null);
+        settings.Set(XidiOptions.All[0], "XInputNative");
+        Elevation.Install(new InstallRequest(exe, null, null, null) { Wrappers = [Wrapper(t, "dinput8.dll", Engines.Xidi)] }, [settings]);
+        var ini = IniFile.Load(t[@"g\Xidi.ini"], true, IniFile.Ansi);
+        Assert.Equal(("dinput8.dll.WiReWrap-backup", "XInputNative"), (ini.Get("Import", "dinput8.dll"), ini.Get(XidiOptions.All[0].Section, XidiOptions.All[0].Key)));
     }
 }
 

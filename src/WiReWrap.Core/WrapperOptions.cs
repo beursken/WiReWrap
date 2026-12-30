@@ -11,6 +11,8 @@ public static class DgVoodooOptions
         [("unforced", "As the game asks"), ("max", "Highest possible"), ("desktop", "As the desktop"), ("2x", "2x"), ("3x", "3x"), ("4x", "4x"), ("max_fhd", "Up to Full HD"), ("max_qhd", "Up to QHD")];
     private static readonly (string, string)[] Smoothing = [("appdriven", "As the game asks"), ("off", "Off"), ("2x", "2x"), ("4x", "4x"), ("8x", "8x"), ("16x", "16x")];
 
+    public static Option FrameLimit { get; } = new("GeneralExt", "FPSLimit", Picture, "Limit frames per second", "0 means no limit. Helps games that run too fast.", OptionType.Number, "0") { Min = 0, Max = 1000 };
+
     public static Option Splash { get; } = Flag("Glide", "3DfxSplashScreen", Glide, "3dfx start screen", "Needs the 3dfx files, which can be ticked on the page of the game.", false);
 
     public static IReadOnlyList<Option> All { get; } =
@@ -32,7 +34,7 @@ public static class DgVoodooOptions
         Pick("DirectX", "Filtering", Picture, "Texture filtering", "", "appdriven",
             ("appdriven", "As the game asks"), ("pointsampled", "None"), ("bilinear", "Bilinear"), ("trilinear", "Trilinear"), ("4", "Anisotropic 4x"), ("8", "Anisotropic 8x"), ("16", "Anisotropic 16x")),
         Flag("DirectX", "ForceVerticalSync", Picture, "Always wait for the screen (VSync)", "", false),
-        new("GeneralExt", "FPSLimit", Picture, "Limit frames per second", "0 means no limit. Helps games that run too fast.", OptionType.Number, "0") { Min = 0, Max = 1000 },
+        FrameLimit,
         Flag("DirectX", "dgVoodooWatermark", Picture, "dgVoodoo watermark", "Shows in the corner of the picture that dgVoodoo is at work.", true),
 
         Flag("General", "FullScreenMode", Window, "Full screen", "", true),
@@ -101,6 +103,9 @@ public static class DxWndOptions
     private static Option Bit(string key, uint bit, string group, string title, string help, bool on = false, bool advanced = false) =>
         new(S, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Bit = bit, Advanced = advanced };
 
+    public static Option FrameLimit { get; } = new(S, "maxfps0", Window, "Highest frame rate", "For games that run too fast on new computers. 0 means no limit.", OptionType.Number, "0")
+        { Min = 0, Max = 1000, With = [("flagg0", 0x00001000), ("flags0", LimitFrequency)] };
+
     /// <summary>The program it is meant for: DxWnd leaves others in the folder alone.</summary>
     internal static Option Target { get; } = new(S, "path0", "", "", "", OptionType.Text, "");
 
@@ -115,8 +120,7 @@ public static class DxWndOptions
         new(S, "sizy0", Window, "Height", "", OptionType.Number, "600") { Min = 200, Max = 16384 },
         Bit("flagg0", 0x00000010, Window, "Keep the proportions", "Uses width and height as the proportions, for example 800 and 600 for 4:3."),
         Bit("flagi0", 0x00008000, Window, "Black background", "Hides the desktop behind the window."),
-        new(S, "maxfps0", Window, "Highest frame rate", "For games that run too fast on new computers. 0 means no limit.", OptionType.Number, "0")
-            { Min = 0, Max = 1000, With = [("flagg0", 0x00001000), ("flags0", LimitFrequency)] },
+        FrameLimit,
         Bit("flag0", 0x00000004, Pointer, "Keep the mouse pointer in the window", ""),
         new(S, "winver0", Compat, "Windows version the game sees", "", OptionType.Choice, "-1")
         {
@@ -175,6 +179,8 @@ public static class DxWrapperOptions
     internal static IReadOnlyList<(Engines Engine, Option Option)> Ways { get; } =
         [(Engines.DxDirectDraw, Way("Dd7to9")), (Engines.DxDDrawCompat, Way("DDrawCompat")), (Engines.DxDirect3D8, Way("D3d8to9")), (Engines.DxDirect3D9, Way("EnableD3d9Wrapper"))];
 
+    public static Option FrameLimit { get; } = new("d3d9", "LimitPerFrameFPS", Picture, "Highest frame rate", "For games that run too fast on new computers. 0 means no limit.", OptionType.Number, "0") { Max = 1000 };
+
     internal static Option Mods { get; } = Flag("Plugins", "LoadPlugins", Compat, "Load mods (.asi files)",
         "From the folder of the game and its subfolders “scripts” and “plugins”. Only where no mod loader does this already.");
 
@@ -187,7 +193,7 @@ public static class DxWrapperOptions
         Flag("Dd7to9", "DdrawMaintainAspectRatio", Window, "Keep the proportions when enlarging", "Only for DirectDraw and Direct3D 1 to 7."),
         Pick("d3d9", "AntiAliasing", Picture, "Edge smoothing (MSAA)", "Some games draw wrongly with it.", "0", ("0", "As the game asks"), ("2", "2x"), ("4", "4x"), ("8", "8x"), ("16", "16x")),
         Flag("d3d9", "EnableVSync", Picture, "Always wait for the screen (VSync)", ""),
-        new("d3d9", "LimitPerFrameFPS", Picture, "Highest frame rate", "For games that run too fast on new computers. 0 means no limit.", OptionType.Number, "0") { Max = 1000 },
+        FrameLimit,
         Pick("d3d9", "ShowFPSCounter", Picture, "Show frames per second", "", "0", ("0", "Off"), ("1", "Top left"), ("2", "Top right"), ("4", "Bottom left"), ("3", "Bottom right")),
         Flag("Dd7to9", "DdrawRemoveScanlines", Picture, "Fill the blank lines in videos", "Only for DirectDraw and Direct3D 1 to 7."),
         Pick("Compatibility", "WinVersionLie", Compat, "Windows version the game sees", "", "off",
@@ -199,5 +205,39 @@ public static class DxWrapperOptions
         Flag("Dd7to9", "DdrawLimitDisplayModeCount", Compat, "Offer fewer resolutions", "Some games crash when there are too many. Only for DirectDraw and Direct3D 1 to 7.", true),
         Pick("ddraw", "DdrawOverrideBitMode", Compat, "Colour depth", "Only for DirectDraw and Direct3D 1 to 7.", "0", ("0", "As the game asks"), ("16", "16 bits"), ("32", "32 bits")) with { Advanced = true },
         Pick("General", "DisableLogging", Log, "Write a log", "", "0", ("0", "On"), ("1", "Off")),
+    ];
+}
+
+/// <summary>The settings of DXVK that players need, for its dxvk.conf. The project's own file explains the rest.</summary>
+public static class DxvkOptions
+{
+    private const string Picture = "Picture", Window = "Screen and window", Compat = "Compatibility", Show = "Display";
+    // (the file has no sections)
+    private const string S = "";
+
+    private static Option Three(string key, string group, string title, string help, string on, string off) =>
+        Pick(S, key, group, title, help, "Auto", ("Auto", "Automatic"), ("True", on), ("False", off));
+
+    public static Option FrameLimit { get; } = new(S, "d3d9.maxFrameRate", Picture, "Highest frame rate", "For games that run too fast on new computers. 0 means no limit.", OptionType.Number, "0") { Max = 1000 };
+
+    public static IReadOnlyList<Option> All { get; } =
+    [
+        Pick(S, "d3d9.presentInterval", Picture, "Vertical sync", "Against torn images.", "-1", ("-1", "As the game asks"), ("0", "Off"), ("1", "On")),
+        FrameLimit,
+        Pick(S, "d3d9.samplerAnisotropy", Picture, "Texture filter", "Sharper textures at a distance.", "-1", ("-1", "As the game asks"), ("0", "Off"), ("2", "2x"), ("4", "4x"), ("8", "8x"), ("16", "16x")),
+        Three("dxvk.tearFree", Picture, "Without torn images", "Also where the game has turned vertical sync off. Not every graphics driver can do this.", "Always", "Never") with { Advanced = true },
+
+        Flag(S, "dxvk.allowFse", Window, "Real fullscreen", "For variable refresh rates (G-Sync, FreeSync). Switching to other programs may then no longer work.", false),
+        Pick(S, "d3d9.forceAspectRatio", Window, "Offer only this aspect ratio", "For games that break if they see very wide screens.", "", ("", "All"), ("4:3", "4:3"), ("16:9", "16:9"), ("16:10", "16:10")),
+        Num(S, "d3d9.forceRefreshRate", Window, "Offer only this refresh rate (Hz)", "For games that choose the lowest one. 0 means all.", "0", 0, 1000),
+
+        Num(S, "d3d9.maxAvailableMemory", Compat, "Reported video memory (MB)", "Some games stumble over large values.", "4096", 1, 65536),
+        Flag(S, "d3d9.modeCountCompatibility", Compat, "Offer only a few resolutions", "Some games crash when there are too many.", false),
+        Flag(S, "d3d9.deviceLossOnFocusLoss", Compat, "Tell the game when it goes into the background", "Some games wait for this after switching to another program.", false, true),
+        Flag(S, "d3d9.forceSamplerTypeSpecConstants", Compat, "Correct wrong texture types", "Repairs the picture in some old games.", false, true),
+        Flag(S, "d3d8.shadowPerspectiveDivide", Compat, "Shadows as on the GeForce 3 and 4", "For games with Direct3D 8 that come from the Xbox.", false, true),
+        Num(S, "d3d9.maxFrameLatency", Compat, "Images prepared in advance", "Fewer may make mouse and keyboard respond faster. 0 leaves it to the game.", "0", 0, 16) with { Advanced = true },
+
+        Pick(S, "dxvk.hud", Show, "Show in the picture", "Shows in the game whether DXVK is at work.", "", ("", "Nothing"), ("fps", "Frame rate"), ("devinfo,fps,api,version", "Graphics card, versions and frame rate")),
     ];
 }

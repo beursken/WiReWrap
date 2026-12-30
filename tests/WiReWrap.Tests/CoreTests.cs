@@ -148,6 +148,108 @@ public class AnalyzerTests
         Assert.Equal(("", "-launch"), (FileMarks.StartArguments(old), FileMarks.StartArguments(now)));
     }
 
+    [Theory]
+    [InlineData("1026", "Steam"), InlineData("4", null), InlineData("6", null), InlineData("", null)]
+    public void SteamSaysWhetherAGameIsComplete(string flags, string? store)
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"steamapps\common\Thief Gold\bin\thief.exe");
+        File.WriteAllText(t[@"steamapps\appmanifest_1.acf"], $"\"AppState\"\n{{\n\"StateFlags\"  \"{flags}\"\n\"installdir\"  \"thief gold\"\n}}");
+        File.WriteAllText(t[@"steamapps\appmanifest_2.acf"], "\"AppState\"\n{\n\"StateFlags\"  \"2\"\n\"installdir\"  \"Another\"\n}");
+        Assert.Equal(store, GameScanner.InstallingStore(exe));
+    }
+
+    [Fact]
+    public void APackedGameOfSteamIsStartedBySteam()
+    {
+        using var t = new TempDir();
+        string packed = t.Pe(@"steamapps\common\Squad\System\squad.exe"), other = t.Pe(@"steamapps\common\Squad\System\other.exe"), elsewhere = t.Pe(@"Squad\squad.exe");
+        File.WriteAllText(t[@"steamapps\appmanifest_6000.acf"], "\"AppState\"\n{\n\"StateFlags\"  \"4\"\n\"installdir\"  \"squad\"\n}");
+        foreach (var exe in new[] { packed, elsewhere }) File.WriteAllBytes(exe, TempDir.PeThatAsksFor("KERNEL32.dll"));
+        File.WriteAllBytes(other, TempDir.PeThatAsksFor("kernel32.dll", "user32.dll"));
+        Assert.Equal(["kernel32.dll", "user32.dll"], PeFile.Read(other).Imports.Order());
+        Assert.Equal("steam://rungameid/6000", GameScanner.SteamStart(packed));
+        Assert.Null(GameScanner.SteamStart(other));
+        Assert.Null(GameScanner.SteamStart(elsewhere));
+    }
+
+    [Theory, InlineData("Prey"), InlineData("STAR WARS™ Battlefront™"), InlineData("STAR WARS™ Battlefront™ II")]
+    public void ALaterGameOfTheSameNameIsAnotherOne(string title)
+    {
+        using var t = new TempDir();
+        var games = new GameScanner(GameDatabase.LoadEmbedded());
+        t.Pe(@"new\game.exe", x64: true);
+        var old = t.Pe(@"old\game.exe");
+        Assert.Null(games.Resolve(new Candidate(title, t["new"], "Steam")));
+        Assert.Null(games.FromExe(t[@"new\game.exe"], title).Info);
+        Assert.Equal(old, games.Resolve(new Candidate(title, t["old"], "Steam"))?.Exe);
+        Assert.NotNull(games.FromExe(old, title).Info);
+    }
+
+    [Fact]
+    public void AHugeProgramDoesNotEndTheSearch()
+    {
+        using var t = new TempDir();
+        var huge = t.Pe(@"Doom 3\mod-setup.exe");
+        // (sparse: it takes no room on the drive)
+        using (var mark = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("fsutil", ["sparse", "setflag", huge]) { CreateNoWindow = true })!) mark.WaitForExit();
+        using (var s = new FileStream(huge, FileMode.Open)) s.SetLength((2L << 30) + 1);
+        var game = t.Pe(@"Doom 3\doom3.exe");
+        Assert.Equal(Bits.Unknown, PeFile.Read(huge).Bits);
+        Assert.False(PeFile.HasInResources(huge, "x"u8));
+        Assert.Equal([game], new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate("Doom 3", t["Doom 3"], "Steam"))?.Executables);
+    }
+
+    [Fact]
+    public void WhatRunsElsewhereOnADriveIsNotTheGame()
+    {
+        Assert.True(StartWatch.RunsFrom(AppContext.BaseDirectory) || StartWatch.RunsFrom(Path.GetDirectoryName(Environment.ProcessPath)!));
+        Assert.False(StartWatch.RunsFrom(Path.GetPathRoot(Environment.SystemDirectory)!));
+    }
+
+    [Fact]
+    public void ASpareCopyBelowTheGameIsNotTakenForIt()
+    {
+        using var t = new TempDir();
+        var game = t.Pe(@"Quest\System\quest.exe");
+        // (larger than the game, as the larger one is mostly the game)
+        var spare = t[@"Quest\System\Spare\quest.exe"];
+        Directory.CreateDirectory(Path.GetDirectoryName(spare)!);
+        const string needed = "engine.dll";
+        File.WriteAllBytes(spare, [.. TempDir.PeThatAsksFor("dsound.dll", needed), .. new byte[1 << 20]]);
+        // (a wrapper is no part of the game)
+        t.Pe(@"Quest\System\dsound.dll");
+        Assert.Equal(spare, GameAnalyzer.FindExecutables(t["Quest"], "Quest")[0]);
+        t.Pe($@"Quest\System\{needed}");
+        Assert.Equal([game, spare], GameAnalyzer.FindExecutables(t["Quest"], "Quest"));
+        t.Pe($@"Quest\System\Spare\{needed}");
+        Assert.Equal(spare, GameAnalyzer.FindExecutables(t["Quest"], "Quest")[0]);
+    }
+
+    [Fact]
+    public void RepublicCommandoKeepsItsSettingsInAFolderBeside()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"GameData\System\SWRepublicCommando.exe");
+        string usual = t[@"GameData\System\System.ini"], own = t[@"GameData\Save\System.ini"];
+        Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+        File.WriteAllText(usual, "[ALAudio.ALAudioSubsystem]\r\nUseEAX=True\r\nUse3DSound=True\r\nUseDefaultDriver=True\r\n");
+        // (what is as usual stands there as a comment)
+        File.WriteAllText(own, "[URL]\r\n;  Port=1\r\n[ALAudio.ALAudioSubsystem]\r\nUseEAX=False\r\nUse3DSound=False\r\n;  UseDefaultDriver=True\r\n");
+        var info = GameDatabase.LoadEmbedded().Match("Star Wars Republic Commando")!;
+        var eax = EaxSwitch.Find(exe, info)!;
+        Assert.Equal((own, false), (eax.File, eax.IsOn));
+        var recommended = Recommendation.For(info.Name, info)!;
+        // (its menus move the mouse faster the more frames there are)
+        Assert.Equal((DgVoodooOptions.FrameLimit, "60"), (recommended.Settings.Single().Option, recommended.Settings[0].Value));
+        Assert.Equal(DgVoodooOptions.FrameLimit, Wrappers.FrameLimitOf(recommended.EnginesFor(GameAnalyzer.Analyze(exe, info), Engines.None))?.Option);
+        var fixes = recommended.Fixes;
+        foreach (var edit in fixes.Select(f => f.Look(exe, Bits.X86)).Select(l => l.Edit!).Concat(eax.Turning(true).Edits)) edit.Write();
+        Assert.All(fixes, f => Assert.Equal(FixState.Same, f.Look(exe, Bits.X86).State));
+        Assert.Equal("[URL]\r\n;  Port=1\r\n[ALAudio.ALAudioSubsystem]\r\nUseDefaultDriver=False\r\nUseEAX=True\r\nUse3DSound=True\r\n;  UseDefaultDriver=True\r\n", File.ReadAllText(own));
+        Assert.True(EaxSwitch.Find(exe, info)!.IsOn);
+    }
+
     [Fact]
     public void AFolderOfManyProgramsIsNoGame()
     {
@@ -260,6 +362,108 @@ public class InstallerTests
         Installer.Apply(Request(exe));
         Assert.Equal("own", File.ReadAllText(t[@"g\dsound.dll"]));
         Assert.Equal(["dsound.dll", "game.exe"], Directory.GetFiles(t["g"]).Select(Path.GetFileName).Order());
+    }
+
+    [Fact]
+    public void LeadsDirectSoundOverComToTheDllBesideTheGame()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        var date = new DateTime(2004, 5, 25, 12, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(exe, date);
+        var src = t.Pe("dsound.dll", text: Real + "DllGetClassObject\0");
+        Installer.Apply(Request(exe, ds: src));
+        Assert.False(File.Exists(exe + ".manifest"));     // nothing here asks over COM
+        Installer.Apply(Request(exe));
+
+        File.WriteAllBytes(t[@"g\eax.dll"], [1, 2, .. new Guid("3901CC3F-84B5-4FA4-BA35-AA8172B8A09B").ToByteArray()]);
+        for (var i = 0; i < 2; i++)
+        {
+            Installer.Apply(Request(exe, ds: src));
+            Assert.Contains("{3901cc3f-84b5-4fa4-ba35-aa8172b8a09b}", File.ReadAllText(exe + ".manifest"));
+            // (without another date, Windows would go on as if the file were not there)
+            Assert.NotEqual(date, File.GetLastWriteTimeUtc(exe));
+            Assert.Equal((Engines.Real, Engines.None), (Installer.GetState(exe).Engines, Installer.GetState(exe).Lost));
+        }
+        Installer.Apply(Request(exe));
+        Assert.Equal(["eax.dll", "game.exe"], t.Names("g"));
+        Assert.Equal(date, File.GetLastWriteTimeUtc(exe));
+
+        File.WriteAllText(exe + ".manifest", "own");
+        Installer.Apply(Request(exe, ds: src));
+        Installer.Apply(Request(exe));
+        Assert.Equal("own", File.ReadAllText(exe + ".manifest"));
+        File.Delete(exe + ".manifest");
+
+        File.AppendAllText(exe, "");
+        Installer.Apply(Request(exe, ds: t.Pe("old.dll", text: Real)));     // a DLL that does not answer to COM
+        Assert.False(File.Exists(exe + ".manifest"));
+    }
+
+    [Fact]
+    public void TheDateOfTheProgramIsThatOfItsOwn()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        var (first, updated) = (new DateTime(2004, 5, 25, 12, 0, 0, DateTimeKind.Utc), new DateTime(2020, 1, 2, 3, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(exe, first);
+        File.SetAttributes(exe, FileAttributes.ReadOnly);
+        File.WriteAllBytes(t[@"g\eax.dll"], [1, 2, .. new Guid("3901CC3F-84B5-4FA4-BA35-AA8172B8A09B").ToByteArray()]);
+        var src = t.Pe("dsound.dll", text: Real + "DllGetClassObject\0");
+        void SetUp(Engines marks = 0) => Installer.Apply(Request(exe, ds: src) with { Marks = marks });
+
+        SetUp();
+        Assert.True(File.GetAttributes(exe).HasFlag(FileAttributes.ReadOnly));
+        SetUp(Engines.LargeAddress);
+        File.Delete(exe + ".manifest");
+        SetUp(Engines.LargeAddress);
+        // (what fails leaves the date as it is: with the old one, Windows would not look for the manifest)
+        var given = File.GetLastWriteTimeUtc(exe);
+        Assert.NotEqual(first, given);
+        File.WriteAllText(t[@"g\reAL.ini"], "x");
+        using (new FileStream(t[@"g\reAL.ini"], FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.ThrowsAny<Exception>(() => Rollback.Guard(Installer.Touched(Request(exe)), [], () => { Installer.ApplySteps(Request(exe)); File.Delete(t[@"g\reAL.ini"]); }));
+        Assert.Equal(given, File.GetLastWriteTimeUtc(exe));
+        Assert.True(File.Exists(exe + ".manifest"));
+        Installer.Apply(Request(exe));
+        Assert.Equal(first, File.GetLastWriteTimeUtc(exe));
+
+        // (an update of the game while it is set up)
+        SetUp();
+        File.SetAttributes(exe, FileAttributes.Normal);
+        File.AppendAllText(exe, "newer");
+        File.SetLastWriteTimeUtc(exe, updated);
+        Installer.Apply(Request(exe));
+        Assert.Equal(updated, File.GetLastWriteTimeUtc(exe));
+    }
+
+    [Fact]
+    public void KnowsTheMarksOfALargeProgram()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        using (var s = File.OpenWrite(exe)) s.SetLength(33 << 20);
+        Installer.Apply(Request(exe) with { Marks = Engines.LargeAddress });
+        Assert.Equal((Engines.LargeAddress, Engines.None), (Installer.GetState(exe).Engines, Installer.GetState(exe).Lost));
+        using (var s = File.OpenWrite(exe)) s.SetLength(34 << 20);
+        Assert.Equal(Engines.LargeAddress, Installer.GetState(exe).Lost);
+    }
+
+    [Fact]
+    public void ADefOpenAlThatIsGoneCanBeSetUpAgain()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"g\game.exe");
+        var al = t.Pe("soft_oal.dll", text: "OpenAL Soft ALSOFT 1.25.0\0");
+        File.WriteAllText(t[@"g\DefOpenAL32.dll"], "def");
+        Installer.Apply(Request(exe, al: al));
+        foreach (var f in new[] { "", ".WiReWrap-backup" }) File.Delete(t[@"g\DefOpenAL32.dll" + f]);
+        Assert.Equal(Engines.OpenAlSoft, Installer.GetState(exe).Lost);
+        Installer.Apply(Request(exe, al: al));
+        Assert.Equal(Engines.None, Installer.GetState(exe).Lost);
+        File.Delete(t[@"g\DefOpenAL32.dll"]);
+        Installer.Apply(Request(exe));
+        Assert.Equal(["game.exe"], t.Names("g"));
     }
 
     [Fact]
@@ -452,6 +656,17 @@ public class ComponentTests
         Assert.Empty(Directory.GetFiles(t.Path, "evil.dll", SearchOption.AllDirectories));
         await store.EnsureWinmmAsync();
         Assert.True(File.Exists(store.RealWinmm));
+    }
+
+    [Fact]
+    public async Task UnpacksDxWndInAFolderWithAnyName()
+    {
+        using var t = new TempDir();
+        // (Windows' tar reads this as well as RAR)
+        var package = Fake.Zip("x"u8, "dxwnd.dll", "proxy/ddraw.dll", "proxy/d3d8.dll", "proxy/d3d9.dll", "proxy/opengl32.dll", "gpl-3.0.txt");
+        var store = new ComponentStore(new AppPaths(t["Łukasz Иван"], t.Path), new Fake(_ => package));
+        await store.DownloadAsync(ComponentKind.DxWnd, new Release("9.0", "v9_build.rar", "https://sourceforge.net/x", null, default, "", ""), unverified: true);
+        Assert.Equal("9.0", store.InstalledVersion(ComponentKind.DxWnd));
     }
 
     [Fact]

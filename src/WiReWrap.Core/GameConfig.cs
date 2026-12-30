@@ -65,7 +65,7 @@ public enum FixStyle
 /// <summary>A game's settings file. Everything but the value that is changed stays as it is, to the byte.</summary>
 public sealed class SettingsFile
 {
-    private const long MaxSize = 4 << 20;
+    internal const long MaxSize = 4 << 20;
 
     // Latin-1 gives every byte back as it was, whatever code page the game uses
     private readonly Encoding _encoding = Encoding.Latin1;
@@ -200,7 +200,7 @@ public sealed class EaxSwitch
                 {
                     var files = Directory.EnumerateFiles(dir, Path.GetFileName(full))
                         // Default.ini, DefUser.ini and the like are templates
-                        .Where(f => !Path.GetFileName(f).StartsWith("Def", StringComparison.OrdinalIgnoreCase) && new FileInfo(f).Length < 4 << 20)
+                        .Where(f => !Path.GetFileName(f).StartsWith("Def", StringComparison.OrdinalIgnoreCase) && new FileInfo(f).Length <= SettingsFile.MaxSize)
                         .OrderByDescending(f => Path.GetFileNameWithoutExtension(f).Equals(exeName, StringComparison.OrdinalIgnoreCase));
                     foreach (var f in files)
                         if (State(rule, new SettingsFile(f)) is { } on) return new EaxSwitch(folders, rule, f, on);
@@ -239,7 +239,7 @@ public sealed class EaxSwitch
     public IReadOnlyList<FixEdit> Restoring(IReadOnlyDictionary<string, string> before)
     {
         var file = new SettingsFile(File);
-        return [.. _rule.Settings.Where(s => before.ContainsKey(s.Key) && file.Get(_rule.Style, _rule.Section, s.Key) == s.On).Select(s => Edit(s.Key, before[s.Key]))];
+        return [.. _rule.Settings.Where(s => before.ContainsKey(s.Key) && string.Equals(file.Get(_rule.Style, _rule.Section, s.Key), s.On, StringComparison.OrdinalIgnoreCase)).Select(s => Edit(s.Key, before[s.Key]))];
     }
 
     /// <summary>Changes the file by itself.</summary>

@@ -48,7 +48,7 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                         </Grid>
                     </ItemsPanelTemplate>
@@ -80,7 +80,10 @@
                 <ListBoxItem Grid.Row="8" Tag="{x:Static vm:Page.DxWrapper}" AutomationProperties.Name="dxwrapper">
                     <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE8B9;" /><TextBlock Text="dxwrapper" /></DockPanel>
                 </ListBoxItem>
-                <ListBoxItem Grid.Row="10" Tag="{x:Static vm:Page.Updates}" AutomationProperties.Name="{l:T 'Updates'}" AutomationProperties.HelpText="{Binding Updates.NewsText}">
+                <ListBoxItem Grid.Row="9" Tag="{x:Static vm:Page.Dxvk}" AutomationProperties.Name="DXVK">
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE950;" /><TextBlock Text="DXVK" /></DockPanel>
+                </ListBoxItem>
+                <ListBoxItem Grid.Row="11" Tag="{x:Static vm:Page.Updates}" AutomationProperties.Name="{l:T 'Updates'}" AutomationProperties.HelpText="{Binding Updates.NewsText}">
                     <DockPanel>
                         <l:Icon Style="{StaticResource NavIcon}" Text="&#xE895;" />
                         <TextBlock Text="{l:T 'Updates'}" />
@@ -88,7 +91,7 @@
                                  ToolTip="{l:T 'There is a new version'}" Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}" />
                     </DockPanel>
                 </ListBoxItem>
-                <ListBoxItem Grid.Row="11" Tag="{x:Static vm:Page.About}" AutomationProperties.Name="{l:T 'About'}">
+                <ListBoxItem Grid.Row="12" Tag="{x:Static vm:Page.About}" AutomationProperties.Name="{l:T 'About'}">
                     <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE946;" /><TextBlock Text="{l:T 'About'}" /></DockPanel>
                 </ListBoxItem>
             </ListBox>
@@ -115,7 +118,7 @@
                     </Style>
                 </ContentControl.Style>
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CloseMessage}" Content="&#xE711;" ToolTip="{l:T 'Close'}" AutomationProperties.Name="{l:T 'Close'}" Margin="12,0,0,0" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CloseMessage}" Content="&#xE711;" ToolTip="{l:T 'Close'}" AutomationProperties.Name="{l:T 'Close'}" Background="Transparent" BorderBrush="Transparent" Margin="12,-7,0,-7" />
                     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" l:Speech.SayOn="{Binding Message}" />
                 </DockPanel>
             </ContentControl>

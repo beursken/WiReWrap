@@ -7,7 +7,7 @@ namespace WiReWrap.Tests;
 public class RecommendationTests
 {
     private static GameAnalysis Game(Engines graphics = Engines.None, Bits bits = Bits.X86, bool large = false) =>
-        new(bits, false, false, false, Engines.None, "") { Graphics = graphics, LargeAddress = large };
+        new(bits, false, false, Engines.None, "") { Graphics = graphics, LargeAddress = large };
 
     private static Recommendation Parse(string json) => Recommendation.Parse(Encoding.UTF8.GetBytes(json));
 
@@ -44,6 +44,25 @@ public class RecommendationTests
     [InlineData("Motocross Madness", null)]
     [InlineData("Blood II: The Chosen (1998)", "Blood II: The Chosen")]
     public void FindsTheGame(string title, string? expected) => Assert.Equal(expected, Recommendation.For(title, null)?.Name);
+
+    [Theory, InlineData("Unreal Tournament 2003"), InlineData("Unreal Tournament 2004: Editor's Choice Edition"), InlineData("Unreal Tournament 2004")]
+    public void AYearMayTellAnotherGame(string title)
+    {
+        var info = GameDatabase.LoadEmbedded().Match(title) ?? GameDatabase.LoadEmbedded().Match("Unreal Tournament 2004");
+        Assert.Matches(@"200[34]$", info!.Name);
+        Assert.Null(Recommendation.For(title, info));
+    }
+
+    [Fact]
+    public void OneAndTrueAreTheSame()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"game\game.exe");
+        File.WriteAllText(t[@"game\reAL.ini"], "redm=1\r\n");
+        var saved = Recommendation.Of("Some Game", exe, Engines.Real, [], "", "");
+        Assert.Equal("true", Assert.Single(saved.Settings).Value);
+        Assert.Empty(Recommendation.Differences(exe, saved.Settings));
+    }
 
     [Fact]
     public void FitsTheProgram()

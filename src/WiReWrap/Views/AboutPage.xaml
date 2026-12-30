@@ -28,6 +28,7 @@
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/dege-diosg/dgVoodoo2" Content="{l:T 'dgVoodoo 2 by Dege (own terms)'}" />
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/elishacloud/dinputto8" Content="{l:T 'dinputto8 by Elisha Riedlinger (zlib)'}" />
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/elishacloud/dxwrapper" Content="{l:T 'dxwrapper by Elisha Riedlinger (zlib)'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/doitsujin/dxvk" Content="{l:T 'DXVK by Philip Rebohle and others (zlib)'}" />
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/samuelgr/Xidi" Content="{l:T 'Xidi by Samuel Grossman (BSD)'}" />
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support" Content="{l:T 'Game list: VOGONS Wiki'}" />
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://list.fandom.com/wiki/List_of_games_with_EAX_support" Content="{l:T 'Game list: List Wiki on Fandom (CC BY-SA)'}" />

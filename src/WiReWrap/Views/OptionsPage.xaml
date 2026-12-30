@@ -88,14 +88,14 @@
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <TextBlock Style="{StaticResource PageTitle}" Text="{Binding Title}" />
             <TextBlock Style="{StaticResource SubtleProse}" Text="{Binding Intro}" />
-            <DockPanel Margin="0,16,0,0">
-                <TextBlock Text="{l:T 'Applies to'}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" IsEnabled="{Binding Job.IsIdle}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}" DisplayMemberPath="Label" Width="{l:Fit 320}" AutomationProperties.Name="{l:T 'Applies to'}" />
+            <DockPanel Margin="0,16,0,0" Visibility="{Binding HasScope, Converter={StaticResource Visible}}">
+                <TextBlock Text="{l:T 'Applies to'}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" IsEnabled="{Binding Job.IsIdle}" DisplayMemberPath="Label" Width="{l:Fit 320}" AutomationProperties.Name="{l:T 'Applies to'}" />
                 <TextBlock Style="{StaticResource Subtle}" Text="{Binding ChangedText}" Visibility="{Binding HasChanged, Converter={StaticResource Visible}}" VerticalAlignment="Center" Margin="16,0,0,0" />
             </DockPanel>
         </StackPanel>
 
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="{Binding HasScope, Converter={StaticResource Visible}}">
             <Button Command="{Binding Save}" Content="{l:T 'Save'}" Style="{DynamicResource AccentButtonStyle}" />
             <Button Command="{Binding Discard}" Content="{l:T 'Discard'}" Margin="8,0,0,0" />
             <Button Command="{Binding OpenFile}" Content="{l:T 'Open file'}" Margin="8,0,0,0" />
@@ -104,7 +104,7 @@
 
         <ContentControl DockPanel.Dock="Bottom" Content="{Binding Job}" Focusable="False" />
 
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource SubtleProse}" Text="{Binding NoScopeText}" Margin="0,12" Visibility="{Binding HasNoScope, Converter={StaticResource Visible}}" />
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource SubtleProse}" Text="{Binding NoScopeText}" Margin="0,4" Visibility="{Binding HasNoScope, Converter={StaticResource Visible}}" />
 
         <ContentControl DockPanel.Dock="Top" Style="{StaticResource Warning}" Visibility="{Binding IsUnreadable, Converter={StaticResource Visible}}">
             <TextBlock TextWrapping="Wrap" Text="{l:T 'The settings cannot be read at the moment.'}" />
@@ -127,7 +127,7 @@
                             <TextBlock Text="{l:T 'For all of Windows'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
                             <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'Rarely needed. These two switches take effect at once and not just for one game.'}" />
                             <CheckBox IsChecked="{Binding ComRedirect, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Redirect DirectSound over COM to reAL'}" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that ignore the dsound.dll in their folder, such as Hot Wheels: Beat That! Applies to all 32-bit programs of this user that open DirectSound this way.'}" />
+                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that ignore the dsound.dll in their folder, such as Hot Wheels: Beat That! WiReWrap leads most of them to it when it sets them up, without this switch. Applies to all 32-bit programs of this user that open DirectSound this way.'}" />
                             <CheckBox IsChecked="{Binding ReDmServer, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Redirect DirectMusic to reDM'}" />
                             <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that open DirectMusic before DirectSound. Only affects games for which reDM is turned on above, and only those that Windows starts without administrator rights.'}" />
                         </StackPanel>

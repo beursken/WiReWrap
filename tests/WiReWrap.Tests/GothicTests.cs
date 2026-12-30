@@ -35,6 +35,18 @@ public class GothicTests
         Assert.Equal(before, Files(t));
     }
 
+    [Fact]
+    public void ASystemPackThatIsGoneIsForgotten()
+    {
+        using var t = new TempDir();
+        var exe = Game(t);
+        File.WriteAllText(t[@"g\SystemPack.ini"], Ini);
+        Installer.Apply(new InstallRequest(exe, Real(t), null, null));
+        File.Delete(t[@"g\SystemPack.ini"]);
+        Installer.Apply(new InstallRequest(exe, null, null, null));
+        Assert.Equal(["Gothic2.exe", "vdfs32g.dll"], t.Names("g"));
+    }
+
     [Theory]
     [InlineData("vdfs32g.dll", "", true)]
     [InlineData("vdfs32g.dll", "loads SYSTEMPACK.ini", false)]

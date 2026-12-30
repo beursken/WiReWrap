@@ -57,7 +57,8 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
     public static Recommendation? For(string title, GameInfo? info)
     {
         var (_, titles, byName) = Embedded.Value;
-        return (titles.Match(title) ?? titles.Match(info?.Name)) is { } g ? byName[g.Name] : null;
+        // (the list of games knows better than a title without its year)
+        return (info is not null && GameDatabase.HasYear(info.Name) ? titles.Match(info.Name, exact: true) : titles.Match(title) ?? titles.Match(info?.Name)) is { } g ? byName[g.Name] : null;
     }
 
     // ---------------------------------------------------------------- as a file
@@ -117,7 +118,8 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
                                 let file = OptionFile.ForGame(kind, exe)
                                 from o in OptionFile.OptionsOf(kind)
                                 where CanPassOn(kind, o)
-                                let v = file.Get(o)
+                                let read = file.Get(o)
+                                let v = read is not null && o.Type == OptionType.Bool ? Option.IsTrue(read) ? "true" : "false" : read
                                 where v is not null && v != o.Default && IsValid(o, v)
                                 select new RecommendedSetting(kind, o, v)], [.. fixes.Where(f => f.CanPassOn)], note, "", tested);
 
@@ -143,6 +145,7 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         ComponentKind.Xidi => Engines.Xidi,
         ComponentKind.DxWnd => Engines.DxWnd,
         ComponentKind.DxWrapper => Engines.DxWrapper,
+        ComponentKind.Dxvk => Engines.Dxvk,
         _ => Engines.None,
     };
 
@@ -195,7 +198,7 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
             let file = OptionFile.ForGame(g.Key, exe)
             from s in g
             let now = file.Get(s.Option) ?? s.Option.Default
-            where !now.Equals(s.Value, StringComparison.OrdinalIgnoreCase)
+            where !s.Option.Same(now, s.Value)
             select (s, now)];
 
     /// <summary>Whether the game is set up this way.</summary>

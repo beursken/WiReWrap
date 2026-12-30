@@ -19,8 +19,8 @@ public static class Wrappers
     /// <summary>What a program of this architecture can use.</summary>
     public static Engines Possible(Bits bits) => bits switch
     {
-        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal,
-        Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi | Engines.Dsoal,
+        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal | Engines.Dxvk,
+        Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi | Engines.Dsoal | Engines.Dxvk,
         _ => Engines.None,
     };
 
@@ -35,6 +35,23 @@ public static class Wrappers
     public static Engines DxWrapperFor(GameAnalysis a) =>
         a.Graphics.HasFlag(Engines.DgDirect3D9) ? Engines.DxDirect3D9 : a.Graphics.HasFlag(Engines.DgDirect3D8) ? Engines.DxDirect3D8 : Engines.DxDirectDraw;
 
+    /// <summary>Whether DXVK can do something for the game: it draws with Direct3D 8 or 9, or with what cannot be told.</summary>
+    public static bool CanUseDxvk(GameAnalysis a) => Possible(a.Bits).HasFlag(Engines.Dxvk)
+        && ((a.Graphics & (Engines.DgDirect3D8 | Engines.DgDirect3D9)) != 0 || (a.Graphics & Engines.DgVoodoo) == 0 && !a.OpenGl && a.Newer == 0);
+
+    /// <summary>The setting that holds down the frame rate with this choice, or null where nothing in it can.</summary>
+    public static (ComponentKind Kind, Option Option)? FrameLimitOf(Engines choice) =>
+        (choice & Engines.DgVoodoo) != 0 ? (ComponentKind.DgVoodoo, DgVoodooOptions.FrameLimit)
+        : choice.HasFlag(Engines.DxWnd) ? (ComponentKind.DxWnd, DxWndOptions.FrameLimit)
+        // (DDrawCompat leaves the drawing to DirectDraw, which this setting does not reach)
+        : (choice & Engines.DxWrapper & ~Engines.DxDDrawCompat) != 0 ? (ComponentKind.DxWrapper, DxWrapperOptions.FrameLimit)
+        : choice.HasFlag(Engines.Dxvk) ? (ComponentKind.Dxvk, DxvkOptions.FrameLimit)
+        : null;
+
+    /// <summary>The parts of dgVoodoo that would hold down the frame rate of this game. None where it draws with something else, as far as can be told.</summary>
+    public static Engines FrameLimiterFor(GameAnalysis a) =>
+        (a.Graphics & Engines.DgVoodoo & Possible(a.Bits)) == 0 && (a.OpenGl || a.Newer != 0 || a.Bits != Bits.X86) ? Engines.None : DgVoodooFor(a);
+
     /// <summary>What a choice drags along or rules out, after <paramref name="changed"/> was ticked or not.</summary>
     public static Engines Adjust(Engines choice, Engines changed)
     {
@@ -45,8 +62,8 @@ public static class Wrappers
         if (changed == Engines.Xidi && choice.HasFlag(Engines.Xidi)) choice &= ~Engines.DInputTo8;
         if (changed == Engines.DInputTo8 && choice.HasFlag(Engines.DInputTo8)) choice &= ~Engines.Xidi;
         // only one can be the game's graphics interface
-        const Engines graphics = Engines.DgVoodoo | Engines.DxWnd | Engines.DxWrapper;
-        foreach (var one in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper })
+        const Engines graphics = Engines.DgVoodoo | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk;
+        foreach (var one in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.Dxvk })
             if ((changed & one) != 0 && (choice & one) != 0) choice &= ~graphics | one;
         // (and dxwrapper takes over one interface at a time)
         if ((changed & Engines.DxWrapper) != 0 && changed != Engines.DxWrapper && (choice & changed) != 0) choice = choice & ~Engines.DxWrapper | changed;
@@ -79,6 +96,9 @@ public static class Wrappers
         if (a.Graphics.HasFlag(Engines.DgDirect3D9)) loaders.Add("D3D9.dll");
         if (loaders.Count == 0) loaders.Add(a.OpenGl ? "opengl32.dll" : "DDraw.dll");
 
+        // (its Direct3D 8 draws with its Direct3D 9; for 64-bit programs there never was a Direct3D 8)
+        string[] vulkan = x64 || (a.Graphics & (Engines.DgDirect3D8 | Engines.DgDirect3D9)) == Engines.DgDirect3D9 ? ["D3D9.dll"] : ["D3D8.dll", "D3D9.dll"];
+
         var (ms, glide) = x64 ? (@"MS\x64", @"3Dfx\x64") : (@"MS\x86", @"3Dfx\x86");
         return
         [
@@ -96,6 +116,7 @@ public static class Wrappers
             .. Of(ComponentKind.DxWrapper, Engines.DxDirect3D8, "Stub", "D3D8.dll"),
             .. Of(ComponentKind.DxWrapper, Engines.DxDirect3D9, "Stub", "D3D9.dll"),
             .. Of(ComponentKind.DxWrapper, can & Engines.DxWrapper, "", "dxwrapper.dll"),
+            .. Of(ComponentKind.Dxvk, Engines.Dxvk, x64 ? "x64" : "x32", vulkan),
             .. OfExtra(ExtraKind.D3drm, Engines.D3drm),
             .. OfExtra(ExtraKind.GlideSplash, Engines.GlideSplash),
         ];

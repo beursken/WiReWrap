@@ -41,7 +41,7 @@ public sealed class RecommendationViewModel : ObservableObject
     /// <summary>A game that has the 4 GB of its own, say, needs no such advice.</summary>
     public bool IsVisible => Shown is { } r && (r.Engines == Engines.None || Engines != Engines.None || Fixes.Count > 0);
     public string Heading => Loaded is not null ? Texts.F("Loaded configuration: {0}", Loaded.Name) : Engines == Engines.None && Fixes.Count == 0 ? Texts.T("Hint for this game") : Texts.T("Recommended for this game");
-    public string What => string.Join("\n", new[] { string.Join(" + ", NamesOf(Engines)) }.Concat(Shown?.SettingsFor(Engines).Select(Describe) ?? []).Concat(Fixes.Select(FixesViewModel.Describe)).Where(l => l.Length > 0));
+    public string What => string.Join("\n", new[] { string.Join(" + ", NamesOf(Engines)) }.Concat(Shown?.SettingsFor(Engines).Select(Describe) ?? []).Concat(Fixes.Select(FixesViewModel.Describe).Distinct()).Where(l => l.Length > 0));
     public bool HasWhat => What.Length > 0;
     public string Why => Shown is null ? "" : Loaded is null ? Texts.T(Shown.Why) : Shown.Why;
     public bool HasWhy => Why.Length > 0;
@@ -56,8 +56,9 @@ public sealed class RecommendationViewModel : ObservableObject
     public string State => IsPlanned ? Texts.T("Ticked. Nothing is changed until you set up the game.") : IsAllThere ? Texts.T("The game is set up this way.") : "";
     public bool HasState => State.Length > 0;
 
-    /// <summary>Taken over into the choice, but not carried out yet.</summary>
-    public bool IsPlanned { get; private set; }
+    private bool _isTaken;
+    /// <summary>Taken over into the choice, still ticked there and not carried out yet.</summary>
+    public bool IsPlanned => _isTaken && (Engines != Engines.None ? (_game.Choice & Engines) == Engines : _game.Fixes.AreTicked(Fixes));
     public IReadOnlyList<RecommendedSetting> SettingsFor(Engines engines) => IsPlanned ? Shown!.SettingsFor(engines) : [];
 
     private void TakeOver()
@@ -65,16 +66,22 @@ public sealed class RecommendationViewModel : ObservableObject
         _game.Choice = Recommendation.Merge(_game.Choice, Engines);
         if (GameViewModel.NeedsWrappers(_game.Choice)) _game.ShowWrappers = true;
         _game.Fixes.Tick(Fixes);
-        IsPlanned = true;
+        _isTaken = true;
         Refresh();
     }
 
-    public void Drop() => IsPlanned = false;
+    /// <summary>Whether something is still to be done for it.</summary>
+    public bool IsOpen => CanTake || IsPlanned;
+
+    public void Drop() => _isTaken = false;
+
+    /// <summary>After something was ticked or unticked.</summary>
+    internal void RefreshPlan() => RaiseAll(nameof(CanTake), nameof(IsOpen), nameof(State), nameof(HasState));
 
     public void Refresh()
     {
         Raise("");
-        _game.RefreshChanges();
+        _game.RefreshLimit();
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -83,16 +90,20 @@ public sealed class RecommendationViewModel : ObservableObject
     {
         if (Shown is not { } r) return;
         var (exe, analysis, engines) = (_game.Exe, _game.Analysis, _game.State.Engines);
-        var followed = await Task.Run(() => r.IsFollowed(exe, analysis, engines));
+        bool followed;
+        try { followed = await Task.Run(() => r.IsFollowed(exe, analysis, engines)); }
+        // (settings that cannot be read just now; the list of the wrappers says so)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
         if (followed == _isFollowed || r != Shown || exe != _game.Exe) return;
         _isFollowed = followed;
         Refresh();
     }
 
     /// <summary>Asks before settings that are already there are replaced.</summary>
-    public async Task<IReadOnlyList<RecommendedSetting>> AskAsync(Engines engines)
+    /// <param name="except">The user has entered this one.</param>
+    public async Task<IReadOnlyList<RecommendedSetting>> AskAsync(Engines engines, Option? except)
     {
-        var (exe, wanted) = (_game.Exe, SettingsFor(engines));
+        var (exe, wanted) = (_game.Exe, SettingsFor(engines).Where(s => s.Option != except).ToList());
         if (wanted.Count == 0) return wanted;
         var other = await Task.Run(() => Recommendation.Differences(exe, wanted));
         if (other.Count == 0) return wanted;
@@ -135,7 +146,7 @@ public sealed class RecommendationViewModel : ObservableObject
         if (!r!.IsFor(_game.Title) && !_main.Ask(new(Texts.T("Load a configuration"),
                 Texts.F("This configuration was saved for “{0}”. Use it for “{1}” all the same?", r.Name, _game.Title),
                 Texts.T("Load"), Texts.T("Cancel")))) return;
-        (Loaded, IsPlanned, _isFollowed) = (r, false, false);
+        (Loaded, _isTaken, _isFollowed) = (r, false, false);
         await _game.LookAsync();
         Refresh();
     }
@@ -154,6 +165,7 @@ public sealed class RecommendationViewModel : ObservableObject
         if (e.HasFlag(Engines.OpenAlSoft)) yield return "OpenAL Soft";
         if ((e & Engines.DgVoodoo) != 0) yield return $"dgVoodoo 2 ({Interfaces(e, Engines.DgDirectDraw, Engines.DgDirect3D8, Engines.DgDirect3D9)}{(e.HasFlag(Engines.DgGlide) ? ((e & Engines.DgVoodoo) == Engines.DgGlide ? "" : ", ") + "Glide" : "")})";
         if ((e & Engines.DxWrapper) != 0) yield return e.HasFlag(Engines.DxDDrawCompat) ? "dxwrapper (DDrawCompat)" : $"dxwrapper ({Interfaces(e, Engines.DxDirectDraw, Engines.DxDirect3D8, Engines.DxDirect3D9)})";
+        if (e.HasFlag(Engines.Dxvk)) yield return "DXVK";
         if (e.HasFlag(Engines.DxWnd)) yield return "DxWnd";
         if (e.HasFlag(Engines.D3drm)) yield return "D3DRM";
         if (e.HasFlag(Engines.DInputTo8)) yield return "dinputto8";

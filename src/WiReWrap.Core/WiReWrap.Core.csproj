@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Data\games.json" LogicalName="games.json" />
+    <EmbeddedResource Include="Data\extras.json" LogicalName="extras.json" />
     <EmbeddedResource Include="Data\recommendations.json" LogicalName="recommendations.json" />
     <EmbeddedResource Include="Lang\*.json" LogicalName="Lang.%(Filename).json" WithCulture="false" />
   </ItemGroup>

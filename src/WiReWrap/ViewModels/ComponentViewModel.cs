@@ -34,6 +34,7 @@ public sealed class ComponentViewModel : ObservableObject
         ComponentKind.DInputTo8 => Texts.T("Runs DirectInput 1 to 7 on DirectInput 8, against trouble with mouse, keyboard and controllers"),
         ComponentKind.DxWnd => Texts.T("Runs old fullscreen games in a window. Virus scanners report parts of its package: WiReWrap takes only the files a game needs, which none of them reported in version 2.06.16."),
         ComponentKind.DxWrapper => Texts.T("Runs DirectDraw and Direct3D up to 8 on Direct3D 9, or corrects DirectDraw with DDrawCompat. Single virus scanners report its files, so it is downloaded only after asking."),
+        ComponentKind.Dxvk => Texts.T("Runs Direct3D 8 and 9 on Vulkan, for graphics cards whose driver has Vulkan 1.4. It is made for Linux; its authors do not support it on Windows."),
         _ => Texts.T("Makes Xbox controllers work properly in games with DirectInput or WinMM"),
     };
     public string Repository => ComponentStore.Site(Kind);
@@ -81,7 +82,7 @@ public sealed class ComponentViewModel : ObservableObject
     }
 
     public bool HasUpdate => Latest is not null && Installed is not null && VersionComparer.Instance.Compare(Installed, Latest.Version) < 0;
-    public string InstalledText => Installed is { } v ? Texts.F("Version here: {0}", v) : Texts.T("Not downloaded yet; this happens when you set it up for a game");
+    public string InstalledText => Installed is { } v ? Texts.F("Version here: {0}", v) : Texts.T("Not downloaded yet");
     public string LatestText => Describe(Latest, CanDownload);
     internal static string Describe(Release? latest, bool isNew) => latest is null ? Texts.T("Not checked yet")
         : isNew ? Texts.F("Available: {0} of {1:d}", latest.Version, latest.Published.LocalDateTime) : Texts.F("Up to date (of {0:d})", latest.Published.LocalDateTime);

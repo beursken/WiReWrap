@@ -246,6 +246,37 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task AGameThatIsStillBeingInstalledHasToWait() => ui.RunAsync(async (main, window, t) =>
+    {
+        // (without the mark of the store, such a file is the game's own affair)
+        File.WriteAllText(t.Pe(@"Game\base\pak001.exe.download"), "");
+        var (game, _) = await AddGameAsync(main, t);
+        Assert.False(game.IsInstalling);
+        var mark = t[@"Game\goggame-1.info"];
+        File.WriteAllText(mark, "");
+        await game.RefreshAsync();
+        Assert.True(game.IsInstalling);
+        foreach (var command in new[] { game.Start, game.Apply })
+        {
+            game.UseOneCore = true;
+            await DoAsync(game, command);
+            Assert.Contains("GOG Galaxy", main.Message);
+            Assert.False(game.IsInstalled);
+            main.CloseMessage.Execute(null);
+        }
+        t.Pe(@"Game\mss32.dll", text: "openal32.dll");
+        File.Delete(t[@"Game\base\pak001.exe.download"]);
+        await game.RefreshAsync();
+        Assert.Equal((false, true), (game.IsInstalling, game.Analysis.OpenAl));
+        await DoAsync(game, game.Apply);
+        Assert.True(game.IsInstalled);
+        // (a store may start on an update later on: the way back stays open)
+        File.WriteAllText(mark + ".download", "");
+        await DoAsync(game, game.Remove);
+        Assert.False(game.IsInstalled);
+    });
+
+    [Fact]
     public Task TheWindowComesBackWhereItWas() => ui.RunAsync(async (main, window, t) =>
     {
         (window.Width, window.Height) = (1000, 640);
@@ -539,6 +570,181 @@ public class UiTests(Ui ui)
         game.WrapperLines[0].Edit.Execute(null);
         await main.Real.Loading;
         Assert.Equal((Page.Real, game, 5), (main.ShownPage, main.Real.Scope?.Game, main.Real.Options.Count(o => o.IsSet)));
+    });
+
+    [Fact]
+    public Task WinmmIsAskedForOnlyWhereItHasToBeFetched() => ui.RunAsync(async (main, window, t) =>
+    {
+        const string Real = "reAL_winmm_bind reAL-version:3.2.2\0";
+        var dir = Path.Combine(main.Paths.ComponentsDir, "reAL", "3.2.2");
+        t.Pe(Path.Combine(dir, "dsound.dll"), text: Real);
+        File.WriteAllText(Path.Combine(dir, "release.json"), System.Text.Json.JsonSerializer.Serialize(new Release("3.2.2", "a.zip", "", null, default, "", "")));
+        var (game, _) = await AddGameAsync(main, t);
+        var asked = 0;
+        main.Ask = _ => { asked++; return false; };
+        (game.UseOpenAl, game.UseWinmm) = (false, true);
+        await DoAsync(game, game.Apply);
+        Assert.Equal((1, false), (asked, game.State.Winmm));
+
+        t.Pe(Path.Combine(dir, "winmm.dll"), text: Real);
+        await DoAsync(game, game.Apply);
+        Assert.Equal((1, true), (asked, game.State.Winmm));
+    });
+
+    [Fact]
+    public Task VideosAreSkippedAtOnceAndRestoringBringsThemBack() => ui.RunAsync(async (main, window, t) =>
+    {
+        const string Title = "Star Wars: Republic Commando";
+        var exe = t.Pe(@"Republic\GameData\System\game.exe", text: "d3d8.dll");
+        Directory.CreateDirectory(t[@"Republic\GameData\Movies"]);
+        foreach (var n in new[] { "LECIntro.avi", "NVIDIAIntro.avi", "logo.bik" }) File.WriteAllBytes(t[@"Republic\GameData\Movies\" + n], IntroTests.Bink(9));
+        var game = new GameViewModel(main, new FoundGame(Title, t["Republic"], exe, [exe], "Steam", GameDatabase.LoadEmbedded().Match(Title)), null);
+        main.Games.Games.Add(game);
+        await game.LookAsync();
+        // (the whole folder is read only for the game in view)
+        Assert.Empty(game.Intros.Rows);
+        main.Games.Selected = game;
+        await game.LookAsync();
+        Assert.Equal((3, true, true, true), (game.Intros.Rows.Count, game.Intros.CanSkipKnown, game.Intros.HasGuesses, game.HasLinks));
+        async Task Until(Func<bool> done) { for (var i = 0; i < 200 && !(done() && game.Job.IsIdle); i++) await Task.Delay(20); Assert.True(done()); }
+        game.Intros.SkipKnown.Execute(null);
+        await Until(() => game.Intros.Rows.Count(r => r.IsSkipped) == 2);
+        Assert.Equal(["LECIntro.avi.WiReWrap-skipped", "logo.bik", "NVIDIAIntro.avi.WiReWrap-skipped"], t.Names(@"Republic\GameData\Movies"));
+        Assert.Equal((true, false, false, 2), (game.IsInstalled, game.CanShare, game.Intros.CanSkipKnown, main.Settings.SkippedVideos.Count));
+        game.Intros.Rows[0].IsSkipped = false;
+        await Until(() => game.Intros.Rows.Count(r => r.IsSkipped) == 1);
+
+        // (what the program itself remembers may be lost: the files say it)
+        main.Settings.SkippedVideos = [];
+        await game.LookAsync();
+        Assert.True(game.IsInstalled);
+        await DoAsync(game, game.Remove);
+        Assert.Equal(["LECIntro.avi", "logo.bik", "NVIDIAIntro.avi"], t.Names(@"Republic\GameData\Movies"));
+        Assert.Equal((false, 0), (game.IsInstalled, main.Settings.SkippedVideos.Count));
+    });
+
+    [Fact]
+    public Task ARecommendationThatIsUntickedAgainIsNoLongerPlanned() => ui.RunAsync(async (main, window, t) =>
+    {
+        const string Title = "Star Wars: Republic Commando";
+        var exe = t.Pe(@"Republic\game.exe", text: "d3d8.dll");
+        var info = GameDatabase.LoadEmbedded().Match(Title);
+        var game = new GameViewModel(main, new FoundGame(Title, t["Republic"], exe, [exe], "Steam", info), null);
+        main.Games.Games.Add(game);
+        await game.LookAsync();
+        (game.UseReal, game.UseOpenAl, game.UseOneCore) = (false, false, true);
+        await DoAsync(game, game.Apply);
+        game.Recommended.Take.Execute(null);
+        Assert.Equal((true, false, true, "60"), (game.Recommended.IsPlanned, game.Recommended.CanTake, game.HasChanges, game.LimitText));
+        game.UseDgVoodoo = false;
+        Assert.Equal((false, true, false, ""), (game.Recommended.IsPlanned, game.Recommended.CanTake, game.HasChanges, game.Recommended.State));
+
+        // (another program may hold the settings for a moment)
+        File.WriteAllText(t[@"Republic\dgVoodoo.conf"], "[GeneralExt]\r\nFPSLimit = 60\r\n");
+        using (new FileStream(t[@"Republic\dgVoodoo.conf"], FileMode.Open, FileAccess.ReadWrite, FileShare.None)) await game.LookAsync();
+    });
+
+    [Fact]
+    public Task WhatWasStartedBeforeSaysNothingOfAnotherProgramOrWrapper() => ui.RunAsync(async (main, window, t) =>
+    {
+        const string Real = "reAL_winmm_bind reAL-version:3.2.2\0";
+        var dir = Path.Combine(main.Paths.ComponentsDir, "reAL", "3.2.2");
+        t.Pe(Path.Combine(dir, "dsound.dll"), text: Real);
+        File.WriteAllText(Path.Combine(dir, "release.json"), System.Text.Json.JsonSerializer.Serialize(new Release("3.2.2", "a.zip", "", null, default, "", "")));
+        string one = t.Pe(@"Two\one.exe"), two = t.Pe(@"Two\two.exe");
+        var game = new GameViewModel(main, new FoundGame("Two", t["Two"], one, [one, two], "Steam", null), null);
+        main.Games.Games.Add(game);
+        (game.UseReal, game.UseOpenAl) = (true, false);
+        void Started() => game._started = DateTime.Now.AddMinutes(-2);
+        Started();
+        await DoAsync(game, game.Apply);
+        Assert.False(game.Checks.Single().IsWarning);
+        Started();
+        await game.LookAsync();
+        Assert.True(game.Checks.Single().IsWarning);
+        game.Exe = two;
+        await Ui.ShownAsync();
+        while (game.Job.IsRunning) await Task.Delay(10);
+        await game.LookAsync();
+        Assert.False(game.Checks.Single().IsWarning);
+    });
+
+    [Fact]
+    public Task AGameStartsAlsoWhereItsLogCannotBeTurnedOn() => ui.RunAsync(async (main, window, t) =>
+    {
+        var exe = t[@"steamapps\common\Squad\squad.exe"];
+        t.Pe(exe);
+        File.WriteAllBytes(exe, TempDir.PeThatAsksFor("KERNEL32.dll"));
+        File.WriteAllText(t[@"steamapps\appmanifest_6000.acf"], "\"AppState\"\n{\n\"StateFlags\"  \"4\"\n\"installdir\"  \"squad\"\n}");
+        Assert.NotNull(GameScanner.SteamStart(exe));
+        var game = new GameViewModel(main, new FoundGame("Squad", Path.GetDirectoryName(exe)!, exe, [exe], "Steam", null), null);
+        var ini = t[@"steamapps\common\Squad\reAL.ini"];
+        File.WriteAllText(ini, "log=0\r\n");
+        using (new FileStream(ini, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) await game.LogByFileAsync(exe, Engines.Real);
+        Assert.Equal("log=0\r\n", File.ReadAllText(ini));
+    });
+
+    [Fact]
+    public Task AnEntryMadeDuringASearchStays() => ui.RunAsync(async (main, window, t) =>
+    {
+        string first = t.Pe(@"own\Thief Gold\thief.exe"), second = t.Pe(@"own\Thief Gold\mp.exe");
+        main.Settings.ExtraFolders.Add(t["own"]);
+        await main.Games.ScanAsync();
+        IEnumerable<GameViewModel> Mine() => main.Games.Games.Where(g => g.Exe.StartsWith(t.Path, StringComparison.OrdinalIgnoreCase));
+        var game = Mine().Single();
+        var other = game.Exe == first ? second : first;
+        (game.UseReal, game.UseOpenAl, game.UseOneCore) = (false, false, true);
+        await DoAsync(game, game.Apply);
+        main.AskOrBack = _ => false;
+        var search = main.Games.ScanAsync();
+        game.Exe = other;
+        await search;
+        while (game.Job.IsRunning) await Task.Delay(10);
+        Assert.Equal([second, first], Mine().Select(g => g.Exe).Order(StringComparer.OrdinalIgnoreCase));
+    });
+
+    [Fact]
+    public Task TheFrameRateIsLimitedThroughAWrapper() => ui.RunAsync(async (main, window, t) =>
+    {
+        // (a dgVoodoo 2 that need not be downloaded)
+        var dir = Path.Combine(main.Paths.ComponentsDir, "dgVoodoo2", "2.0");
+        foreach (var n in new[] { "DDraw", "D3DImm", "D3D8", "D3D9" }) t.Pe(Path.Combine(dir, "MS", "x86", n + ".dll"), text: "dgVoodoo");
+        foreach (var n in new[] { @"MS\x64\D3D9.dll", @"3Dfx\x86\Glide2x.dll" }) t.Pe(Path.Combine(dir, n), text: "dgVoodoo");
+        File.WriteAllText(Path.Combine(dir, "dgVoodoo.conf"), "[GeneralExt]\r\nFPSLimit = 0\r\n\r\n[Glide]\r\n3DfxSplashScreen = false\r\n");
+        File.WriteAllText(Path.Combine(dir, "release.json"), "{\"Version\":\"2.0\",\"AssetName\":\"dg.zip\",\"Url\":\"\",\"Notes\":\"\",\"Page\":\"\"}");
+        var (game, _) = await AddGameAsync(main, t);
+        var conf = OptionFile.PathOf(ComponentKind.DgVoodoo, game.Exe);
+        string Limit() => File.ReadAllLines(conf).Single(l => l.StartsWith("FPSLimit")).Split('=')[1].Trim();
+        Assert.Equal((true, false, false), (game.CanLimit, game.IsLimited, game.HasChanges));
+
+        // ticked for the limit, it goes with the limit
+        game.IsLimited = true;
+        Assert.Equal((true, "60", true), (game.UseDgVoodoo, game.LimitText, game.HasChanges));
+        game.IsLimited = false;
+        Assert.Equal((false, false), (game.UseDgVoodoo, game.HasChanges));
+
+        game.IsLimited = true;
+        game.LimitText = "fast";
+        Assert.Equal((true, false), (game.HasLimitError, game.Apply.CanExecute(null)));
+        game.LimitText = "75";
+        await DoAsync(game, game.Apply);
+        Assert.Equal((true, "75", false, true, "75"), (game.IsLimited, game.LimitText, game.HasChanges, game.HasDgVoodoo, Limit()));
+
+        // another value alone is a change too, and typing back what stands there is none
+        game.LimitText = "30";
+        Assert.True(game.HasChanges);
+        game.LimitText = "75";
+        Assert.False(game.HasChanges);
+        game.IsLimited = false;
+        Assert.True(game.UseDgVoodoo);
+        await DoAsync(game, game.Apply);
+        Assert.Equal((false, true, "0"), (game.IsLimited, game.HasDgVoodoo, Limit()));
+
+        // DDrawCompat cannot do it
+        game.UseDxDDrawCompat = true;
+        Assert.Equal((false, false), (game.CanLimit, game.IsLimited));
+        game.UseDxWnd = true;
+        Assert.True(game.CanLimit);
     });
 
     [Fact]
@@ -1001,7 +1207,7 @@ public class UiTests(Ui ui)
             return true;
         };
         await DoAsync(game, game.Remove);
-        while (main.Registered.IsReDmHere) await Task.Delay(10);
+        while (main.Registered.IsReDmHere || game.Job.IsRunning) await Task.Delay(10);
         Assert.Equal("Turn off reDM for Windows too?", asked[^1]);
         Assert.Empty(main.Real.ForAllOfWindows);
 

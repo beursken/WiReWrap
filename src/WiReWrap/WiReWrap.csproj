@@ -17,4 +17,7 @@
     <AssemblyMetadata Include="Standalone" Value="true" Condition="'$(SelfContained)' == 'true'" />
     <ProjectReference Include="..\WiReWrap.Core\WiReWrap.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WiReWrap.Tests" />
+  </ItemGroup>
 </Project>
