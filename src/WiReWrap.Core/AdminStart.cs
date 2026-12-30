@@ -7,9 +7,12 @@ public static class AdminStart
 {
     private const string Layers = @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
 
-    public static bool IsNeeded(string exe)
+    /// <summary>Whether Windows would have to ask. Not if this program has these rights itself.</summary>
+    public static bool IsNeeded(string exe) => !Environment.IsPrivilegedProcess && IsUsual(exe);
+
+    /// <summary>Whether the game gets these rights, however this program was started.</summary>
+    public static bool IsUsual(string exe)
     {
-        if (Environment.IsPrivilegedProcess) return false;
         // (a launcher may start another program beside it, and Windows asks for that one)
         var dir = Path.GetDirectoryName(exe)!;
         return new[] { Registry.CurrentUser, Registry.LocalMachine }.Any(root =>

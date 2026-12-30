@@ -108,7 +108,7 @@ public sealed class GameViewModel : ObservableObject
             var (eax, checks, canWrite, logs, wrappers, lacksReDm, isAdmin) = await Task.Run(() =>
             {
                 var lines = new List<CheckLine>();
-                var isAdminGame = engines.HasFlag(Engines.Real) && Gothic.OpensMusicFirst(exe) && AdminStart.IsNeeded(exe);
+                var isAdminGame = engines.HasFlag(Engines.Real) && Gothic.OpensMusicFirst(exe) && AdminStart.IsUsual(exe);
                 var lacks = engines.HasFlag(Engines.Real) && NeedsReDm(exe, isAdminGame);
                 if (engines.HasFlag(Engines.Real)) lines.Add(Describe(ComponentKind.Real, SoundLog.RealFile(exe), started, "reAL", () =>
                     lacks ? WhyNoLog.MusicFirst : !SoundLog.HasRealLog(paths, exe) && AdminStart.IsNeeded(exe) ? WhyNoLog.Admin : WhyNoLog.Unknown));
