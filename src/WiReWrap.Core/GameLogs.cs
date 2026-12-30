@@ -6,7 +6,8 @@ namespace WiReWrap.Core;
 
 /// <summary>A log that belongs to a game.</summary>
 /// <param name="Source">Who writes it; null for the game itself.</param>
-public sealed record GameLog(ComponentKind? Source, string File, long Size, DateTime When);
+/// <param name="IsMusic">Whether it is the one of reDM, the part of reAL that plays the music.</param>
+public sealed record GameLog(ComponentKind? Source, string File, long Size, DateTime When, bool IsMusic = false);
 
 /// <summary>The logs of a game: those of what is set up for it, and its own beside the program.</summary>
 public static partial class GameLogs
@@ -20,6 +21,7 @@ public static partial class GameLogs
         var logs = new List<(ComponentKind? Source, string File)>();
         logs.AddRange(SoundLog.RealFiles(exe).Select(f => ((ComponentKind?)ComponentKind.Real, f)));
         if (OwnRealLog(exe) is { } own) logs.Add((ComponentKind.Real, own));
+        if (SoundLog.IsMusicOf(paths, exe)) logs.Add((ComponentKind.Real, paths.MusicLog));
         logs.Add((ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe)));
         // Xidi names its log after the program and the number of the process: Xidi.dinput8_game_1234.log
         var xidi = new Regex($@"^Xidi(\.\w+)?_{Regex.Escape(Path.GetFileNameWithoutExtension(exe))}(\.exe)?_\d+\.log$", RegexOptions.IgnoreCase);
@@ -31,7 +33,7 @@ public static partial class GameLogs
         // (some uninstallers read what the setup has written down)
         logs.AddRange(Files(dir, "*.log").Where(f => !SetupLog().IsMatch(Path.GetFileName(f))).Take(MaxOwn).Select(f => ((ComponentKind?)null, f)));
         return [.. logs.DistinctBy(l => l.File.ToUpperInvariant()).Select(l => (l.Source, Info: new FileInfo(l.File))).Where(l => l.Info.Exists)
-            .Select(l => new GameLog(l.Source, l.Info.FullName, l.Info.Length, l.Info.LastWriteTime))];
+            .Select(l => new GameLog(l.Source, l.Info.FullName, l.Info.Length, l.Info.LastWriteTime, l.Info.FullName == paths.MusicLog))];
     }
 
     /// <summary>The place the user has chosen for this game's log of reAL.</summary>

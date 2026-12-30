@@ -53,7 +53,7 @@ First version.
 - Waits until the next day with its own update check when GitHub takes no more requests from your internet connection
 - Runs a 32-bit game on one processor core by a mark in its program file, without a wrapper
 - Works together with mods: behind Ultimate ASI Loader, and Xidi loads the DirectInput DLL it replaces
-- Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`); without either, offers to turn on reDM, without which reAL is not loaded there; it is registered for the user alone and needs no administrator rights
+- Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`); without either, offers to turn on reDM, without which reAL is not loaded there; it is registered for the user alone, needs no administrator rights and writes a log of its own
 - Runs once at a time; keeps only the newest version of each project
 - Explains errors in plain words and notes them in a file of its own, which goes into the report
 - The window comes back where it was; Ctrl+F leads to the filter, F5 searches for games or updates again

@@ -96,7 +96,7 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 
 | | |
 |---|---|
-| Downloaded components, logs of OpenAL Soft, errors of WiReWrap (`WiReWrap.log`), the last report and the program's settings | `%LOCALAPPDATA%\WiReWrap` |
+| Downloaded components, logs of OpenAL Soft and reDM, errors of WiReWrap (`WiReWrap.log`), the last report and the program's settings | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, all games | `%APPDATA%\reAL\reAL.ini` (the same file `reALcfg.exe` uses) |
 | OpenAL Soft and DSOAL, all games | `%APPDATA%\alsoft.ini` |
 | A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw` and `dxwrapper.ini` next to its program file |

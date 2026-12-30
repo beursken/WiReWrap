@@ -238,7 +238,7 @@ public class SystemTests
             Assert.True(s.ComRedirected);
             s.SetComRedirect(false, "");
             Assert.False(s.ComRedirected);
-            Assert.Empty(Directory.GetFiles(t[@"data\registered"]));
+            Assert.Empty(Directory.GetFiles(t[@"data\registered"], "*", SearchOption.AllDirectories));
         }
         finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(root, false); }
     }
@@ -262,11 +262,17 @@ public class SystemTests
                 Assert.True(k.GetValue("reAL.previous") is not string before || File.Exists(before));
             }
 
+            // (both copies of reAL in a game would write over each other's lines in one log)
+            var ini = t[@"data\registered\dsound.ini"];
+            Assert.Contains($"logfile={t[@"data\logs\reDM.log"]}", File.ReadAllText(ini));
+            File.Delete(ini);
+
             // a game that uses it keeps it from being updated until the next start
             using (new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read)) s.Refresh(newer);
             Assert.Equal("3.2.2", FileMarks.RealVersion(copy));
             s.Refresh(newer);
             Assert.Equal("3.3.1", FileMarks.RealVersion(copy));
+            Assert.True(File.Exists(ini));
 
             File.Delete(copy);
             Assert.False(s.ReDmRegistered);
@@ -277,7 +283,7 @@ public class SystemTests
             s.SetReDm(true, newer);
             s.SetReDm(false, "");
             Assert.False(s.IsReDmHere);
-            Assert.False(File.Exists(copy));
+            Assert.False(File.Exists(copy) || File.Exists(ini));
 
             // somebody else's stays
             using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(root + @"\{D2AC2881-B39B-11D1-8704-00600893B1BD}\InprocServer32")) k.SetValue(null, t.Pe("other.dll"));
@@ -299,7 +305,7 @@ public class SystemTests
         {
             s.SetComRedirect(true, src);
             Assert.Equal((false, false), s.RemoveDead());
-            File.Delete(t[@"data\registered\dsound.dll"]);
+            File.Delete(t[@"data\registered\com\dsound.dll"]);
             Assert.True(s.IsRedirectedHere);
             Assert.Equal((true, false), s.RemoveDead());
             Assert.Empty(Left());

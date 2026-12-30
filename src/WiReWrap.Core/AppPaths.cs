@@ -20,8 +20,10 @@ public sealed class AppPaths(string dataDir, string roamingDir)
     public string ComponentsDir => Path.Combine(DataDir, "components");
     /// <summary>A fixed place for the DLLs the registry points at, which must not move with a new version.</summary>
     public string RegisteredDir => Path.Combine(DataDir, "registered");
-    /// <summary>What OpenAL Soft writes for games started from here.</summary>
+    /// <summary>What OpenAL Soft and reDM write.</summary>
     public string LogsDir => Path.Combine(DataDir, "logs");
+    /// <summary>What reDM has written in the last game that used it.</summary>
+    public string MusicLog => Path.Combine(LogsDir, "reDM.log");
     public string StateFile => Path.Combine(DataDir, "settings.json");
     /// <summary>The same file reAL's own configurator uses for "every game".</summary>
     public string RealIni => Path.Combine(RoamingDir, "reAL", "reAL.ini");

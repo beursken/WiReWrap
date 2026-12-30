@@ -65,8 +65,8 @@ public static partial class Report
                 Options(OptionFile.ForGame(k, exe), $"{ComponentStore.NameOf(k)}, this game");
 
             // (of each project the newest; the game's own logs are its own business)
-            foreach (var l in GameLogs.Find(paths, exe).Where(l => l.Source is not null).GroupBy(l => l.Source).Select(g => g.MaxBy(l => l.When)!))
-                Log("Log of " + ComponentStore.NameOf(l.Source!.Value), l.File);
+            foreach (var l in GameLogs.Find(paths, exe).Where(l => l.Source is not null).GroupBy(l => (l.Source, l.IsMusic)).Select(g => g.MaxBy(l => l.When)!))
+                Log("Log of " + (l.IsMusic ? "reDM" : ComponentStore.NameOf(l.Source!.Value)), l.File);
         }
         Log("Errors of WiReWrap", ErrorLog.FileOf(paths), first: 0);
         return Anonymize(t.ToString());

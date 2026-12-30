@@ -69,20 +69,60 @@ public static partial class SoundLog
         if (file is null) return null;
         try
         {
-            using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            // (what matters stands near the beginning; detailed logs grow large)
-            var b = new byte[Math.Min(s.Length, 8 << 20)];
-            var n = s.ReadAtLeast(b, b.Length, false);
-            var text = Encoding.Latin1.GetString(b, 0, n);
+            var text = Encoding.Latin1.GetString(Beginning(file));
             var when = File.GetLastWriteTime(file);
             return kind == ComponentKind.Real ? ParseReal(text, when) : ParseAlsoft(text, when);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
+    // (what matters stands near the beginning; detailed logs grow large)
+    private static byte[] Beginning(string file)
+    {
+        using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var b = new byte[Math.Min(s.Length, 8 << 20)];
+        return b[..s.ReadAtLeast(b, b.Length, false)];
+    }
+
+    /// <summary>Whether it was this game that reDM has written its log in: there is one for all of them.</summary>
+    public static bool IsMusicOf(AppPaths paths, string exe)
+    {
+        try
+        {
+            return File.Exists(paths.MusicLog) && Runs().Matches(IniFile.Ansi.GetString(Beginning(paths.MusicLog))).LastOrDefault() is { } run
+                && run.Groups[1].Value.Equals(exe, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>
+    /// Takes the last logs of reAL away before a start; reAL alone begins its log anew each time. With reDM in the game it does not: the second copy in
+    /// a process always adds to the file.
+    /// </summary>
+    public static void StartAfresh(AppPaths paths, string exe)
+    {
+        foreach (var file in RealFiles(exe).Append(paths.MusicLog).Where(File.Exists))
+            try { File.Delete(file); }
+            // (the game may be running already, or reAL may not write there either)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>The part of reAL's log that the last process has written, with one copy of reAL in it or with two.</summary>
+    internal static string LastRun(string text)
+    {
+        var runs = Runs().Matches(text);
+        if (runs.Count < 2) return text;
+        var i = runs.Count - 1;
+        for (var last = Process(i); last is not null && i > 0 && Process(i - 1) == last;) i--;
+        return text[runs[i].Index..];
+
+        string? Process(int run) => ProcessId().Match(text[runs[run].Index..(run + 1 < runs.Count ? runs[run + 1].Index : text.Length)]) is { Success: true } m ? m.Groups[1].Value : null;
+    }
+
     internal static SoundCheck? ParseReal(string text, DateTime when)
     {
         if (!text.Contains(" loaded into ")) return null;
+        text = LastRun(text);
         var eax = EaxInUse().Matches(text).Select(m => int.Parse(m.Groups[1].Value)).DefaultIfEmpty().Max();
         var state = eax > 0 ? SoundState.Eax
             : A3dMade().IsMatch(text) ? SoundState.A3d
@@ -98,6 +138,8 @@ public static partial class SoundLog
         return new SoundCheck(ComponentKind.OpenAlSoft, state, 0, when);
     }
 
+    [GeneratedRegex(@"^\[ *\d+ \w+\] reAL .* loaded into ([^\r\n]+)", RegexOptions.Multiline)] private static partial Regex Runs();
+    [GeneratedRegex(@"\]   module: .* \(pid (\d+)\)")] private static partial Regex ProcessId();
     [GeneratedRegex(@"\] EAX (\d)\.0 in use")] private static partial Regex EaxInUse();
     [GeneratedRegex(@"\] A3D: made for .*: A3D")] private static partial Regex A3dMade();
     [GeneratedRegex(@"\] WASAPI: \d+ Hz.* ch, ")] private static partial Regex DeviceOpen();

@@ -99,6 +99,16 @@ public class SoundLogTests
         Assert.Equal((state, eax), (c.State, c.Eax));
     }
 
+    [Fact]
+    public void OnlyTheLastRunCounts()
+    {
+        static string Copy(int pid) => Loaded + $"[       1 0001]   module: C:\\dsound.dll (pid {pid})\n";
+        const string Eax = "[ 3 3] EAX 2.0 in use\n";
+        Assert.Equal(SoundState.Plain, SoundLog.ParseReal(Copy(7) + Open + Eax + Copy(8) + Open, default)!.State);
+        // (two copies of reAL in one game)
+        Assert.Equal(SoundState.Eax, SoundLog.ParseReal(Copy(7) + Copy(8) + Open + Eax + Copy(8), default)!.State);
+    }
+
     [Theory]
     [InlineData("[ALSOFT] (II) Initializing library v1.25.2-x y\n", SoundState.NoSound)]
     [InlineData("[ALSOFT] (II) Initializing library v1.25.2-x y\n[ALSOFT] (II) Post-start: Stereo\n", SoundState.Plain)]

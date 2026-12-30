@@ -15,7 +15,8 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
 
     private sealed record Classes(string File, IReadOnlyList<(string Clsid, string Name)> All);
 
-    private readonly Classes _sound = new(Path.Combine(paths.RegisteredDir, "dsound.dll"),
+    // (in a folder of its own, since reDM's settings are for every reAL beside them)
+    private readonly Classes _sound = new(Path.Combine(paths.RegisteredDir, "com", "dsound.dll"),
     [
         ("{3901CC3F-84B5-4FA4-BA35-AA8172B8A09B}", "DirectSound 8 (redirected to reAL)"),
         ("{47D4D946-62E8-11CF-93BC-444553540000}", "DirectSound (redirected to reAL)"),
@@ -63,9 +64,10 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
             Remove(c, c.All);
             return;
         }
-        Directory.CreateDirectory(paths.RegisteredDir);
+        Directory.CreateDirectory(Path.GetDirectoryName(c.File)!);
         try { File.Copy(realDsound, c.File, true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new UserException(Texts.F("{0} is in use. Please quit running games.", Path.GetFileName(c.File)), e); }
+        if (c == _music) SeparateLog();
         foreach (var (clsid, name) in c.All)
         {
             using var k = Registry.CurrentUser.CreateSubKey($@"{classesRoot}\{clsid}");
@@ -87,9 +89,25 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
         foreach (var c in new[] { _sound, _music }.Where(c => File.Exists(c.File)))
             try
             {
+                if (c == _music) SeparateLog();
                 if (!File.ReadAllBytes(realDsound).AsSpan().SequenceEqual(FileMarks.ReadAll(c.File))) File.Copy(realDsound, c.File, true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Updating " + c.File); }
+    }
+
+    private string MusicIni => Path.Combine(Path.GetDirectoryName(_music.File)!, "dsound.ini");
+
+    /// <summary>
+    /// Gives reDM a log of its own. A game that has reAL as its dsound.dll too runs two copies of it, and the one that
+    /// was there first writes over the lines of the other if both use reAL.log. reAL reads a dsound.ini beside itself.
+    /// </summary>
+    private void SeparateLog()
+    {
+        // (reAL opens it by its name in the code page of Windows: where that lacks a letter, there is one log as before)
+        if (IniFile.Ansi.GetString(IniFile.Ansi.GetBytes(paths.MusicLog)) != paths.MusicLog) return;
+        Directory.CreateDirectory(paths.LogsDir);
+        var ini = IniFile.Ansi.GetBytes($"[default]\r\nlogfile={paths.MusicLog}\r\n");
+        if (!File.Exists(MusicIni) || !ini.AsSpan().SequenceEqual(FileMarks.ReadAll(MusicIni))) File.WriteAllBytes(MusicIni, ini);
     }
 
     /// <summary>
@@ -120,7 +138,7 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
     private void Remove(Classes c, IEnumerable<(string Clsid, string Name)> which)
     {
         foreach (var (clsid, _) in which.ToList()) Registry.CurrentUser.DeleteSubKeyTree($@"{classesRoot}\{clsid}", false);
-        if (File.Exists(c.File)) ErrorLog.TryDelete(c.File);
+        foreach (var f in new[] { c.File, c == _music ? MusicIni : null }.OfType<string>().Where(File.Exists)) ErrorLog.TryDelete(f);
     }
 
     // (all of them lead to one file as a rule: that is read once)

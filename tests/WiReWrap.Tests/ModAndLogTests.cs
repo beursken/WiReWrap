@@ -146,6 +146,23 @@ public class LogTests
     }
 
     [Fact]
+    public void ShowsTheLogOfReDmWithTheGameThatUsedItLast()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t["data"], t["roaming"]);
+        var (first, last) = (t.Pe(@"a\Gothic.exe"), t.Pe(@"b\Gothic2.exe"));
+        Directory.CreateDirectory(paths.LogsDir);
+        File.WriteAllText(paths.MusicLog, string.Concat(new[] { first, last }.Select(e => $"[1 1] reAL 3.3.1 (x) loaded into {e}\r\n[1 1] music: one\r\n")));
+        File.WriteAllText(t[@"b\reAL.log"], "x");
+        Assert.Empty(GameLogs.Find(paths, first, t["desktop"]));
+        Assert.Equal(["reAL.log", "reDM.log"], GameLogs.Find(paths, last, t["desktop"]).Select(l => Path.GetFileName(l.File)));
+        Assert.Equal([false, true], GameLogs.Find(paths, last, t["desktop"]).Select(l => l.IsMusic));
+
+        SoundLog.StartAfresh(paths, last);
+        Assert.Empty(GameLogs.Find(paths, last, t["desktop"]));
+    }
+
+    [Fact]
     public void ALogInUseIsNotDeleted()
     {
         using var t = new TempDir();

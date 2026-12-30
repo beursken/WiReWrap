@@ -17,7 +17,7 @@ public sealed record LogLine(GameLog Log)
 {
     public string Name => Path.GetFileName(Log.File);
     public override string ToString() => Name;
-    public string Details => $"{(Log.Source is { } s ? ComponentStore.NameOf(s) : Texts.T("by the game itself"))} · {Math.Max(1, Log.Size / 1024):n0} KB · {Log.When:g}";
+    public string Details => $"{(Log.IsMusic ? Texts.T("reAL, music") : Log.Source is { } s ? ComponentStore.NameOf(s) : Texts.T("by the game itself"))} · {Math.Max(1, Log.Size / 1024):n0} KB · {Log.When:g}";
 }
 
 /// <summary>A wrapper of a game, and what is set for it otherwise than usual.</summary>
@@ -823,6 +823,7 @@ public sealed class GameViewModel : ObservableObject
                 lock (Starting)
                 {
                     var variables = SoundLog.Variables(paths, exe, engines);
+                    if (engines.HasFlag(Engines.Real) && _main.Registered.IsReDmHere) SoundLog.StartAfresh(paths, exe);
                     try
                     {
                         foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
