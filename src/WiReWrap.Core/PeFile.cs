@@ -46,7 +46,8 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
             if (pe.PEHeaders.PEHeader?.ResourceTableDirectory is not { RelativeVirtualAddress: not 0 } dir) return false;
             return pe.GetSectionData(dir.RelativeVirtualAddress).GetContent().AsSpan().IndexOf(text) >= 0;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException) { return false; }
+        // (a damaged program may name a place that cannot be)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentOutOfRangeException) { return false; }
     }
 
     private static HashSet<string> ReadImports(PEReader pe)

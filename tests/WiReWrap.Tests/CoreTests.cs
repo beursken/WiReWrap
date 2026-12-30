@@ -155,6 +155,27 @@ public class IniTests
         Assert.Equal("; note\r\n\r\n[default]\r\n;hrtf=auto\r\nBuffers=6\r\nhrtf=builtin\r\n\r\n[game.exe]\r\nbuffers=9\r\n", ini.ToString());
     }
 
+    [Theory]
+    [InlineData("utf-8")]
+    [InlineData("utf-16")]
+    [InlineData("utf-16BE")]
+    public void AFileSavedAsUnicodeLosesNothing(string name)
+    {
+        using var t = new TempDir();
+        var exe = t.Pe("game.exe");
+        File.WriteAllText(t["reAL.ini"], "; Привет, Größe\r\n[default]\r\nhrtf=off\r\nlogfile=C:\\ä\\a.log\r\n", System.Text.Encoding.GetEncoding(name));
+        var file = OptionFile.ForGame(ComponentKind.Real, exe);
+        Assert.Equal("off", file.Get(RealOptions.All.First(o => o.Key == "hrtf")));
+        file.Set(RealOptions.ReDm, "true");
+        file.Save();
+        byte[] expected = [.. IniFile.Utf8.GetBytes("; Привет, Größe\r\n"), .. IniFile.Ansi.GetBytes("[default]\r\nhrtf=off\r\nlogfile=C:\\ä\\a.log\r\nredm=true\r\n")];
+        Assert.Equal(expected, File.ReadAllBytes(t["reAL.ini"]));
+        // (and from then on it stays that way)
+        file = OptionFile.ForGame(ComponentKind.Real, exe);
+        file.Save();
+        Assert.Equal(expected, File.ReadAllBytes(t["reAL.ini"]));
+    }
+
     [Fact]
     public void AddsAMissingSectionAndMindsCase()
     {

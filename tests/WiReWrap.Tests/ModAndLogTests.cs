@@ -27,6 +27,10 @@ public class ModTests
         AddResources(exe, "<requestedExecutionLevel level=\"requireAdministrator\"/>");
         Assert.True(AdminStart.AsksItself(exe));
         Assert.False(AdminStart.AsksItself(t.Pe(@"g\other.exe")));
+        var damaged = File.ReadAllBytes(t.Pe(@"g\damaged.exe"));
+        BitConverter.TryWriteBytes(damaged.AsSpan(0x98 + 96 + 2 * 8), -1);
+        File.WriteAllBytes(t[@"g\damaged.exe"], damaged);
+        Assert.False(AdminStart.AsksItself(t[@"g\damaged.exe"]));
         File.WriteAllText(t[@"g\reAL.ini"], "hrtf=on\r\nlog=0\r\n");
         Assert.True(SoundLog.Variables(paths, exe, Engines.Real).ContainsKey("REAL_LOG"));
         SoundLog.TurnRealLogOn(exe);

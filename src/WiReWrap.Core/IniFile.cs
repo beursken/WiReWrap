@@ -9,6 +9,7 @@ public sealed class IniFile
     private readonly StringComparison _cmp;
     private readonly Encoding _encoding;
     private readonly bool _alsoft;
+    private bool _wasUnicode;
 
     private IniFile(IEnumerable<string> lines, bool ignoreCase, Encoding encoding, bool alsoft)
     {
@@ -39,10 +40,17 @@ public sealed class IniFile
     {
         if (!File.Exists(path)) return Parse("", ignoreCase, encoding, alsoft);
         var bytes = File.ReadAllBytes(path);
-        var text = bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF])
-            ? Utf8.GetString(bytes, 3, bytes.Length - 3)
-            : encoding.GetString(bytes);
-        return Parse(text, ignoreCase, encoding, alsoft);
+        // (an editor may have saved it as Unicode, with a mark in front)
+        var (saved, mark) = bytes switch
+        {
+            [0xEF, 0xBB, 0xBF, ..] => (Utf8, 3),
+            [0xFF, 0xFE, ..] => (Encoding.Unicode, 2),
+            [0xFE, 0xFF, ..] => (Encoding.BigEndianUnicode, 2),
+            _ => (encoding, 0),
+        };
+        var ini = Parse(saved.GetString(bytes, mark, bytes.Length - mark), ignoreCase, encoding, alsoft);
+        ini._wasUnicode = mark > 0;
+        return ini;
     }
 
     /// <summary>
@@ -92,7 +100,18 @@ public sealed class IniFile
 
     public override string ToString() => _lines.Count == 0 ? "" : string.Join("\r\n", _lines) + "\r\n";
 
-    public byte[] ToBytes() => _encoding.GetBytes(ToString());
+    /// <summary>
+    /// A file that was Unicode gets its settings in the encoding the program reads. Its comments, which no program reads,
+    /// and what that encoding lacks become UTF-8, so that nothing is lost.
+    /// </summary>
+    public byte[] ToBytes()
+    {
+        return _wasUnicode ? [.. _lines.SelectMany(l => (IsComment(l) || !Fits(l) ? Utf8 : _encoding).GetBytes(l + "\r\n"))] : _encoding.GetBytes(ToString());
+
+        bool Fits(string line) => _encoding.GetString(_encoding.GetBytes(line)) == line;
+    }
+
+    private static bool IsComment(string line) => line.AsSpan().TrimStart() is [';' or '#', ..];
 
     private bool InSection(string? actual, string wanted, bool headless) =>
         _alsoft && wanted == "general" ? actual is null || actual.Equals(wanted, StringComparison.OrdinalIgnoreCase)
