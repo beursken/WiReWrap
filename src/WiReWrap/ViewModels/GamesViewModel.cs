@@ -351,6 +351,7 @@ public sealed class GamesViewModel : ObservableObject
     {
         var failed = new List<string>();
         var ok = 0;
+        var hadReal = games.Where(g => g.Game.State.Engines.HasFlag(Engines.Real)).Select(g => g.Game).ToList();
         if (!await job.RunAsync(Texts.T("Setting up games …"), async () =>
         {
             for (var i = 0; i < games.Count && !job.Stop.IsCancellationRequested; i++)
@@ -373,7 +374,10 @@ public sealed class GamesViewModel : ObservableObject
             }
         }, canCancel: true)) return;
         Update();
-        if (failed.Count > 0) _main.Tell(Texts.F("Done: {0}. Failed: {1}.", ok, failed.Count) + "\n" + string.Join("\n", failed), true);
-        else _main.Tell(done(ok));
+        // (one game alone is asked about this at once)
+        var lacking = games.Select(g => g.Game).Where(g => g.LacksReDm && !hadReal.Contains(g)).ToList();
+        var hint = lacking.Count > 0 ? "\n" + Texts.F("In these games reAL most likely has no effect until you choose “Turn on reDM” there: {0}.", string.Join(", ", lacking.Select(g => g.Label))) : "";
+        if (failed.Count > 0) _main.Tell(Texts.F("Done: {0}. Failed: {1}.", ok, failed.Count) + "\n" + string.Join("\n", failed) + hint, true);
+        else _main.Tell(done(ok) + hint);
     }
 }

@@ -36,6 +36,19 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
         }
     }
 
+    /// <summary>Whether this stands among the resources, where the manifest is. Only they are read, however large the program is.</summary>
+    public static bool HasInResources(string path, ReadOnlySpan<byte> text)
+    {
+        try
+        {
+            using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var pe = new PEReader(s);
+            if (pe.PEHeaders.PEHeader?.ResourceTableDirectory is not { RelativeVirtualAddress: not 0 } dir) return false;
+            return pe.GetSectionData(dir.RelativeVirtualAddress).GetContent().AsSpan().IndexOf(text) >= 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException) { return false; }
+    }
+
     private static HashSet<string> ReadImports(PEReader pe)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

@@ -172,7 +172,7 @@ public sealed class GameViewModel : ObservableObject
         OptionFile file;
         try { file = OptionFile.ForGame(kind, exe); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Texts.T("The settings cannot be read at the moment."); }
-        var changes = OptionFile.OptionsOf(kind).Select(o => (Option: o, Value: file.Get(o))).Where(c => c.Value is not null).Select(c => $"{Texts.T(c.Option.Title)}: {Short(c.Option, c.Value!)}").ToList();
+        var changes = OptionFile.OptionsOf(kind).Select(o => (Option: o, Value: file.Get(o))).Where(c => c.Value is not null && (OptionFile.HasGlobal(kind) || !c.Option.Same(c.Value, c.Option.Default))).Select(c => $"{Texts.T(c.Option.Title)}: {Short(c.Option, c.Value!)}").ToList();
         if (changes.Count == 0) return OptionFile.HasGlobal(kind) ? Texts.T("As for all games") : Texts.T("Nothing changed");
         var rest = changes.Count - ShownChanges;
         return string.Join(" · ", changes.Take(ShownChanges)) + (rest > 0 ? " · " + Texts.F("{0} more", rest) : "");
@@ -554,7 +554,7 @@ public sealed class GameViewModel : ObservableObject
     public ICommand TurnReDmOn { get; }
 
     private bool NeedsReDm(string exe) => Gothic.OpensMusicFirst(exe)
-        && !(_main.Real.HasReDmServer && RealOptions.ValueFor(RealOptions.ReDm, _main.Paths, exe) == "true");
+        && !(_main.Real.HasReDmServer && RealOptions.ValueFor(RealOptions.ReDm, _main.Paths, exe) is { } on && Option.IsTrue(on));
 
     private async Task TurnReDmOnAsync()
     {

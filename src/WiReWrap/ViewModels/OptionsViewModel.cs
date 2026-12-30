@@ -319,7 +319,16 @@ public sealed class OptionGroup(string name, IReadOnlyList<OptionViewModel> all)
     public int Weight => 2 + Main.Sum(o => o.IsFlag ? 2 : 3) + (HasMore ? 2 : 0);
 
     private bool _isOpen;
-    public bool IsOpen { get => _isOpen; set => Set(ref _isOpen, value); }
+    /// <summary>It stays open as long as something in it is wrong: nobody would see why nothing can be saved.</summary>
+    public bool IsOpen
+    {
+        get => _isOpen;
+        set
+        {
+            _isOpen = value || More.Any(o => o.HasError);
+            Raise(nameof(IsOpen));
+        }
+    }
 
     internal void Arrange(bool forGame)
     {
@@ -411,6 +420,8 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     public void Load(string? value, string? inherited)
     {
         _inherited = inherited;
+        // (the default written out changes nothing, unless it stands against the value for all games)
+        if (value is not null && !(owner.HasGlobal && owner.Scope?.Game is not null) && option.Same(value, option.Default)) value = null;
         _value = _saved = value;
         Error = null;
         RaiseAll(nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(SpokenHelp), nameof(DefaultText));

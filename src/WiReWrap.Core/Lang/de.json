@@ -355,6 +355,7 @@
   "If you did not quit it yourself, the last change here may be the reason.": "Falls du es nicht selbst beendet hast, kann die letzte Änderung hier der Grund sein.",
   "If you did not quit it yourself, try it without what is set up here: “Restore original” brings back the original files.": "Falls du es nicht selbst beendet hast, probiere es ohne das, was hier eingerichtet ist: „Original wiederherstellen“ stellt die ursprünglichen Dateien wieder her.",
   "If you hear no difference": "Wenn du keinen Unterschied hörst",
+  "In these games reAL most likely has no effect until you choose “Turn on reDM” there: {0}.": "In diesen Spielen bleibt reAL höchstwahrscheinlich ohne Wirkung, bis du dort „reDM einschalten“ wählst: {0}.",
   "Installed programs": "Installierte Programme",
   "Instruments": "Instrumente",
   "Instruments|*.dls;*.sf2|All files|*.*": "Instrumente|*.dls;*.sf2|Alle Dateien|*.*",

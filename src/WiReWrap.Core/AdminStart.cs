@@ -22,5 +22,5 @@ public static class AdminStart
     /// <summary>Besides the mark for it, the compatibility modes for Windows 95, 98 and XP bring it with them.</summary>
     internal static bool IsAdmin(string? layers) => (layers ?? "").Split(' ').Any(l => l is "RUNASADMIN" or "WIN95" or "WIN98" || l.StartsWith("WINXP", StringComparison.Ordinal));
 
-    internal static bool AsksItself(string exe) => FileMarks.ReadAll(exe) is { } b && b.AsSpan().IndexOf("requireAdministrator"u8) >= 0;
+    internal static bool AsksItself(string exe) => PeFile.HasInResources(exe, "requireAdministrator"u8);
 }

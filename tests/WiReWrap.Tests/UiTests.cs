@@ -480,6 +480,44 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task WhatKeepsOptionsFromBeingSavedStaysInView() => ui.RunAsync(async (main, window, t) =>
+    {
+        main.ShownPage = Page.Alsoft;
+        await main.Alsoft.Loading;
+        await Ui.ShownAsync();
+        var rare = main.Alsoft.Options.First(o => o.Option.Key == "dither-depth");
+        var group = main.Alsoft.Groups.Single(g => g.More.Contains(rare));
+        var expander = Ui.All<Expander>(window).Single(e => e.DataContext == group);
+        expander.IsExpanded = true;
+        rare.Text = "abc";
+        expander.IsExpanded = false;
+        await Ui.ShownAsync();
+        Assert.Equal((true, true), (group.IsOpen, expander.IsExpanded));
+        rare.Reset.Execute(null);
+        expander.IsExpanded = false;
+        await Ui.ShownAsync();
+        Assert.Equal((false, false), (group.IsOpen, expander.IsExpanded));
+    });
+
+    [Fact]
+    public Task ADefaultThatIsWrittenOutIsNoChange() => ui.RunAsync(async (main, window, t) =>
+    {
+        Profile.All.First(p => p.Id == "stereo").Apply(main.Paths);
+        main.Alsoft.Load();
+        await main.Alsoft.Loading;
+        var method = main.Alsoft.Options.First(o => o.Option.Key == "stereo-encoding");
+        Assert.Equal((2, false, false), (main.Alsoft.Options.Count(o => o.IsSet), method.IsSet, main.Alsoft.IsDirty));
+        // (for a game it can stand against the value for all games)
+        var (game, _) = await AddGameAsync(main, t);
+        File.WriteAllText(OptionFile.PathOf(ComponentKind.OpenAlSoft, game.Exe), "[general]\r\nstereo-encoding=basic\r\n");
+        main.Alsoft.Show(game);
+        await main.Alsoft.Loading;
+        main.Alsoft.Load();
+        await main.Alsoft.Loading;
+        Assert.True(main.Alsoft.Options.First(o => o.Option.Key == "stereo-encoding").IsSet);
+    });
+
+    [Fact]
     public Task AGameListsItsWrappersWithWhatIsChanged() => ui.RunAsync(async (main, window, t) =>
     {
         var (game, _) = await AddGameAsync(main, t);
@@ -766,6 +804,25 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task SettingUpAllNamesTheGamesThatLackReDm() => ui.RunAsync(async (main, window, t) =>
+    {
+        // (as if reAL had been downloaded)
+        var folder = Path.Combine(Path.GetDirectoryName(t[@"data\x"])!, "components", "Real", "3.2.2");
+        t.Pe(Path.GetRelativePath(t.Path, Path.Combine(folder, "dsound.dll")), text: "reAL.ini reAL-version:3.2.2");
+        File.WriteAllText(Path.Combine(folder, "release.json"), "{}");
+        t.Pe(@"g\vdfs32g.dll");
+        await main.Games.AddAsync(t.Pe(@"g\Gothic2.exe"));
+        main.Ask = _ => true;
+        main.Games.InstallAll.Execute(null);
+        while (main.Games.Job.IsRunning) await Task.Delay(10);
+        await Ui.ShownAsync();
+        Assert.True(main.Games.Selected!.State.Engines.HasFlag(Engines.Real), main.Message);
+        Assert.StartsWith("1 game set up.", main.Message);
+        Assert.EndsWith($"{main.Games.Selected.Label}.", main.Message);
+        Assert.Contains("Turn on reDM", main.Message);
+    });
+
+    [Fact]
     public Task GothicWithoutALoaderIsOfferedReDm() => ui.RunAsync(async (main, window, t) =>
     {
         var exe = t.Pe(@"g\Gothic2.exe");
@@ -784,6 +841,10 @@ public class UiTests(Ui ui)
         await game.LookAsync();
         Assert.False(game.LacksReDm);
         Assert.Contains("redm=true", File.ReadAllText(t[@"g\reAL.ini"]));
+        // (reAL understands this as well)
+        File.WriteAllText(t[@"g\reAL.ini"], "[default]\r\nredm=1\r\n");
+        await game.LookAsync();
+        Assert.False(game.LacksReDm);
         Assert.True(main.Settings.IsOwn(t[@"g\reAL.ini"]));
     });
 }

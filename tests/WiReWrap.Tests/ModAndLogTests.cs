@@ -21,7 +21,8 @@ public class ModTests
     {
         using var t = new TempDir();
         var paths = new AppPaths(t["data"], t["roaming"]);
-        var exe = t.Pe(@"g\game.exe", text: "<requestedExecutionLevel level=\"requireAdministrator\"/>");
+        var exe = t.Pe(@"g\game.exe");
+        AddResources(exe, "<requestedExecutionLevel level=\"requireAdministrator\"/>");
         Assert.True(AdminStart.AsksItself(exe));
         Assert.False(AdminStart.AsksItself(t.Pe(@"g\other.exe")));
         File.WriteAllText(t[@"g\reAL.ini"], "hrtf=on\r\nlog=0\r\n");
@@ -30,6 +31,26 @@ public class ModTests
         Assert.Equal("hrtf=on\r\nlog=1\r\n", File.ReadAllText(t[@"g\reAL.ini"]));
         Assert.True(SoundLog.HasRealLog(paths, exe));
         Assert.Empty(SoundLog.Variables(paths, exe, Engines.Real));
+    }
+
+    /// <summary>With a section for them, behind more than is read of other files.</summary>
+    private static void AddResources(string exe, string text)
+    {
+        var b = File.ReadAllBytes(exe);
+        void Put(int at, int value) => BitConverter.TryWriteBytes(b.AsSpan(at), value);
+        const int Start = 33 << 20, Address = 0x1000;
+        b[0x86] = 1;
+        Put(0x98 + 96 + 2 * 8, Address);
+        Put(0x98 + 96 + 2 * 8 + 4, text.Length);
+        const int Section = 0x98 + 224;
+        Put(Section + 8, text.Length);
+        Put(Section + 12, Address);
+        Put(Section + 16, text.Length);
+        Put(Section + 20, Start);
+        using var f = File.Create(exe);
+        f.Write(b);
+        f.Position = Start;
+        f.Write(Encoding.ASCII.GetBytes(text));
     }
 
     private static string Loader(TempDir t, string name)
