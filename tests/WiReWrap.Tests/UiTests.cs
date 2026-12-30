@@ -435,6 +435,71 @@ public class UiTests(Ui ui)
         Assert.NotNull(OptionFile.Global(ComponentKind.Real, main.Paths).Get(flag.Option));
     });
 
+    [Theory]
+    [InlineData(new[] { 5 }, 1)]
+    [InlineData(new[] { 3, 3 }, 1)]
+    [InlineData(new[] { 2, 2, 2, 9 }, 3)]
+    [InlineData(new[] { 20, 16, 17, 6, 4 }, 2)]
+    public void TheColumnsAreAboutEquallyLong(int[] weights, int first) => Assert.Equal(first, Columns.SplitOf(weights));
+
+    [Fact]
+    public Task OptionsStandInTwoColumnsWhereThereIsRoom() => ui.RunAsync(async (main, window, t) =>
+    {
+        window.Width = 1300;
+        main.ShownPage = Page.Real;
+        await main.Real.Loading;
+        await Ui.ShownAsync();
+        int Sides() => Ui.All<Columns>(window).First().Children.Cast<FrameworkElement>().Select(c => c.TranslatePoint(new Point(), window).X).Distinct().Count();
+        Assert.Equal(2, Sides());
+        window.Width = 900;
+        await Ui.ShownAsync();
+        Assert.Equal(1, Sides());
+    });
+
+    [Fact]
+    public Task RareOptionsAreFoldedUpUnlessTheyAreSet() => ui.RunAsync(async (main, window, t) =>
+    {
+        await main.Real.Loading;
+        var rare = main.Real.Options.First(o => o.Option.Advanced && o.Option.Type == OptionType.Bool);
+        var group = main.Real.Groups.Single(g => g.Name == rare.Group);
+        Assert.Contains(rare, group.More);
+        rare.IsOn = !rare.IsOn;
+        // (it does not move while it is being set)
+        Assert.Equal((true, true), (group.More.Contains(rare), main.Real.HasChanged));
+        main.Real.Save.Execute(null);
+        for (var i = 0; main.Real.IsDirty && i < 200; i++) await Task.Delay(10);
+        await main.Real.Loading;
+        Assert.Equal((true, false), (group.Main.Contains(rare), group.More.Contains(rare)));
+
+        // (some mean something for a single game only)
+        Assert.DoesNotContain(main.Alsoft.Groups, g => g.Main.Concat(g.More).Any(o => o.Option.PerGameOnly));
+        await AddGameAsync(main, t);
+        main.Alsoft.Show(main.Games.Selected!);
+        await main.Alsoft.Loading;
+        Assert.Contains(main.Alsoft.Groups, g => g.Main.Any(o => o.Option.PerGameOnly));
+    });
+
+    [Fact]
+    public Task AGameListsItsWrappersWithWhatIsChanged() => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, _) = await AddGameAsync(main, t);
+        Assert.True(game.HasNoWrappers);
+        // (as WiReWrap leaves it, without a download)
+        Installer.Apply(new InstallRequest(game.Exe, SourceFile.Of(t.Pe(@"src\dsound.dll", text: "reAL.ini reAL-version:3.2.2")), null, null));
+        await game.RefreshAsync();
+        Assert.Equal(("reAL", "As for all games"), (game.WrapperLines.Single().Name, game.WrapperLines[0].Changes));
+
+        File.WriteAllText(OptionFile.PathOf(ComponentKind.Real, game.Exe), "[default]\r\nredm=true\r\nhrtf=C:\\Sounds\\head.sofa\r\nmidi=true\r\nlog=1\r\nmaxvoicecount=64\r\n");
+        await game.LookAsync();
+        Assert.Contains("head.sofa · ", game.WrapperLines[0].Changes);
+        Assert.DoesNotContain("Sounds", game.WrapperLines[0].Changes);
+        Assert.EndsWith(" · 1 more", game.WrapperLines[0].Changes);
+
+        game.WrapperLines[0].Edit.Execute(null);
+        await main.Real.Loading;
+        Assert.Equal((Page.Real, game, 5), (main.ShownPage, main.Real.Scope?.Game, main.Real.Options.Count(o => o.IsSet)));
+    });
+
     [Fact]
     public Task AnotherProgramOfAGameIsChosenInItsEntry() => ui.RunAsync(async (main, window, t) =>
     {
@@ -698,5 +763,27 @@ public class UiTests(Ui ui)
         Assert.True(editor.IsReady, editor.Problem);
         Assert.Equal(Ini("x", "7"), editor.Fix);
         dialog.Close();
+    });
+
+    [Fact]
+    public Task GothicWithoutALoaderIsOfferedReDm() => ui.RunAsync(async (main, window, t) =>
+    {
+        var exe = t.Pe(@"g\Gothic2.exe");
+        t.Pe(@"g\vdfs32g.dll");
+        // (registered already, so that nobody asks for administrator rights here)
+        t.Pe(@"data\registered\reDM.dll");
+        Installer.Apply(new InstallRequest(exe, SourceFile.Of(t.Pe(@"src\dsound.dll", text: "reAL.ini reAL-version:3.2.2")), null, null));
+        await main.Games.AddAsync(exe);
+        var game = main.Games.Selected!;
+        await game.LookAsync();
+        Assert.True(game.LacksReDm);
+        main.Games.Part = GamePart.SetUp;
+        await Ui.ShownAsync();
+        Assert.Contains(Ui.All<Button>(window), b => b.IsVisible && b.Command == game.TurnReDmOn);
+        await DoAsync(game, game.TurnReDmOn);
+        await game.LookAsync();
+        Assert.False(game.LacksReDm);
+        Assert.Contains("redm=true", File.ReadAllText(t[@"g\reAL.ini"]));
+        Assert.True(main.Settings.IsOwn(t[@"g\reAL.ini"]));
     });
 }

@@ -20,6 +20,12 @@ public sealed record LogLine(GameLog Log)
     public string Details => $"{(Log.Source is { } s ? ComponentStore.NameOf(s) : Texts.T("by the game itself"))} · {Math.Max(1, Log.Size / 1024):n0} KB · {Log.When:g}";
 }
 
+/// <summary>A wrapper of a game, and what is set for it otherwise than usual.</summary>
+public sealed record WrapperLine(string Name, string Changes, ICommand Edit)
+{
+    public override string ToString() => Name;
+}
+
 public sealed class GameViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
@@ -39,19 +45,13 @@ public sealed class GameViewModel : ObservableObject
         Apply = new Command(() => ApplyClickedAsync().Go(), () => Job.IsIdle && HasChanges);
         Remove = new Command(() => RestoreAsync().Go(), () => Job.IsIdle);
         Repair = new Command(() => RunAsync(State.Wanted, FixPlan.None).Go(), () => Job.IsIdle && HasLost);
+        TurnReDmOn = new Command(() => TurnReDmOnAsync().Go(), () => Job.IsIdle);
         Undo = new Command(() => UndoAsync().Go(), () => Job.IsIdle && CanUndo);
         MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
         Start = new Command(() => StartGameAsync().Go(), () => Job.IsIdle);
         OpenFolder = new Command(() => main.Open(Path.GetDirectoryName(Exe)!));
         OpenWiki = new Command(() => main.Open("https://www.pcgamingwiki.com/w/index.php?search=" + Uri.EscapeDataString(Title)));
-        // (the pages are not there yet while the window is being made: they are asked for on the click)
-        Command Settings(Func<OptionsViewModel> options, Page page) => new(() => { options().Show(this); main.PageIndex = (int)page; });
-        RealSettings = Settings(() => main.Real, Page.Real);
-        AlsoftSettings = Settings(() => main.Alsoft, Page.Alsoft);
-        DgVoodooSettings = Settings(() => main.DgVoodoo, Page.DgVoodoo);
-        XidiSettings = Settings(() => main.Xidi, Page.Xidi);
-        DxWndSettings = Settings(() => main.DxWnd, Page.DxWnd);
-        DxWrapperSettings = Settings(() => main.DxWrapper, Page.DxWrapper);
+        _editWrapper = OptionFile.Kinds.ToDictionary(k => k, k => (ICommand)new Command(() => main.ShowOptions(k, this)));
         Forget = new Command(() => main.Games.ForgetAsync(this).Go(), () => Job.IsIdle);
         ShowLog = new Command(p => ShowLogAsync(((LogLine)p!).Log.File == ShownLog ? null : ((LogLine)p).Log.File).Go());
         OpenLog = new Command(() => main.Open(ShownLog!), () => ShownLog is not null);
@@ -105,15 +105,21 @@ public sealed class GameViewModel : ObservableObject
         try
         {
             var fixes = Fixes.LookAsync();
-            var (eax, checks, canWrite, logs) = await Task.Run(() =>
+            var (eax, checks, canWrite, logs, wrappers, lacksReDm) = await Task.Run(() =>
             {
                 var lines = new List<CheckLine>();
-                if (engines.HasFlag(Engines.Real)) lines.Add(Describe(ComponentKind.Real, SoundLog.RealFile(exe), started, "reAL"));
+                var lacks = engines.HasFlag(Engines.Real) && NeedsReDm(exe);
+                if (engines.HasFlag(Engines.Real)) lines.Add(Describe(ComponentKind.Real, SoundLog.RealFile(exe), started, "reAL", () =>
+                    lacks ? WhyNoLog.MusicFirst : !SoundLog.HasRealLog(paths, exe) && AdminStart.IsNeeded(exe) ? WhyNoLog.Admin : WhyNoLog.Unknown));
                 // (DSOAL plays through an OpenAL Soft of its own, and the log does not say which of the two has written it)
                 var openAl = new[] { ComponentKind.Dsoal, ComponentKind.OpenAlSoft }.Where(k => engines.HasFlag(k == ComponentKind.Dsoal ? Engines.Dsoal : Engines.OpenAlSoft)).Select(ComponentStore.NameOf).ToList();
-                if (openAl.Count > 0) lines.Add(Describe(ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe), started, string.Join(" / ", openAl)));
+                if (openAl.Count > 0) lines.Add(Describe(ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe), started, string.Join(" / ", openAl), () =>
+                    engines.HasFlag(Engines.Dsoal) && Gothic.OpensMusicFirst(exe) ? WhyNoLog.MusicFirst : AdminStart.IsNeeded(exe) ? WhyNoLog.Admin : WhyNoLog.Unknown));
                 return (EaxSwitch.Find(exe, info), lines, probe ? Installer.CanWrite(Path.GetDirectoryName(exe)!) : (bool?)null,
-                    GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).Select(l => new LogLine(l)).ToList());
+                    GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).Select(l => new LogLine(l)).ToList(),
+                    OptionFile.Kinds.Where(k => (engines & EnginesOf(k)) != 0).Select(k => new WrapperLine(ComponentStore.NameOf(k), ChangesOf(k, exe), _editWrapper[k])).ToList(),
+                    // (a log that was written since shows that it is loaded all the same)
+                    lacks && (SoundLog.RealFile(exe) is not { } log || File.GetLastWriteTime(log) < started));
             });
             var show = await fixes;
             if (id != _look) return;
@@ -126,7 +132,12 @@ public sealed class GameViewModel : ObservableObject
             var changed = eax?.File != _eax?.File || eax?.IsOn != _eax?.IsOn;
             _eax = eax;
             if (changed) RaiseAll(nameof(HasEaxSwitch), nameof(EaxSwitchText), nameof(EaxFile), nameof(EaxOn));
-            Checks = checks;
+            (Checks, LacksReDm) = (checks, lacksReDm);
+            if (!wrappers.SequenceEqual(WrapperLines))
+            {
+                WrapperLines = wrappers;
+                RaiseAll(nameof(WrapperLines), nameof(HasNoWrappers));
+            }
             await Recommended.LookAsync();
             if (id != _look) return;
             if (logs.SequenceEqual(Logs)) return;
@@ -136,6 +147,43 @@ public sealed class GameViewModel : ObservableObject
         }
         finally { _looking--; }
     }
+
+    // ---------------------------------------------------------------- the options of its wrappers
+
+    private const int ShownChanges = 4;
+    private readonly IReadOnlyDictionary<ComponentKind, ICommand> _editWrapper;
+    public IReadOnlyList<WrapperLine> WrapperLines { get; private set; } = [];
+    public bool HasNoWrappers => WrapperLines.Count == 0;
+
+    /// <summary>What has to be set up for the options of this project to matter.</summary>
+    private static Engines EnginesOf(ComponentKind kind) => kind switch
+    {
+        ComponentKind.Real => Engines.Real,
+        ComponentKind.OpenAlSoft => Engines.OpenAlSoft | Engines.Dsoal,
+        ComponentKind.DgVoodoo => Engines.DgVoodoo,
+        ComponentKind.Xidi => Engines.Xidi,
+        ComponentKind.DxWnd => Engines.DxWnd,
+        ComponentKind.DxWrapper => Engines.DxWrapper,
+        _ => Engines.None,
+    };
+
+    private static string ChangesOf(ComponentKind kind, string exe)
+    {
+        OptionFile file;
+        try { file = OptionFile.ForGame(kind, exe); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Texts.T("The settings cannot be read at the moment."); }
+        var changes = OptionFile.OptionsOf(kind).Select(o => (Option: o, Value: file.Get(o))).Where(c => c.Value is not null).Select(c => $"{Texts.T(c.Option.Title)}: {Short(c.Option, c.Value!)}").ToList();
+        if (changes.Count == 0) return OptionFile.HasGlobal(kind) ? Texts.T("As for all games") : Texts.T("Nothing changed");
+        var rest = changes.Count - ShownChanges;
+        return string.Join(" · ", changes.Take(ShownChanges)) + (rest > 0 ? " · " + Texts.F("{0} more", rest) : "");
+    }
+
+    private static string Short(Option option, string value) => option.LabelOf(value) switch
+    {
+        "" => Texts.T("empty"),
+        var l when option.Type is OptionType.File or OptionType.Folder && Path.IsPathRooted(l) => Path.GetFileName(Path.TrimEndingDirectorySeparator(l)),
+        var l => l,
+    };
 
     // ---------------------------------------------------------------- its logs
 
@@ -189,13 +237,20 @@ public sealed class GameViewModel : ObservableObject
         return check;
     }
 
-    private CheckLine Describe(ComponentKind kind, string? file, DateTime? started, string name)
+    private enum WhyNoLog { Unknown, MusicFirst, Admin }
+
+    private CheckLine Describe(ComponentKind kind, string? file, DateTime? started, string name, Func<WhyNoLog> why)
     {
         var c = ReadLog(kind, file);
         if (started is { } start && (c is null || c.When < start))
             return DateTime.Now - start < TimeSpan.FromSeconds(30)
                 ? new CheckLine(Texts.F("{0}: waiting for the game to open its sound …", name))
-                : new CheckLine(Texts.F("{0}: no log since the start. Either it was not loaded, or a launcher has started the game anew.", name), IsWarning: true);
+                : why() switch
+                {
+                    WhyNoLog.MusicFirst => new CheckLine(Texts.F("{0} was most likely not loaded: this game opens DirectMusic first, and Windows then loads its own DirectSound. It helps to use reAL with reDM.", name), IsWarning: true),
+                    WhyNoLog.Admin => new CheckLine(Texts.F("{0}: no log since the start. Windows starts this game with administrator rights and then does not pass on the request for a log. The sound may work all the same.", name)),
+                    _ => new CheckLine(Texts.F("{0}: no log since the start. Either it was not loaded, or a launcher has started the game anew.", name), IsWarning: true),
+                };
         return c is null ? new CheckLine(Texts.F("{0}: not checked yet. Start the game from here, play a moment and look here again.", name))
             : new CheckLine(c.State switch
             {
@@ -219,12 +274,6 @@ public sealed class GameViewModel : ObservableObject
     public ICommand MakeReport { get; }
     public ICommand OpenFolder { get; }
     public ICommand OpenWiki { get; }
-    public ICommand RealSettings { get; }
-    public ICommand AlsoftSettings { get; }
-    public ICommand DgVoodooSettings { get; }
-    public ICommand XidiSettings { get; }
-    public ICommand DxWndSettings { get; }
-    public ICommand DxWrapperSettings { get; }
     public ICommand Forget { get; }
 
     public string Title => _game.Title;
@@ -490,7 +539,47 @@ public sealed class GameViewModel : ObservableObject
             var runtime = _main.Updates.Runtime;
             if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])), canCancel: true)) return;
         }
+        var hadReal = State.Engines.HasFlag(Engines.Real);
         await RunAsync(Choice, Fixes.Plan(), wanted: await Recommended.AskAsync(Choice));
+        if (LacksReDm && !hadReal && _main.Ask(new(Texts.T("Turn on reDM?"),
+                Texts.T("This game opens its music through DirectMusic first. Windows then loads its own DirectSound, and reAL most likely stays without effect.\n\nWith reDM, reAL plays the music too and is loaded in time. For this it is registered as DirectMusic in Windows, which needs administrator rights. Only games with reDM turned on use it."),
+                Texts.T("Turn on reDM"), Texts.T("Continue without")) { IsDoDefault = true })) await TurnReDmOnAsync();
+    }
+
+    // ---------------------------------------------------------------- a game that opens its music before its sound
+
+    private bool _needsReDm;
+    /// <summary>Whether reAL is set up, but most likely never loaded.</summary>
+    public bool LacksReDm { get => _needsReDm; private set => Set(ref _needsReDm, value); }
+    public ICommand TurnReDmOn { get; }
+
+    private bool NeedsReDm(string exe) => Gothic.OpensMusicFirst(exe)
+        && !(_main.Real.HasReDmServer && RealOptions.ValueFor(RealOptions.ReDm, _main.Paths, exe) == "true");
+
+    private async Task TurnReDmOnAsync()
+    {
+        var (exe, isNew) = (Exe, false);
+        var ok = await Job.RunAsync(Texts.T("Turning on reDM …"), async () =>
+        {
+            if (!_main.Real.HasReDmServer) await _main.Real.RegisterReDmAsync(Job);
+            await _main.WriteAsync(() =>
+            {
+                var file = OptionFile.ForGame(ComponentKind.Real, exe);
+                isNew = !File.Exists(file.Path);
+                file.Set(RealOptions.ReDm, "true");
+                file.Save();
+            });
+        });
+        if (ok && isNew) SetOwnRealIni(exe);
+        _main.Games.Update();
+        await LookAsync();
+        if (ok) _main.Tell(Texts.F("reDM is turned on for {0}. Choose “Creative EAX 2” as the sound provider in the game.", Title));
+    }
+
+    private void SetOwnRealIni(string exe)
+    {
+        _main.Settings.SetOwn(OptionFile.PathOf(ComponentKind.Real, exe), true);
+        _main.SaveSettings();
     }
 
     /// <summary>Settings files beside the game that would not be there without WiReWrap.</summary>
@@ -685,6 +774,27 @@ public sealed class GameViewModel : ObservableObject
 
     private static readonly Lock Starting = new();
 
+    private async Task LogForAdminAsync(string exe, Engines engines)
+    {
+        var (paths, isNew, isOn) = (_main.Paths, false, false);
+        if (!engines.HasFlag(Engines.Real) || !await Task.Run(() => !SoundLog.HasRealLog(paths, exe) && AdminStart.IsNeeded(exe))) return;
+        try
+        {
+            await _main.WriteAsync(() =>
+            {
+                isNew = !File.Exists(OptionFile.PathOf(ComponentKind.Real, exe));
+                SoundLog.TurnRealLogOn(exe);
+                isOn = true;
+            });
+        }
+        // (the game starts without a log as well, and the last run says why there is none)
+        catch (UserException e) { ErrorLog.Note(e, "turning on the log of reAL"); }
+        if (!isOn) return;
+        if (isNew) SetOwnRealIni(exe);
+        _main.Games.Update();
+        _main.Tell(Texts.F("Windows starts {0} with administrator rights. So that reAL still writes a log, “Log” is now turned on in its settings for this game.", Title));
+    }
+
     private async Task StartGameAsync()
     {
         var (paths, exe, folder, engines, title) = (_main.Paths, Exe, Folder, State.Engines, Title);
@@ -692,24 +802,28 @@ public sealed class GameViewModel : ObservableObject
         var start = ++_starts;
         Failed = null;
         Process? game = null;
-        if (!await Job.RunAsync(Texts.F("Starting {0} …", title), () => Task.Run(() =>
+        if (!await Job.RunAsync(Texts.F("Starting {0} …", title), async () =>
         {
-            // (the shell hands this program's variables on to the game; other ways to start it cannot ask for administrator's rights)
-            lock (Starting)
+            await LogForAdminAsync(exe, engines);
+            await Task.Run(() =>
             {
-                var variables = SoundLog.Variables(paths, exe, engines);
-                try
+                // (the shell hands this program's variables on to the game; other ways to start it cannot ask for administrator's rights)
+                lock (Starting)
                 {
-                    foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
-                    game = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = folder });
+                    var variables = SoundLog.Variables(paths, exe, engines);
+                    try
+                    {
+                        foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
+                        game = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = folder });
+                    }
+                    catch (Win32Exception e) { throw new UserException(Texts.F("{0} could not be started: {1}", title, MainViewModel.ReasonOf(e, exe)), e); }
+                    finally
+                    {
+                        foreach (var name in variables.Keys) Environment.SetEnvironmentVariable(name, null);
+                    }
                 }
-                catch (Win32Exception e) { throw new UserException(Texts.F("{0} could not be started: {1}", title, MainViewModel.ReasonOf(e, exe)), e); }
-                finally
-                {
-                    foreach (var name in variables.Keys) Environment.SetEnvironmentVariable(name, null);
-                }
-            }
-        }))) _started = null;
+            });
+        })) _started = null;
         if (game is not null)
         {
             WatchAsync(game, start).Go();

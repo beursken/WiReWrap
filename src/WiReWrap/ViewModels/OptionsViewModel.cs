@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.IO;
-using System.Windows.Data;
 using System.Windows.Input;
 using Microsoft.Win32;
 using WiReWrap.Core;
@@ -15,6 +13,7 @@ public sealed class OptionsViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
     private readonly SystemIntegration _system;
+    internal bool HasReDmServer => _system.ReDmRegistered;
     private int _load;
 
     public Job Job { get; }
@@ -38,7 +37,9 @@ public sealed class OptionsViewModel : ObservableObject
 
     public ObservableCollection<Scope> Scopes { get; } = [];
     public IReadOnlyList<OptionViewModel> Options { get; private set; }
-    public ICollectionView View { get; private set; }
+    private IReadOnlyList<OptionGroup> _allGroups;
+    /// <summary>Those with something to show for the chosen scope.</summary>
+    public IReadOnlyList<OptionGroup> Groups { get; private set; } = [];
     public ICommand Save { get; }
     public ICommand Discard { get; }
     public ICommand OpenFile { get; }
@@ -51,7 +52,7 @@ public sealed class OptionsViewModel : ObservableObject
         _system = new SystemIntegration(main.Paths);
         Job = new Job(main);
         FilePath = HasGlobal ? OptionFile.PathOf(kind, main.Paths) : "";
-        (Options, View) = MakeOptions();
+        (Options, _allGroups) = MakeOptions();
         if (HasGlobal) Scopes.Add(new Scope(Texts.T("All games"), null));
         _scope = Scopes.FirstOrDefault();
         Save = new Command(() => SaveAsync().Go(), () => IsDirty && Job.IsIdle && Options.All(o => o.Error is null));
@@ -61,13 +62,20 @@ public sealed class OptionsViewModel : ObservableObject
         Load();
     }
 
-    private (IReadOnlyList<OptionViewModel>, ICollectionView) MakeOptions()
+    private (IReadOnlyList<OptionViewModel>, IReadOnlyList<OptionGroup>) MakeOptions()
     {
         OptionViewModel[] options = [.. OptionFile.OptionsOf(Kind).Select(o => new OptionViewModel(this, o))];
-        var view = CollectionViewSource.GetDefaultView(options);
-        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(OptionViewModel.Group)));
-        view.Filter = o => o is OptionViewModel v && (ShowAdvanced || !v.Option.Advanced || v.IsSet) && (!v.Option.PerGameOnly || Scope?.Game is not null);
-        return (options, view);
+        return (options, [.. options.GroupBy(o => o.Group).Select(g => new OptionGroup(g.Key, [.. g]))]);
+    }
+
+    /// <summary>Not after each change: an option would move away while it is being set.</summary>
+    private void Arrange()
+    {
+        foreach (var g in _allGroups) g.Arrange(Scope?.Game is not null);
+        OptionGroup[] shown = [.. _allGroups.Where(g => g.Main.Count + g.More.Count > 0)];
+        if (shown.SequenceEqual(Groups)) return;
+        Groups = shown;
+        Raise(nameof(Groups));
     }
 
     /// <summary>
@@ -76,13 +84,14 @@ public sealed class OptionsViewModel : ObservableObject
     /// </summary>
     public void RefreshTexts()
     {
-        var old = Options;
+        var (old, oldGroups) = (Options, _allGroups);
         var game = Scope?.Game;
-        (Options, View) = MakeOptions();
+        (Options, _allGroups) = MakeOptions();
         for (var i = 0; i < old.Count; i++) Options[i].TakeFrom(old[i]);
+        for (var i = 0; i < oldGroups.Count; i++) _allGroups[i].IsOpen = oldGroups[i].IsOpen;
         if (HasGlobal) Scopes[0] = new Scope(Texts.T("All games"), null);
         _scope = Scopes.FirstOrDefault(s => s.Game == game) ?? Scopes.FirstOrDefault();
-        View.Refresh();
+        Arrange();
         Raise("");
     }
 
@@ -142,9 +151,6 @@ public sealed class OptionsViewModel : ObservableObject
         _ => g.HasXidi,
     };
 
-    private bool _showAdvanced;
-    public bool ShowAdvanced { get => _showAdvanced; set { if (Set(ref _showAdvanced, value)) View.Refresh(); } }
-
     private bool _isDirty;
     public bool IsDirty { get => _isDirty; private set => Set(ref _isDirty, value); }
     public string FilePath { get; private set; }
@@ -167,6 +173,7 @@ public sealed class OptionsViewModel : ObservableObject
             FilePath = "";
             Raise(nameof(FilePath));
             foreach (var o in Options) o.Load(null, null);
+            Arrange();
             _exists = false;
             Changed();
             IsLoaded = false;
@@ -183,11 +190,18 @@ public sealed class OptionsViewModel : ObservableObject
         _exists = exists;
         Changed();
         IsLoaded = true;
-        View.Refresh();
+        Arrange();
         CommandManager.InvalidateRequerySuggested();
     }
 
-    internal void Changed() => IsDirty = Options.Any(o => o.IsDirty);
+    internal void Changed()
+    {
+        IsDirty = Options.Any(o => o.IsDirty);
+        RaiseAll(nameof(ChangedText), nameof(HasChanged));
+    }
+
+    public string ChangedText => Texts.N(Options.Count(o => o.IsSet), "{0} option changed (in bold)", "{0} options changed (in bold)");
+    public bool HasChanged => Options.Any(o => o.IsSet);
 
     internal async Task<bool> SaveAsync()
     {
@@ -248,6 +262,14 @@ public sealed class OptionsViewModel : ObservableObject
         RefreshSystem();
     }
 
+    /// <summary>The same for a game that needs it, as part of a job of that game.</summary>
+    internal async Task RegisterReDmAsync(Job job)
+    {
+        await _main.EnsureAsync(ComponentKind.Real, job);
+        await _main.WriteAsync(() => _system.SetReDm(true, _main.Store.RealDsound));
+        RefreshSystem();
+    }
+
     private void RefreshSystem()
     {
         RaiseAll(nameof(ComRedirect), nameof(ReDmServer));
@@ -285,6 +307,29 @@ public sealed class OptionsViewModel : ObservableObject
     public Task RefreshSystemCopiesAsync() => _main.WriteAsync(() => _system.Refresh(_main.Store.RealDsound));
 }
 
+/// <summary>Options that belong together. What is rarely needed is folded up at the end, unless it is set.</summary>
+public sealed class OptionGroup(string name, IReadOnlyList<OptionViewModel> all) : ObservableObject
+{
+    public string Name => name;
+    public IReadOnlyList<OptionViewModel> Main { get; private set; } = [];
+    public IReadOnlyList<OptionViewModel> More { get; private set; } = [];
+    public bool HasMore => More.Count > 0;
+    public string MoreText => Texts.F("More options ({0})", More.Count);
+    /// <summary>About how high it is while folded up: a check box needs less than a field under its title.</summary>
+    public int Weight => 2 + Main.Sum(o => o.IsFlag ? 2 : 3) + (HasMore ? 2 : 0);
+
+    private bool _isOpen;
+    public bool IsOpen { get => _isOpen; set => Set(ref _isOpen, value); }
+
+    internal void Arrange(bool forGame)
+    {
+        var shown = all.Where(o => forGame || !o.Option.PerGameOnly).ToLookup(o => o.Option.Advanced && !o.IsSet);
+        if (shown[false].SequenceEqual(Main) && shown[true].SequenceEqual(More)) return;
+        (Main, More) = ([.. shown[false]], [.. shown[true]]);
+        RaiseAll(nameof(Main), nameof(More), nameof(HasMore), nameof(MoreText), nameof(Weight));
+    }
+}
+
 public sealed class OptionViewModel(OptionsViewModel owner, Option option) : ObservableObject
 {
     private string? _saved, _inherited;
@@ -295,6 +340,9 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     /// <summary>What screen readers call the entry in the list.</summary>
     public override string ToString() => Title;
     public string Help { get; } = Texts.T(option.Help);
+    /// <summary>A check box bears its title itself.</summary>
+    public bool IsFlag => option.Type == OptionType.Bool;
+    public bool HasTitleAbove => !IsFlag;
     public bool HasHelp => option.Help.Length > 0;
     public IReadOnlyList<Choice> Choices { get; } = [.. option.Choices.Select(c => c with { Label = Texts.T(c.Label) })];
     public IEnumerable<string> Labels => Choices.Select(c => c.Label);
@@ -307,6 +355,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         OptionType.File or OptionType.Folder when option.Editable => "EditablePath",
         OptionType.File or OptionType.Folder => "Path",
         _ when option.Editable => "Editable",
+        OptionType.Number => "Number",
         _ => "Text",
     };
 
@@ -320,7 +369,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         get => _value;
         set
         {
-            if (value is not null && Same(value, Fallback)) value = null;
+            if (value is not null && option.Same(value, Fallback)) value = null;
             _value = value;
             Error = value is null ? null : option.Validate(value);
             RaiseAll(nameof(Value), nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(SpokenHelp));
@@ -338,20 +387,20 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     private string Current => _value ?? Fallback;
 
     public string DefaultText => Texts.F(owner.Scope?.Game is null || !owner.HasGlobal ? Texts.Mark("Reset to the default: {0}") : Texts.Mark("Reset to the value for all games: {0}"),
-        LabelOf(Fallback) is { Length: > 0 } l ? l : Texts.T("empty"));
+        option.LabelOf(Fallback) is { Length: > 0 } l ? l : Texts.T("empty"));
 
-    public bool IsOn { get => IsTrue(Current); set => Value = value ? "true" : "false"; }
+    public bool IsOn { get => Option.IsTrue(Current); set => Value = value ? "true" : "false"; }
 
     public Choice? Picked
     {
-        get => Choices.FirstOrDefault(c => Same(c.Value, Current));
+        get => Choices.FirstOrDefault(c => option.Same(c.Value, Current));
         set { if (value is not null) Value = value.Value; }
     }
 
     /// <summary>What a text field shows: a choice by its label, anything else as it is.</summary>
     public string Text
     {
-        get => LabelOf(Current);
+        get => option.LabelOf(Current);
         set
         {
             var t = value ?? "";
@@ -374,10 +423,6 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         _value = other._value;
         Error = _value is null ? null : option.Validate(_value);
     }
-
-    private string LabelOf(string v) => option.Type == OptionType.Bool ? IsTrue(v) ? Texts.T("On") : Texts.T("Off") : Choices.FirstOrDefault(c => Same(c.Value, v))?.Label ?? v;
-    private bool Same(string a, string b) => option.Type == OptionType.Bool ? IsTrue(a) == IsTrue(b) : a.Equals(b, StringComparison.OrdinalIgnoreCase);
-    private static bool IsTrue(string v) => v.ToLowerInvariant() is "true" or "1" or "yes" or "on";
 
     private void BrowseNow()
     {

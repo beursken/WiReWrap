@@ -139,6 +139,12 @@
                                         <Button Command="{Binding Repair}" Content="{l:T 'Set up again'}" Margin="0,8,0,0" />
                                     </StackPanel>
                                 </ContentControl>
+                                <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding LacksReDm, Converter={StaticResource Visible}}">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" Text="{l:T 'reAL most likely stays without effect here: this game opens DirectMusic first, and Windows then loads its own DirectSound. With reDM, reAL plays the music too and is loaded in time. This needs administrator rights once.'}" />
+                                        <Button Command="{Binding TurnReDmOn}" Content="{l:T 'Turn on reDM'}" Margin="0,8,0,0" />
+                                    </StackPanel>
+                                </ContentControl>
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding IsLocked, Converter={StaticResource Visible}}">
                                     <TextBlock TextWrapping="Wrap" Text="{l:T 'The folder of this game is write-protected. DxWnd has to create a file there first and probably stays without effect. It helps to install the game outside “Program Files”.'}" />
                                 </ContentControl>
@@ -294,15 +300,21 @@
                                     <TextBox x:Name="Note" DataContext="{Binding Fixes}" Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="{l:Fit 64}" MaxHeight="{l:Fit 160}" MaxLength="2000" VerticalScrollBarVisibility="Auto"
                                              AutomationProperties.Name="{l:T 'Your note on this game'}" />
 
-                                    <TextBlock Text="{l:T 'Options of the wrappers'}" Style="{StaticResource SmallTitle}" Margin="0,16,0,0" />
-                                    <WrapPanel Margin="0,4,0,8">
-                                        <Button Style="{StaticResource LinkButton}" Command="{Binding RealSettings}" Content="reAL" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" IsEnabled="{Binding Is32Bit}" />
-                                        <Button Style="{StaticResource LinkButton}" Command="{Binding AlsoftSettings}" Content="OpenAL Soft" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" IsEnabled="{Binding CanUseOpenAl}" />
-                                        <Button Style="{StaticResource LinkButton}" Command="{Binding DgVoodooSettings}" Content="dgVoodoo 2" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" Visibility="{Binding HasDgVoodoo, Converter={StaticResource Visible}}" />
-                                        <Button Style="{StaticResource LinkButton}" Command="{Binding XidiSettings}" Content="Xidi" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" Visibility="{Binding HasXidi, Converter={StaticResource Visible}}" />
-                                        <Button Style="{StaticResource LinkButton}" Command="{Binding DxWndSettings}" Content="DxWnd" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" Visibility="{Binding HasDxWnd, Converter={StaticResource Visible}}" />
-                                        <Button Style="{StaticResource LinkButton}" Command="{Binding DxWrapperSettings}" Content="dxwrapper" Margin="0,0,20,0" AutomationProperties.HelpText="{l:T 'Options for this game'}" Visibility="{Binding HasDxWrapper, Converter={StaticResource Visible}}" />
-                                    </WrapPanel>
+                                    <TextBlock Text="{l:T 'Options of the wrappers'}" Style="{StaticResource SmallTitle}" Margin="0,16,0,4" />
+                                    <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'No wrapper with options is set up for this game yet.'}" Visibility="{Binding HasNoWrappers, Converter={StaticResource Visible}}" />
+                                    <ItemsControl ItemsSource="{Binding WrapperLines}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,4">
+                                                    <Button DockPanel.Dock="Right" Command="{Binding Edit}" Content="{l:T 'Edit'}" AutomationProperties.HelpText="{Binding Name}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" />
+                                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Changes}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>

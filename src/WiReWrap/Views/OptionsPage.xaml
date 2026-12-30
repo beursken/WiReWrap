@@ -3,8 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:WiReWrap">
     <UserControl.Resources>
+        <Style x:Key="OptionTitle" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSet}" Value="True"><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
         <DataTemplate x:Key="Bool">
-            <CheckBox IsChecked="{Binding IsOn}" HorizontalAlignment="Right" MinWidth="0" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
+            <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource OptionTitle}" MaxWidth="{l:Fit 260}" />
+            </CheckBox>
         </DataTemplate>
         <DataTemplate x:Key="Choice">
             <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked}" DisplayMemberPath="Label" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
@@ -29,15 +37,52 @@
         </DataTemplate>
         <Style x:Key="Editor" TargetType="ContentControl">
             <Setter Property="Focusable" Value="False" />
+            <Setter Property="Width" Value="{l:Fit 280}" />
             <Setter Property="ContentTemplate" Value="{StaticResource Text}" />
             <Style.Triggers>
-                <DataTrigger Binding="{Binding Editor}" Value="Bool"><Setter Property="ContentTemplate" Value="{StaticResource Bool}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Editor}" Value="Bool">
+                    <Setter Property="Width" Value="Auto" />
+                    <Setter Property="ContentTemplate" Value="{StaticResource Bool}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Editor}" Value="Number"><Setter Property="Width" Value="{l:Fit 120}" /></DataTrigger>
                 <DataTrigger Binding="{Binding Editor}" Value="Choice"><Setter Property="ContentTemplate" Value="{StaticResource Choice}" /></DataTrigger>
                 <DataTrigger Binding="{Binding Editor}" Value="Editable"><Setter Property="ContentTemplate" Value="{StaticResource Editable}" /></DataTrigger>
                 <DataTrigger Binding="{Binding Editor}" Value="Path"><Setter Property="ContentTemplate" Value="{StaticResource Path}" /></DataTrigger>
                 <DataTrigger Binding="{Binding Editor}" Value="EditablePath"><Setter Property="ContentTemplate" Value="{StaticResource EditablePath}" /></DataTrigger>
             </Style.Triggers>
         </Style>
+        <DataTemplate x:Key="Option">
+            <StackPanel Margin="0,12,0,0">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource OptionTitle}" Margin="0,0,0,4" Visibility="{Binding HasTitleAbove, Converter={StaticResource Visible}}" />
+                <DockPanel LastChildFill="False" MinHeight="{l:Fit 34}">
+                    <ContentControl Style="{StaticResource Editor}" Content="{Binding}" VerticalAlignment="Center" />
+                    <Button Command="{Binding Reset}" Style="{StaticResource IconButton}" Content="&#xE7A7;" VerticalAlignment="Center" Margin="8,0,0,0"
+                            ToolTip="{Binding DefaultText}" AutomationProperties.Name="{Binding DefaultText}" AutomationProperties.HelpText="{Binding Title}" Visibility="{Binding IsSet, Converter={StaticResource Visible}}" />
+                </DockPanel>
+                <TextBlock Text="{Binding Help}" Visibility="{Binding HasHelp, Converter={StaticResource Visible}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                            <Setter Property="Margin" Value="0,4,0,0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsFlag}" Value="True"><Setter Property="Margin" Value="28,0,0,0" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Error}" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding Error}" Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="OptionGroup">
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" />
+                    <ItemsControl ItemsSource="{Binding Main}" ItemTemplate="{StaticResource Option}" Focusable="False" />
+                    <Expander Header="{Binding MoreText}" IsExpanded="{Binding IsOpen}" AutomationProperties.HelpText="{Binding Name}" Margin="0,16,0,0" Visibility="{Binding HasMore, Converter={StaticResource Visible}}">
+                        <ItemsControl ItemsSource="{Binding More}" ItemTemplate="{StaticResource Option}" Focusable="False" Margin="0,-12,0,0" />
+                    </Expander>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
@@ -46,7 +91,7 @@
             <DockPanel Margin="0,16,0,0">
                 <TextBlock Text="{l:T 'Applies to'}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}" VerticalAlignment="Center" Margin="0,0,12,0" />
                 <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" IsEnabled="{Binding Job.IsIdle}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}" DisplayMemberPath="Label" Width="{l:Fit 320}" AutomationProperties.Name="{l:T 'Applies to'}" />
-                <CheckBox Visibility="{Binding HasScope, Converter={StaticResource Visible}}" IsChecked="{Binding ShowAdvanced}" Content="{l:T 'Show all options'}" Margin="20,0,0,0" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource Subtle}" Text="{Binding ChangedText}" Visibility="{Binding HasChanged, Converter={StaticResource Visible}}" VerticalAlignment="Center" Margin="16,0,0,0" />
             </DockPanel>
         </StackPanel>
 
@@ -62,56 +107,36 @@
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource SubtleProse}" Text="{Binding NoScopeText}" Margin="0,12" Visibility="{Binding HasNoScope, Converter={StaticResource Visible}}" />
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" IsEnabled="{Binding Job.IsIdle}" IsHitTestVisible="{Binding IsLoaded}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}">
-            <Grid Margin="0,0,16,0">
-                <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{l:Fit 820}" /></Grid.ColumnDefinitions>
-                <StackPanel>
-                    <ItemsControl ItemsSource="{Binding View}" Focusable="False">
-                        <ItemsControl.GroupStyle>
-                            <GroupStyle ContainerStyle="{StaticResource Group}">
-                                <GroupStyle.HeaderTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" Margin="0,16,0,8" />
-                                    </DataTemplate>
-                                </GroupStyle.HeaderTemplate>
-                            </GroupStyle>
-                        </ItemsControl.GroupStyle>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,8">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition />
-                                            <ColumnDefinition Width="{l:Fit 280}" />
-                                            <ColumnDefinition Width="{l:Fit 44}" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
-                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-                                            <TextBlock Style="{StaticResource Caption}" Text="{Binding Help}" Visibility="{Binding HasHelp, Converter={StaticResource Visible}}" />
-                                            <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Error}" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding Error}" Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
-                                        </StackPanel>
-                                        <ContentControl Grid.Column="1" Style="{StaticResource Editor}" Content="{Binding}" VerticalAlignment="Center" />
-                                        <Button Grid.Column="2" Command="{Binding Reset}" Style="{StaticResource IconButton}" Content="&#xE7A7;" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                ToolTip="{Binding DefaultText}" AutomationProperties.Name="{Binding DefaultText}" AutomationProperties.HelpText="{Binding Title}" Visibility="{Binding IsSet, Converter={StaticResource Visible}}" />
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+            <StackPanel Margin="0,0,16,0">
+                <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource OptionGroup}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><l:Columns MinColumn="{l:Fit 370}" MaxColumn="{l:Fit 560}" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter"><Setter Property="l:Columns.Weight" Value="{Binding Weight}" /></Style>
+                    </ItemsControl.ItemContainerStyle>
+                </ItemsControl>
 
-                    <StackPanel Visibility="{Binding IsReal, Converter={StaticResource Visible}}">
-                        <TextBlock Text="{l:T 'Try it out'}" Style="{StaticResource SectionTitle}" Margin="0,24,0,8" />
-                        <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'reAL’s program “listen” (in English) plays sounds that move around you. Use it to compare HRTF and CMSS-3D.'}" />
-                        <Button Command="{Binding Listen}" Content="{l:T 'Start listening test'}" Margin="0,8,0,0" HorizontalAlignment="Left" />
-
-                        <TextBlock Text="{l:T 'For all of Windows'}" Style="{StaticResource SectionTitle}" Margin="0,24,0,8" />
-                        <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'Rarely needed. These two switches take effect at once and not just for one game.'}" />
-                        <CheckBox IsChecked="{Binding ComRedirect, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Redirect DirectSound over COM to reAL'}" />
-                        <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that ignore the dsound.dll in their folder, such as Hot Wheels: Beat That! Applies to all 32-bit programs of this user that open DirectSound this way.'}" />
-                        <CheckBox IsChecked="{Binding ReDmServer, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Register reDM as DirectMusic'}" />
-                        <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,8" Text="{l:T 'For games that open DirectMusic before DirectSound. Needs administrator rights; only affects games for which reDM is turned on above.'}" />
-                    </StackPanel>
-                </StackPanel>
-            </Grid>
+                <l:Columns MinColumn="{l:Fit 370}" MaxColumn="{l:Fit 560}" Visibility="{Binding IsReal, Converter={StaticResource Visible}}">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T 'For all of Windows'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'Rarely needed. These two switches take effect at once and not just for one game.'}" />
+                            <CheckBox IsChecked="{Binding ComRedirect, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Redirect DirectSound over COM to reAL'}" />
+                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that ignore the dsound.dll in their folder, such as Hot Wheels: Beat That! Applies to all 32-bit programs of this user that open DirectSound this way.'}" />
+                            <CheckBox IsChecked="{Binding ReDmServer, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Register reDM as DirectMusic'}" />
+                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that open DirectMusic before DirectSound. Needs administrator rights; only affects games for which reDM is turned on above.'}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T 'Try it out'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'reAL’s program “listen” (in English) plays sounds that move around you. Use it to compare HRTF and CMSS-3D.'}" />
+                            <Button Command="{Binding Listen}" Content="{l:T 'Start listening test'}" Margin="0,12,0,0" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+                </l:Columns>
+            </StackPanel>
         </ScrollViewer>
     </DockPanel>
 </UserControl>

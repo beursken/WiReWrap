@@ -38,9 +38,7 @@ public static partial class SoundLog
         if (engines.HasFlag(Engines.Real))
         {
             // (a more detailed log that the user has asked for stays)
-            var log = RealOptions.All.First(o => o.Key == "log");
-            var set = OptionFile.ForGame(ComponentKind.Real, exe).Get(log) ?? OptionFile.Global(ComponentKind.Real, paths).Get(log);
-            if (set is null or "" or "0") v["REAL_LOG"] = "1";
+            if (!HasRealLog(paths, exe)) v["REAL_LOG"] = "1";
         }
         if ((engines & (Engines.OpenAlSoft | Engines.Dsoal)) != 0)
         {
@@ -52,6 +50,18 @@ public static partial class SoundLog
             v["ALSOFT_LOGFILE"] = AlsoftFile(paths, exe);
         }
         return v;
+    }
+
+    private static readonly Option RealLog = RealOptions.All.First(o => o.Key == "log");
+
+    public static bool HasRealLog(AppPaths paths, string exe) => RealOptions.ValueFor(RealLog, paths, exe) is not (null or "" or "0");
+
+    /// <summary>For a game that gets no variables: reAL is told in its settings file beside the game.</summary>
+    public static void TurnRealLogOn(string exe)
+    {
+        var file = OptionFile.ForGame(ComponentKind.Real, exe);
+        file.Set(RealLog, "1");
+        file.Save();
     }
 
     public static SoundCheck? Read(ComponentKind kind, string? file)

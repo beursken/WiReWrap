@@ -35,6 +35,23 @@ public class GothicTests
         Assert.Equal(before, Files(t));
     }
 
+    [Theory]
+    [InlineData("vdfs32g.dll", "", true)]
+    [InlineData("vdfs32g.dll", "loads SYSTEMPACK.ini", false)]
+    [InlineData("Shw32.dll", "S\0y\0s\0t\0e\0m\0P\0a\0c\0k\0", false)]
+    public void WithoutALoaderItOpensItsMusicFirst(string dll, string text, bool expected)
+    {
+        using var t = new TempDir();
+        var exe = Game(t);
+        // (left over: a repair of the game has replaced what reads it)
+        File.WriteAllText(t[@"g\SystemPack.ini"], Ini);
+        t.Pe(@"g\" + dll, text: text);
+        Assert.Equal(expected, Gothic.OpensMusicFirst(exe));
+        File.WriteAllText(t[@"g\Union.patch"], "");
+        Assert.False(Gothic.OpensMusicFirst(exe));
+        Assert.False(Gothic.OpensMusicFirst(t.Pe(@"other\game.exe")));
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public void UnionGetsRealIntoAutorun(bool hasFolder)
     {

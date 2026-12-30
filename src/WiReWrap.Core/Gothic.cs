@@ -5,10 +5,10 @@ namespace WiReWrap.Core;
 /// <summary>
 /// Gothic 1 and 2 with one of their usual extensions. Union loads the DLLs in the folder Autorun, and with it a
 /// dsound.dll beside the game is said to have no effect. SystemPack loads what is named in the file pre.load, and with
-/// FixMss=1 it puts a surround sound of its own in reAL's place. Without either, the game takes reAL from its own folder,
-/// and what is done here for SystemPack changes nothing.
+/// FixMss=1 it puts a surround sound of its own in reAL's place. Without either, the game opens DirectMusic first, which
+/// brings Windows' dsound.dll with it: the one beside the game is then never loaded, unless reAL plays the music too (reDM).
 /// </summary>
-internal static class Gothic
+public static class Gothic
 {
     public const string Autorun = "Autorun", PreLoad = "pre.load", SystemPack = "SystemPack.ini";
     private const string Dsound = "dsound.dll";
@@ -16,13 +16,20 @@ internal static class Gothic
     /// <summary>Known by the DLL with which only these games read their archives.</summary>
     public static bool Is(string dir) => File.Exists(Path.Combine(dir, "vdfs32g.dll"));
     public static bool HasUnion(string dir) => Is(dir) && (Directory.Exists(Path.Combine(dir, Autorun)) || File.Exists(Path.Combine(dir, "Union.patch")));
+    /// <summary>Whether one of the two loads the dsound.dll. A SystemPack.ini alone may be left over from one that a repair of the game has replaced.</summary>
+    private static bool HasLoader(string dir) => HasUnion(dir) || new[] { "vdfs32g.dll", "shw32.dll" }.Any(n =>
+        FileMarks.ReadAll(Path.Combine(dir, n)) is { } b && new[] { Encoding.Latin1, Encoding.Unicode }.Any(e => e.GetString(b).Contains("SystemPack", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Whether the dsound.dll beside this game stays without effect by itself.</summary>
+    public static bool OpensMusicFirst(string exe) => Path.GetDirectoryName(exe)! is var dir && Is(dir) && !HasLoader(dir);
+
     public static string AutorunDsound(string dir) => Path.Combine(dir, Autorun, Dsound);
 
     /// <summary>
     /// Has SystemPack load reAL, or undoes that. A changed file is noted in the manifest until it is undone, with
     /// Original as null where there was none; what was so before is not noted and stays.
     /// </summary>
-    public static void LetSystemPackLoad(string dir, bool isWanted, Dictionary<string, Installer.Entry> manifest, Action save)
+    internal static void LetSystemPackLoad(string dir, bool isWanted, Dictionary<string, Installer.Entry> manifest, Action save)
     {
         void Note(string name, bool hadFile)
         {

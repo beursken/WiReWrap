@@ -10,8 +10,10 @@ First version.
 - Sets up reAL or OpenAL Soft with backup and restore
 - DSOAL as another way for games with DirectSound, instead of reAL, where you tick it
 - Options of reAL and OpenAL Soft, for all games or a single one
+- Shows the options in two columns where there is room; what is changed is in bold, and what is rarely needed is folded up
+- Lists the wrappers of a game with what is changed for it
 - Turns on EAX in the settings file of games where the entry is known, and puts it back
-- Shows whether the last run of a game really used EAX
+- Shows whether the last run of a game really used EAX, or why there is no log; games that Windows starts with administrator rights included
 - Sound profiles that set both projects at once: headphones, two speakers, 5.1, 7.1
 - For single games on request: dgVoodoo 2, dinputto8, Xidi, D3DRM.dll, the 3dfx start screen, and the mark that lets a 32-bit game use 4 GB
 - DxWnd for single games, only after asking and without its own program (experimental)
@@ -51,7 +53,7 @@ First version.
 - Waits until the next day with its own update check when GitHub takes no more requests from your internet connection
 - Runs a 32-bit game on one processor core by a mark in its program file, without a wrapper
 - Works together with mods: behind Ultimate ASI Loader, and Xidi loads the DirectInput DLL it replaces
-- Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`)
+- Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`); without either, offers to turn on reDM, without which reAL is not loaded there
 - Runs once at a time; keeps only the newest version of each project
 - Explains errors in plain words and notes them in a file of its own, which goes into the report
 - The window comes back where it was; Ctrl+F leads to the filter, F5 searches for games or updates again

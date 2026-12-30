@@ -7,6 +7,31 @@ namespace WiReWrap.Tests;
 
 public class ModTests
 {
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("~ WINXPSP3", true)]
+    [InlineData("~ RUNASADMIN HIGHDPIAWARE", true)]
+    [InlineData("WIN98", true)]
+    [InlineData("~ WIN98ME", false)]
+    [InlineData("~ WIN7RTM 640X480", false)]
+    public void KnowsWhichCompatibilityModesNeedAdministratorRights(string? layers, bool expected) => Assert.Equal(expected, AdminStart.IsAdmin(layers));
+
+    [Fact]
+    public void ALogForAGameThatGetsNoVariables()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t["data"], t["roaming"]);
+        var exe = t.Pe(@"g\game.exe", text: "<requestedExecutionLevel level=\"requireAdministrator\"/>");
+        Assert.True(AdminStart.AsksItself(exe));
+        Assert.False(AdminStart.AsksItself(t.Pe(@"g\other.exe")));
+        File.WriteAllText(t[@"g\reAL.ini"], "hrtf=on\r\nlog=0\r\n");
+        Assert.True(SoundLog.Variables(paths, exe, Engines.Real).ContainsKey("REAL_LOG"));
+        SoundLog.TurnRealLogOn(exe);
+        Assert.Equal("hrtf=on\r\nlog=1\r\n", File.ReadAllText(t[@"g\reAL.ini"]));
+        Assert.True(SoundLog.HasRealLog(paths, exe));
+        Assert.Empty(SoundLog.Variables(paths, exe, Engines.Real));
+    }
+
     private static string Loader(TempDir t, string name)
     {
         var file = t.Pe(name);

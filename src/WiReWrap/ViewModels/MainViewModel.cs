@@ -93,6 +93,16 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>The same for the side bar.</summary>
     public Page ShownPage { get => (Page)PageIndex; set => PageIndex = (int)value; }
 
+    /// <summary>Goes to the options of a wrapper for one game.</summary>
+    internal void ShowOptions(ComponentKind kind, GameViewModel game)
+    {
+        var page = OptionPages.First(p => p.Kind == kind);
+        page.Show(game);
+        ShownPage = PageOf(page);
+    }
+
+    private Page PageOf(OptionsViewModel p) => Page.Real + OptionPages.ToList().IndexOf(p);
+
     public object CurrentPage => (Page)PageIndex switch
     {
         Page.Sound => Profiles, Page.Real => Real, Page.Alsoft => Alsoft, Page.DgVoodoo => DgVoodoo, Page.Xidi => Xidi, Page.DxWnd => DxWnd, Page.DxWrapper => DxWrapper, Page.Updates => Updates, Page.About => About, _ => Games,
@@ -167,7 +177,7 @@ public sealed class MainViewModel : ObservableObject
             else if (!await p.SaveAsync())
             {
                 // (the page says at the value what is wrong with it)
-                ShownPage = Page.Real + OptionPages.ToList().IndexOf(p);
+                ShownPage = PageOf(p);
                 return false;
             }
         }

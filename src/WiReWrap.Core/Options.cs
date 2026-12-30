@@ -26,6 +26,12 @@ public sealed record Option(string Section, string Key, string Group, string Tit
     /// <summary>Meant for one game's file only.</summary>
     public bool PerGameOnly { get; init; }
 
+    /// <summary>Whether two values mean the same.</summary>
+    public bool Same(string a, string b) => Type == OptionType.Bool ? IsTrue(a) == IsTrue(b) : a.Equals(b, StringComparison.OrdinalIgnoreCase);
+    public static bool IsTrue(string v) => v.ToLowerInvariant() is "true" or "1" or "yes" or "on";
+    /// <summary>What the value is called, or the value itself.</summary>
+    public string LabelOf(string v) => Type == OptionType.Bool ? IsTrue(v) ? Texts.T("On") : Texts.T("Off") : Choices.FirstOrDefault(c => Same(c.Value, v)) is { } c ? Texts.T(c.Label) : v;
+
     /// <summary>Null if the value can stand in the file, else what is wrong with it.</summary>
     public string? Validate(string value)
     {
@@ -115,6 +121,12 @@ public static class RealOptions
         Flag("miditrace", Log, "Log MIDI calls", "", false, true),
         new(S, "logfile", Log, "Log file", "Empty writes reAL.log next to the game.", OptionType.Text, "") { Advanced = true },
     ];
+
+    public static Option ReDm { get; } = All.First(o => o.Key == "redm");
+
+    /// <summary>What applies to a game: its own value, or the one for all games.</summary>
+    public static string? ValueFor(Option o, AppPaths paths, string exe) =>
+        OptionFile.ForGame(ComponentKind.Real, exe).Get(o) ?? OptionFile.Global(ComponentKind.Real, paths).Get(o);
 }
 
 public static class AlsoftOptions
