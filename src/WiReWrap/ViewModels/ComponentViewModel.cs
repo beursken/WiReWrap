@@ -146,7 +146,7 @@ public sealed class ComponentViewModel : ObservableObject
 
     private async Task DownloadAsync()
     {
-        try { await FetchAsync(); }
+        try { await Job.WantAsync(FetchAsync()); }
         catch (Exception e) when (Job.IsUsersWish(e)) { return; }
         catch (Exception e)
         {

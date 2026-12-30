@@ -250,9 +250,12 @@ public class UiTests(Ui ui)
     {
         (window.Width, window.Height) = (1000, 640);
         await Ui.ShownAsync();
+        // (it goes only once its place is written, and sets that anew then)
+        var closed = new TaskCompletionSource();
+        window.Closed += (_, _) => closed.SetResult();
         window.Close();
+        await closed.Task;
         await main.WriteAsync(() => { });
-        await Ui.ShownAsync();
         var place = AppSettings.Load(main.Paths).Window;
         Assert.NotNull(place);
         Assert.Equal(main.Settings.Window, place);
@@ -803,13 +806,17 @@ public class UiTests(Ui ui)
         dialog.Close();
     });
 
+    /// <summary>As if reAL had been downloaded.</summary>
+    private static void AddReal(TempDir t)
+    {
+        t.Pe(@"data\components\reAL\3.2.2\dsound.dll", text: "reAL.ini reAL-version:3.2.2");
+        File.WriteAllText(t[@"data\components\reAL\3.2.2\release.json"], "{}");
+    }
+
     [Fact]
     public Task SettingUpAllNamesTheGamesThatLackReDm() => ui.RunAsync(async (main, window, t) =>
     {
-        // (as if reAL had been downloaded)
-        var folder = Path.Combine(Path.GetDirectoryName(t[@"data\x"])!, "components", "Real", "3.2.2");
-        t.Pe(Path.GetRelativePath(t.Path, Path.Combine(folder, "dsound.dll")), text: "reAL.ini reAL-version:3.2.2");
-        File.WriteAllText(Path.Combine(folder, "release.json"), "{}");
+        AddReal(t);
         t.Pe(@"g\vdfs32g.dll");
         await main.Games.AddAsync(t.Pe(@"g\Gothic2.exe"));
         main.Ask = _ => true;
@@ -827,8 +834,7 @@ public class UiTests(Ui ui)
     {
         var exe = t.Pe(@"g\Gothic2.exe");
         t.Pe(@"g\vdfs32g.dll");
-        // (registered already, so that nobody asks for administrator rights here)
-        t.Pe(@"data\registered\reDM.dll");
+        AddReal(t);
         Installer.Apply(new InstallRequest(exe, SourceFile.Of(t.Pe(@"src\dsound.dll", text: "reAL.ini reAL-version:3.2.2")), null, null));
         await main.Games.AddAsync(exe);
         var game = main.Games.Selected!;
@@ -840,11 +846,78 @@ public class UiTests(Ui ui)
         await DoAsync(game, game.TurnReDmOn);
         await game.LookAsync();
         Assert.False(game.LacksReDm);
+        Assert.True(main.Registered.IsReDmHere);
+        Assert.Equal([Texts.T("Redirect DirectMusic to reDM")], main.Real.ForAllOfWindows);
         Assert.Contains("redm=true", File.ReadAllText(t[@"g\reAL.ini"]));
         // (reAL understands this as well)
         File.WriteAllText(t[@"g\reAL.ini"], "[default]\r\nredm=1\r\n");
         await game.LookAsync();
         Assert.False(game.LacksReDm);
         Assert.True(main.Settings.IsOwn(t[@"g\reAL.ini"]));
+
+        // its file goes: the game would be left without music
+        File.Delete(t[@"data\registered\reDM.dll"]);
+        await main.Real.CheckSystemAsync();
+        Assert.False(main.Registered.IsReDmHere);
+        Assert.Contains("• Redirect DirectMusic to reDM", main.Message);
+        main.CloseMessage.Execute(null);
+        await game.LookAsync();
+        Assert.True(game.LacksReDm);
+    });
+
+    [Fact]
+    public Task ReDmIsNotOfferedWhereWindowsPassesItOver() => ui.RunAsync(async (main, window, t) =>
+    {
+        t.Pe(@"g\vdfs32g.dll");
+        var exe = t.Pe(@"g\Gothic2.exe");
+        ModTests.AddResources(exe, "requireAdministrator");
+        Installer.Apply(new InstallRequest(exe, SourceFile.Of(t.Pe(@"src\dsound.dll", text: "reAL.ini reAL-version:3.2.2")), null, null));
+        await main.Games.AddAsync(exe);
+        var game = main.Games.Selected!;
+        await game.LookAsync();
+        Assert.True(game.LacksReDm);
+        Assert.False(game.CanTurnReDmOn);
+        Assert.Contains("ignores reDM", game.LacksReDmText);
+        main.Games.Part = GamePart.SetUp;
+        await Ui.ShownAsync();
+        Assert.DoesNotContain(Ui.All<Button>(window), b => b.IsVisible && b.Command == game.TurnReDmOn);
+    });
+
+    [Fact]
+    public Task ADownloadGoesOnAsLongAsSomebodyWantsIt() => ui.RunAsync(async (main, _, _) =>
+    {
+        var (one, two, download) = (new Job(main), new Job(main), new Job(main));
+        var arrive = new TaskCompletionSource();
+        Task Fetch() => download.RunOrThrowAsync("Downloading", () => arrive.Task.WaitAsync(download.Stop), canCancel: true);
+
+        var fetch = Fetch();
+        var (first, second) = (one.RunAsync("One", () => one.FollowAsync(download, fetch), canCancel: true), two.RunAsync("Two", () => two.FollowAsync(download, fetch), canCancel: true));
+        one.Cancel();
+        Assert.False(await first);
+        Assert.True(download.IsRunning && two.IsRunning);
+        arrive.SetResult();
+        Assert.True(await second);
+
+        // the last one who wants it ends it, but not if it was asked for on its own page
+        arrive = new();
+        fetch = Fetch();
+        first = one.RunAsync("One", () => one.FollowAsync(download, fetch), canCancel: true);
+        one.Cancel();
+        Assert.False(await first);
+        Assert.True(fetch.IsCanceled);
+        fetch = Fetch();
+        var page = download.WantAsync(fetch);
+        first = one.RunAsync("One", () => one.FollowAsync(download, fetch), canCancel: true);
+        one.Cancel();
+        Assert.False(await first);
+        Assert.False(fetch.IsCompleted);
+
+        // cancelled there, whoever waits for it hears of it
+        first = one.RunAsync("One", () => one.FollowAsync(download, fetch), canCancel: true);
+        download.Cancel();
+        Assert.False(await first);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => page);
+        Assert.StartsWith("The download was cancelled elsewhere", main.Message);
+        main.CloseMessage.Execute(null);
     });
 }

@@ -49,7 +49,7 @@ public sealed class OptionsViewModel : ObservableObject
     {
         _main = main;
         Kind = kind;
-        _system = new SystemIntegration(main.Paths);
+        _system = main.Registered;
         Job = new Job(main);
         FilePath = HasGlobal ? OptionFile.PathOf(kind, main.Paths) : "";
         (Options, _allGroups) = MakeOptions();
@@ -277,13 +277,13 @@ public sealed class OptionsViewModel : ObservableObject
     }
 
     /// <summary>What is set here for all of Windows, by its label.</summary>
-    internal IReadOnlyList<string> ForAllOfWindows
+    public IReadOnlyList<string> ForAllOfWindows
     {
         get
         {
             var list = new List<string>();
             if (_system.IsRedirectedHere) list.Add(Texts.T("Redirect DirectSound over COM to reAL"));
-            if (_system.ReDmRegistered) list.Add(Texts.T("Register reDM as DirectMusic"));
+            if (_system.IsReDmHere) list.Add(Texts.T("Redirect DirectMusic to reDM"));
             return list;
         }
     }
@@ -294,14 +294,16 @@ public sealed class OptionsViewModel : ObservableObject
         finally { RefreshSystem(); }
     }
 
-    /// <summary>At the start: a redirection to a file that is gone would leave programs without sound.</summary>
-    internal async Task CheckSystemAsync()
+    /// <summary>At the start: a redirection to a file that is gone would leave programs without sound, and a game may have kept a copy from being updated.</summary>
+    public async Task CheckSystemAsync()
     {
-        var isDead = false;
-        await _main.WriteAsync(() => isDead = _system.RemoveDeadRedirect());
-        if (!isDead) return;
+        var (sound, music) = (false, false);
+        await _main.WriteAsync(() => (sound, music) = _system.RemoveDead());
+        if (_main.Store.InstalledVersion(ComponentKind.Real) is not null) await RefreshSystemCopiesAsync();
+        if (!sound && !music) return;
         RefreshSystem();
-        _main.Tell(Texts.T("The redirection of DirectSound over COM is turned off again: its file was gone, and programs could have been left without sound. You can turn it on again under “reAL”."), true);
+        var names = new[] { sound ? Texts.T("Redirect DirectSound over COM to reAL") : null, music ? Texts.T("Redirect DirectMusic to reDM") : null }.OfType<string>();
+        _main.Tell(Texts.T("This is turned off again, because the file for it was gone and programs could have been left without sound. You can turn it on again under “reAL”.") + "\n" + string.Join("\n", names.Select(n => "• " + n)), true);
     }
 
     public Task RefreshSystemCopiesAsync() => _main.WriteAsync(() => _system.Refresh(_main.Store.RealDsound));

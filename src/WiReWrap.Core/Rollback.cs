@@ -43,7 +43,8 @@ internal sealed class Rollback
         var isWhole = true;
         void Try(Action step)
         {
-            try { step(); }
+            // (longer than on the way there: what fails here stays changed)
+            try { Patience.Try(step, 8); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
             {
                 isWhole = false;

@@ -141,8 +141,8 @@
                                 </ContentControl>
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding LacksReDm, Converter={StaticResource Visible}}">
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap" Text="{l:T 'reAL most likely stays without effect here: this game opens DirectMusic first, and Windows then loads its own DirectSound. With reDM, reAL plays the music too and is loaded in time. This needs administrator rights once.'}" />
-                                        <Button Command="{Binding TurnReDmOn}" Content="{l:T 'Turn on reDM'}" Margin="0,8,0,0" />
+                                        <TextBlock TextWrapping="Wrap" Text="{Binding LacksReDmText}" />
+                                        <Button Command="{Binding TurnReDmOn}" Content="{l:T 'Turn on reDM'}" Margin="0,8,0,0" Visibility="{Binding CanTurnReDmOn, Converter={StaticResource Visible}}" />
                                     </StackPanel>
                                 </ContentControl>
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding IsLocked, Converter={StaticResource Visible}}">

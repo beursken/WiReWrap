@@ -55,7 +55,7 @@ public static class Gothic
             if (at >= 0)
             {
                 lines.RemoveAt(at);
-                if (lines.Count == 0 && noted.Original is null) File.Delete(preLoad);
+                if (lines.Count == 0 && noted.Original is null) Patience.Delete(preLoad);
                 else Write(preLoad, Encoding.Latin1.GetBytes(string.Join('\n', lines)));
             }
             Forget(PreLoad);
@@ -77,6 +77,6 @@ public static class Gothic
     private static void Write(string path, byte[] data)
     {
         if (File.Exists(path)) Installer.Unlock(path);
-        File.WriteAllBytes(path, data);
+        Patience.Try(() => File.WriteAllBytes(path, data));
     }
 }

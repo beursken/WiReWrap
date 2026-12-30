@@ -244,6 +244,51 @@ public class SystemTests
     }
 
     [Fact]
+    public void RegistersReDmForThisUserAndUndoesIt()
+    {
+        using var t = new TempDir();
+        var root = $@"Software\WiReWrapTest-{Guid.NewGuid():N}";
+        var s = new SystemIntegration(new AppPaths(t["data"], t["roaming"]), root);
+        var (old, newer) = (t.Pe(@"3.2.2\dsound.dll", text: "reAL.ini reAL-version:3.2.2\0"), t.Pe(@"3.3.1\dsound.dll", text: "reAL.ini reAL-version:3.3.1\0"));
+        var copy = t[@"data\registered\reDM.dll"];
+        try
+        {
+            s.SetReDm(true, old);
+            Assert.True(s is { ReDmRegistered: true, IsReDmHere: true, ComRedirected: false, IsRedirectedHere: false });
+            // (Windows' own, so that games without reDM go on with it)
+            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(root + @"\{D2AC2881-B39B-11D1-8704-00600893B1BD}\InprocServer32")!)
+            {
+                Assert.Equal(copy, k.GetValue(null));
+                Assert.True(k.GetValue("reAL.previous") is not string before || File.Exists(before));
+            }
+
+            // a game that uses it keeps it from being updated until the next start
+            using (new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read)) s.Refresh(newer);
+            Assert.Equal("3.2.2", FileMarks.RealVersion(copy));
+            s.Refresh(newer);
+            Assert.Equal("3.3.1", FileMarks.RealVersion(copy));
+
+            File.Delete(copy);
+            Assert.False(s.ReDmRegistered);
+            Assert.True(s.IsReDmHere);
+            Assert.Equal((false, true), s.RemoveDead());
+            Assert.False(s.IsReDmHere);
+
+            s.SetReDm(true, newer);
+            s.SetReDm(false, "");
+            Assert.False(s.IsReDmHere);
+            Assert.False(File.Exists(copy));
+
+            // somebody else's stays
+            using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(root + @"\{D2AC2881-B39B-11D1-8704-00600893B1BD}\InprocServer32")) k.SetValue(null, t.Pe("other.dll"));
+            Assert.Throws<UserException>(() => s.SetReDm(true, newer));
+            s.RemoveAll();
+            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(root)!) Assert.Single(k.GetSubKeyNames());
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(root, false); }
+    }
+
+    [Fact]
     public void ARedirectWithoutItsFileIsTakenBack()
     {
         using var t = new TempDir();
@@ -253,10 +298,10 @@ public class SystemTests
         try
         {
             s.SetComRedirect(true, src);
-            Assert.False(s.RemoveDeadRedirect());
+            Assert.Equal((false, false), s.RemoveDead());
             File.Delete(t[@"data\registered\dsound.dll"]);
             Assert.True(s.IsRedirectedHere);
-            Assert.True(s.RemoveDeadRedirect());
+            Assert.Equal((true, false), s.RemoveDead());
             Assert.Empty(Left());
 
             // what another program has redirected stays, even if its file is gone

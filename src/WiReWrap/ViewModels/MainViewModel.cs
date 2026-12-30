@@ -13,6 +13,7 @@ public sealed class MainViewModel : ObservableObject
     public AppPaths Paths { get; }
     public AppSettings Settings { get; }
     public ComponentStore Store { get; }
+    public SystemIntegration Registered { get; }
 
     public GamesViewModel Games { get; }
     public ProfilesViewModel Profiles { get; }
@@ -26,12 +27,13 @@ public sealed class MainViewModel : ObservableObject
     public UpdatesViewModel Updates { get; }
     public AboutViewModel About { get; }
 
-    public MainViewModel(AppPaths paths, ComponentStore? store = null)
+    public MainViewModel(AppPaths paths, ComponentStore? store = null, SystemIntegration? registered = null)
     {
         Paths = paths;
         Settings = AppSettings.Load(paths);
         Texts.Current.Use(Settings.Language);
         Store = store ?? new ComponentStore(paths);
+        Registered = registered ?? new SystemIntegration(paths);
         Games = new GamesViewModel(this);
         Real = new OptionsViewModel(this, ComponentKind.Real);
         Alsoft = new OptionsViewModel(this, ComponentKind.OpenAlSoft);

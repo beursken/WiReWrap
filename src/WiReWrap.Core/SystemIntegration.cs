@@ -1,128 +1,146 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using Microsoft.Win32;
 
 namespace WiReWrap.Core;
 
 /// <summary>
-/// reAL's two registrations that hold for more than one game: DirectSound made through COM (this Windows user), and
-/// reDM as DirectMusic's server (the machine, through regsvr32). Both point at copies in a folder of their own.
+/// reAL's two registrations that hold for more than one game: DirectSound made through COM, and reDM as DirectMusic's
+/// server. Both are for this Windows user only and point at copies in a folder of their own. regsvr32 would register
+/// reDM for the whole machine, but Windows lets not even administrators change its DirectMusic keys; and programs with
+/// administrator's rights would load a file from there that every program of the user can replace. This way they pass it over.
 /// </summary>
+/// <param name="classesRoot">Where the classes of 32-bit programs are, below the key of the user.</param>
 public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Software\Classes\Wow6432Node\CLSID")
 {
-    private static readonly (string Clsid, string Name)[] Classes =
+    private const string Server = "InprocServer32";
+
+    private sealed record Classes(string File, IReadOnlyList<(string Clsid, string Name)> All);
+
+    private readonly Classes _sound = new(Path.Combine(paths.RegisteredDir, "dsound.dll"),
     [
         ("{3901CC3F-84B5-4FA4-BA35-AA8172B8A09B}", "DirectSound 8 (redirected to reAL)"),
         ("{47D4D946-62E8-11CF-93BC-444553540000}", "DirectSound (redirected to reAL)"),
-    ];
+    ]);
 
-    private string Dsound => Path.Combine(paths.RegisteredDir, "dsound.dll");
-    private string ReDm => Path.Combine(paths.RegisteredDir, "reDM.dll");
+    // (those that reAL's DllRegisterServer names)
+    private readonly Classes _music = new(Path.Combine(paths.RegisteredDir, "reDM.dll"),
+    [
+        ("{636B9F10-0C7D-11D1-95B2-0020AFDC7421}", "DirectMusic (reDM)"),
+        ("{D2AC2892-B39B-11D1-8704-00600893B1BD}", "DirectMusicLoader (reDM)"),
+        ("{D2AC2881-B39B-11D1-8704-00600893B1BD}", "DirectMusicPerformance (reDM)"),
+        ("{D2AC2882-B39B-11D1-8704-00600893B1BD}", "DirectMusicSegment (reDM)"),
+        ("{D2AC2884-B39B-11D1-8704-00600893B1BD}", "DirectMusicGraph (reDM)"),
+        ("{D2AC288A-B39B-11D1-8704-00600893B1BD}", "DirectMusicStyle (reDM)"),
+        ("{D2AC288F-B39B-11D1-8704-00600893B1BD}", "DirectMusicChordMap (reDM)"),
+        ("{D2AC2890-B39B-11D1-8704-00600893B1BD}", "DirectMusicComposer (reDM)"),
+        ("{79BA9E00-B6EE-11D1-86BE-00C04FBF8FEF}", "DirectMusicBand (reDM)"),
+        ("{810B5013-E88D-11D2-8BC1-00600893B1B6}", "DirectMusicScript (reDM)"),
+        ("{8A667154-F9CB-11D2-AD8A-0060B0575ABC}", "DirectSoundWave (reDM)"),
+    ]);
 
-    public bool ComRedirected => Classes.All(c => IsReal(Target(c.Clsid)));
-    public bool ReDmRegistered => File.Exists(ReDm);
+    public bool ComRedirected => IsOn(_sound);
+    public bool ReDmRegistered => IsOn(_music);
+
+    /// <summary>Whether something leads to the copy made here, whether that is still there or not.</summary>
+    public bool IsRedirectedHere => LeadsHere(_sound);
+    public bool IsReDmHere => LeadsHere(_music);
 
     public void SetComRedirect(bool on, string realDsound)
     {
-        foreach (var (clsid, _) in Classes)
-        {
-            // somebody else's redirect is theirs
-            if (Target(clsid) is { } now && File.Exists(now) && !IsReal(now))
-                throw new UserException(Texts.F("DirectSound over COM is already redirected to {0}. That redirection does not come from reAL and stays as it is.", now));
-        }
-        if (on) CopyTo(realDsound, Dsound);
-        foreach (var (clsid, name) in Classes)
-        {
-            var key = $@"{classesRoot}\{clsid}";
-            if (!on)
-            {
-                Registry.CurrentUser.DeleteSubKeyTree(key, false);
-                continue;
-            }
-            using var k = Registry.CurrentUser.CreateSubKey(key);
-            k.SetValue(null, name);
-            using var s = k.CreateSubKey("InprocServer32");
-            s.SetValue(null, Dsound);
-            s.SetValue("ThreadingModel", "Both");
-        }
-        if (!on) ErrorLog.TryDelete(Dsound);
+        if (Foreign(_sound) is { } theirs) throw new UserException(Texts.F("DirectSound over COM is already redirected to {0}. That redirection does not come from reAL and stays as it is.", theirs));
+        Set(_sound, on, realDsound);
     }
 
     public void SetReDm(bool on, string realDsound)
     {
-        if (on) CopyTo(realDsound, ReDm);
-        else if (!File.Exists(ReDm)) return;
-        try
-        {
-            var regsvr = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "regsvr32.exe");
-            using var p = Process.Start(new ProcessStartInfo(regsvr)
-            {
-                UseShellExecute = true, Verb = "runas", Arguments = $"/s {(on ? "" : "/u ")}\"{ReDm}\"",
-            })!;
-            p.WaitForExit();
-            if (p.ExitCode != 0)
-            {
-                if (on) ErrorLog.TryDelete(ReDm);
-                throw new UserException(Texts.F("regsvr32 reports error {0}.", p.ExitCode));
-            }
-        }
-        catch (Win32Exception e) when (e.NativeErrorCode == Elevation.Declined)
-        {
-            if (on) ErrorLog.TryDelete(ReDm);
-            throw new UserException(Texts.T("This is not possible without administrator rights. Nothing was changed."), e);
-        }
-        if (!on) ErrorLog.TryDelete(ReDm);
+        if (Foreign(_music) is { } theirs) throw new UserException(Texts.F("DirectMusic is already redirected to {0}. That redirection does not come from reAL and stays as it is.", theirs));
+        Set(_music, on, realDsound);
     }
 
-    /// <summary>Brings the registered copies up to a new version; the registrations themselves stay as they are.</summary>
-    public void Refresh(string realDsound)
+    private void Set(Classes c, bool on, string realDsound)
     {
-        foreach (var file in new[] { Dsound, ReDm })
-            if (File.Exists(file)) CopyTo(realDsound, file);
+        if (!on)
+        {
+            Remove(c, c.All);
+            return;
+        }
+        Directory.CreateDirectory(paths.RegisteredDir);
+        try { File.Copy(realDsound, c.File, true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new UserException(Texts.F("{0} is in use. Please quit running games.", Path.GetFileName(c.File)), e); }
+        foreach (var (clsid, name) in c.All)
+        {
+            using var k = Registry.CurrentUser.CreateSubKey($@"{classesRoot}\{clsid}");
+            k.SetValue(null, name);
+            using var s = k.CreateSubKey(Server);
+            s.SetValue(null, c.File);
+            s.SetValue("ThreadingModel", "Both");
+            // (reDM hands every game that has it turned off on to this one, or to the one in Windows' folder)
+            if (c == _music && OfTheMachine(clsid) is { } before && File.Exists(before) && !IsReal(before)) s.SetValue("reAL.previous", before);
+        }
     }
-
-    /// <summary>Whether DirectSound over COM leads to the copy made here, whether that is still there or not.</summary>
-    public bool IsRedirectedHere => Classes.Any(c => LeadsHere(c.Clsid));
-
-    private bool LeadsHere(string clsid) => Dsound.Equals(Target(clsid), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Takes the redirection back if its file is gone: programs that open DirectSound this way would find none at all.
-    /// True if there was something to take back.
+    /// Brings the copies up to the reAL that is kept here; the registrations stay as they are. A copy that a running game
+    /// uses stays for now: this is done again at the next start.
     /// </summary>
-    public bool RemoveDeadRedirect()
+    public void Refresh(string realDsound)
     {
-        if (!IsRedirectedHere || File.Exists(Dsound)) return false;
-        RemoveRedirect();
-        return true;
+        foreach (var c in new[] { _sound, _music }.Where(c => File.Exists(c.File)))
+            try
+            {
+                if (!File.ReadAllBytes(realDsound).AsSpan().SequenceEqual(FileMarks.ReadAll(c.File))) File.Copy(realDsound, c.File, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Updating " + c.File); }
     }
 
-    /// <summary>Takes back only what leads here; somebody else's redirection stays.</summary>
-    private void RemoveRedirect()
+    /// <summary>
+    /// Takes back what leads to a file that is gone: programs that ask for DirectSound or DirectMusic this way would find
+    /// none at all. Says which of the two there was to take back.
+    /// </summary>
+    public (bool Sound, bool Music) RemoveDead()
     {
-        foreach (var (clsid, _) in Classes.Where(c => LeadsHere(c.Clsid))) Registry.CurrentUser.DeleteSubKeyTree($@"{classesRoot}\{clsid}", false);
-        ErrorLog.TryDelete(Dsound);
+        return (IsDead(_sound), IsDead(_music));
+
+        bool IsDead(Classes c)
+        {
+            if (!LeadsHere(c) || File.Exists(c.File)) return false;
+            RemoveOurs(c);
+            return true;
+        }
     }
 
-    /// <summary>Takes back both registrations.</summary>
+    /// <summary>Takes back both registrations. Only what leads here: somebody else's stays.</summary>
     public void RemoveAll()
     {
-        if (IsRedirectedHere) RemoveRedirect();
-        SetReDm(false, "");
+        RemoveOurs(_sound);
+        RemoveOurs(_music);
     }
+
+    private void RemoveOurs(Classes c) => Remove(c, c.All.Where(x => IsOurs(c, x.Clsid)));
+
+    private void Remove(Classes c, IEnumerable<(string Clsid, string Name)> which)
+    {
+        foreach (var (clsid, _) in which.ToList()) Registry.CurrentUser.DeleteSubKeyTree($@"{classesRoot}\{clsid}", false);
+        if (File.Exists(c.File)) ErrorLog.TryDelete(c.File);
+    }
+
+    // (all of them lead to one file as a rule: that is read once)
+    private List<string?> Targets(Classes c) => [.. c.All.Select(x => Target(x.Clsid)).Distinct(StringComparer.OrdinalIgnoreCase)];
+    private bool IsOn(Classes c) => Targets(c).All(IsReal);
+    private bool LeadsHere(Classes c) => c.All.Any(x => IsOurs(c, x.Clsid));
+    private bool IsOurs(Classes c, string clsid) => c.File.Equals(Target(clsid), StringComparison.OrdinalIgnoreCase);
+    private string? Foreign(Classes c) => Targets(c).Find(f => File.Exists(f) && !IsReal(f));
 
     private string? Target(string clsid)
     {
-        using var k = Registry.CurrentUser.OpenSubKey($@"{classesRoot}\{clsid}\InprocServer32");
+        using var k = Registry.CurrentUser.OpenSubKey($@"{classesRoot}\{clsid}\{Server}");
+        return k?.GetValue(null) as string;
+    }
+
+    private static string? OfTheMachine(string clsid)
+    {
+        using var k = Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Classes\Wow6432Node\CLSID\{clsid}\{Server}");
         return k?.GetValue(null) as string;
     }
 
     private static bool IsReal(string? file) => file is not null && FileMarks.RealVersion(file) is not null;
-
-    private static void CopyTo(string from, string to)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-        try { File.Copy(from, to, true); }
-        catch (IOException e) { throw new UserException(Texts.F("{0} is in use. Please quit running games.", Path.GetFileName(to)), e); }
-    }
 }

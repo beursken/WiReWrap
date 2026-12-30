@@ -282,8 +282,8 @@ public static class Installer
         if (!changed) return;
         if (File.Exists(path)) Unlock(path);
         var data = ini.ToBytes();
-        if (IniFile.Ansi.GetString(data).Trim() is "" or "[Import]") File.Delete(path);
-        else File.WriteAllBytes(path, data);
+        if (IniFile.Ansi.GetString(data).Trim() is "" or "[Import]") Patience.Delete(path);
+        else Patience.Try(() => File.WriteAllBytes(path, data));
     }
 
     /// <summary>Marks the program file as wanted, or brings it back to what it was.</summary>
@@ -330,9 +330,12 @@ public static class Installer
         var to = after.Length;
         while (to > from && before[to - 1] == after[to - 1]) to--;
         Unlock(path);
-        using var s = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
-        s.Position = from;
-        s.Write(after, from, to - from);
+        Patience.Try(() =>
+        {
+            using var s = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
+            s.Position = from;
+            s.Write(after, from, to - from);
+        });
     }
 
     private static void Put(Slot s)
@@ -351,16 +354,16 @@ public static class Installer
                 {
                     older = KeepOlder(s);
                     setAside = !File.Exists(backup);
-                    if (setAside) File.Move(s.Path, backup);
+                    if (setAside) Patience.Move(s.Path, backup);
                 }
             }
-            File.Move(temp, s.Path, true);
+            Patience.Move(temp, s.Path, true);
         }
         catch
         {
-            File.Delete(temp);
-            if (setAside && !File.Exists(s.Path)) File.Move(backup, s.Path);
-            if (older is not null && !File.Exists(backup)) File.Move(older, backup);
+            Patience.Delete(temp);
+            if (setAside && !File.Exists(s.Path)) Patience.Move(backup, s.Path);
+            if (older is not null && !File.Exists(backup)) Patience.Move(older, backup);
             throw;
         }
     }
@@ -376,7 +379,7 @@ public static class Installer
         var n = 1;
         while (File.Exists($"{backup}-{n}")) n++;
         var older = $"{backup}-{n}";
-        File.Move(backup, older);
+        Patience.Move(backup, older);
         return older;
     }
 
@@ -386,15 +389,15 @@ public static class Installer
         if (File.Exists(s.Path) && s.IsOurs(s.Path))
         {
             Unlock(s.Path);
-            File.Delete(s.Path);
+            Patience.Delete(s.Path);
         }
         else if (File.Exists(s.Path) && s.WasPut)
         {
             // (a repair of the game has brought back the very same file)
-            if (SameFile(s.Path, backup)) File.Delete(backup);
+            if (SameFile(s.Path, backup)) Patience.Delete(backup);
             else KeepOlder(s);
         }
-        if (File.Exists(backup) && !File.Exists(s.Path)) File.Move(backup, s.Path);
+        if (File.Exists(backup) && !File.Exists(s.Path)) Patience.Move(backup, s.Path);
     }
 
     /// <summary>What WiReWrap has put into the folder; empty where there is no such file, null where it cannot be read.</summary>
@@ -412,7 +415,7 @@ public static class Installer
     private static void WriteManifest(string dir, Dictionary<string, Entry> m)
     {
         var file = Path.Combine(dir, ManifestName);
-        if (m.Count == 0) File.Delete(file);
+        if (m.Count == 0) Patience.Delete(file);
         else WriteWhole(file, JsonSerializer.Serialize(m, Json));
     }
 
@@ -430,7 +433,7 @@ public static class Installer
                 // (else the new name may reach the disk before what is in the file)
                 s.Flush(true);
             }
-            File.Move(temp, file, true);
+            Patience.Move(temp, file, true);
         }
         catch
         {

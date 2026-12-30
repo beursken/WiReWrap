@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using WiReWrap.Core;
 
 namespace WiReWrap.ViewModels;
 
@@ -26,7 +27,6 @@ public sealed class Job(MainViewModel main) : ObservableObject
     // ---------------------------------------------------------------- cancelling
 
     private CancellationTokenSource? _stop;
-    private Job? _followed;
     /// <summary>Set when the user no longer wants the work.</summary>
     public CancellationToken Stop => _stop?.Token ?? CancellationToken.None;
 
@@ -40,7 +40,6 @@ public sealed class Job(MainViewModel main) : ObservableObject
         if (!CanCancel) return;
         CanCancel = false;
         _stop?.Cancel();
-        _followed?.Cancel();
     }
 
     /// <summary>For work on another thread. Reports that arrive after the end are dropped.</summary>
@@ -93,19 +92,43 @@ public sealed class Job(MainViewModel main) : ObservableObject
     /// <summary>The user has said no or has cancelled.</summary>
     public static bool IsUsersWish(Exception e) => e is DeclinedException or OperationCanceledException;
 
-    /// <summary>Shows another job's text and progress here until the task, which is part of it, is done.</summary>
+    /// <summary>How many want this work. It is only cancelled for all when the last of them no longer does.</summary>
+    private int _wantedBy;
+
+    /// <summary>Counts whoever has asked for the work here, and not through another job.</summary>
+    public async Task WantAsync(Task task)
+    {
+        _wantedBy++;
+        try { await task; }
+        finally { _wantedBy--; }
+    }
+
+    /// <summary>
+    /// Shows another job's text and progress here until the task, which is part of it, is done. Cancelled here, the other
+    /// goes on as long as somebody else wants it.
+    /// </summary>
     public async Task FollowAsync(Job other, Task task)
     {
         var (text, canCancel) = (Text, CanCancel);
         void Copy(object? s, EventArgs e) => (Text, Progress, CanCancel) = (other.Text, other.Progress, other.CanCancel && !Stop.IsCancellationRequested);
         other.PropertyChanged += Copy;
-        _followed = other;
+        other._wantedBy++;
         Copy(null, EventArgs.Empty);
-        try { await task; }
+        try
+        {
+            try { await task.WaitAsync(Stop); }
+            catch (OperationCanceledException) when (Stop.IsCancellationRequested && !task.IsCompleted)
+            {
+                if (other._wantedBy > 1) throw;
+                other.Cancel();
+                await task;
+            }
+            catch (OperationCanceledException) when (!Stop.IsCancellationRequested) { throw new UserException(Texts.T("The download was cancelled elsewhere. Please try again.")); }
+        }
         finally
         {
             other.PropertyChanged -= Copy;
-            _followed = null;
+            other._wantedBy--;
             (Text, Progress, CanCancel) = (text, 0, canCancel && !Stop.IsCancellationRequested);
         }
     }

@@ -375,7 +375,7 @@ public sealed class GamesViewModel : ObservableObject
         }, canCancel: true)) return;
         Update();
         // (one game alone is asked about this at once)
-        var lacking = games.Select(g => g.Game).Where(g => g.LacksReDm && !hadReal.Contains(g)).ToList();
+        var lacking = games.Select(g => g.Game).Where(g => g.CanTurnReDmOn && !hadReal.Contains(g)).ToList();
         var hint = lacking.Count > 0 ? "\n" + Texts.F("In these games reAL most likely has no effect until you choose “Turn on reDM” there: {0}.", string.Join(", ", lacking.Select(g => g.Label))) : "";
         if (failed.Count > 0) _main.Tell(Texts.F("Done: {0}. Failed: {1}.", ok, failed.Count) + "\n" + string.Join("\n", failed) + hint, true);
         else _main.Tell(done(ok) + hint);

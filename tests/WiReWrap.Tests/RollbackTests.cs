@@ -67,6 +67,24 @@ public class RollbackTests
     }
 
     [Fact]
+    public async Task AFileThatIsTakenForAMomentIsWaitedFor()
+    {
+        using var t = new TempDir();
+        var (_, full, _, _) = Game(t);
+        Elevation.Install(full);
+        // (as a virus scanner does)
+        var scanner = new FileStream(t[@"g\WiReWrap.json"], FileMode.Open, FileAccess.Read, FileShare.Read);
+        var end = Task.Run(async () =>
+        {
+            await Task.Delay(40);
+            await scanner.DisposeAsync();
+        });
+        Elevation.Install(full with { Marks = 0 });
+        await end;
+        Assert.Equal(Engines.None, Installer.GetState(full.Exe).Engines & Engines.Marks);
+    }
+
+    [Fact]
     public void WhatWasSetAsideEarlierSurvivesAFailure()
     {
         using var t = new TempDir();

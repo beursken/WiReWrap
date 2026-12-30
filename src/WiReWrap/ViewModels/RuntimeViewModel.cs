@@ -52,7 +52,7 @@ public sealed class RuntimeViewModel : ObservableObject
     {
         // (what is there is brought up to date only if nothing is missing)
         var missing = Both.Where(b => !VcRuntime.IsInstalled(b)).ToList();
-        try { await FetchAsync(missing.Count > 0 ? missing : Both); }
+        try { await Job.WantAsync(FetchAsync(missing.Count > 0 ? missing : Both)); }
         catch (Exception e) when (Job.IsUsersWish(e)) { }
         catch (Exception e) { _main.Fail(e, JobText); }
     }

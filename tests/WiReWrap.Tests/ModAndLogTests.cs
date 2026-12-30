@@ -34,7 +34,7 @@ public class ModTests
     }
 
     /// <summary>With a section for them, behind more than is read of other files.</summary>
-    private static void AddResources(string exe, string text)
+    internal static void AddResources(string exe, string text)
     {
         var b = File.ReadAllBytes(exe);
         void Put(int at, int value) => BitConverter.TryWriteBytes(b.AsSpan(at), value);

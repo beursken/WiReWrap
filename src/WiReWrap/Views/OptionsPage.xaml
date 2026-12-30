@@ -124,8 +124,8 @@
                             <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'Rarely needed. These two switches take effect at once and not just for one game.'}" />
                             <CheckBox IsChecked="{Binding ComRedirect, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Redirect DirectSound over COM to reAL'}" />
                             <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that ignore the dsound.dll in their folder, such as Hot Wheels: Beat That! Applies to all 32-bit programs of this user that open DirectSound this way.'}" />
-                            <CheckBox IsChecked="{Binding ReDmServer, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Register reDM as DirectMusic'}" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that open DirectMusic before DirectSound. Needs administrator rights; only affects games for which reDM is turned on above.'}" />
+                            <CheckBox IsChecked="{Binding ReDmServer, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Redirect DirectMusic to reDM'}" />
+                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that open DirectMusic before DirectSound. Only affects games for which reDM is turned on above, and only those that Windows starts without administrator rights.'}" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">

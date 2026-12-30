@@ -22,7 +22,7 @@ First version.
 - Downloads a project, in its current version, only once it is set up for a game; nothing is bundled
 - Uses packages or unpacked folders of the projects that you already have, after comparing them with the project's checksums
 - Update check once a day for the projects in use and for WiReWrap itself, which can replace and restart itself
-- Changes a game as a whole or not at all: if a file is in the way, all that was done so far is taken back, the EAX switch and the settings files included, and what was ticked stays
+- Changes a game as a whole or not at all: if a file is in the way, all that was done so far is taken back, the EAX switch and the settings files included, and what was ticked stays; a file that a virus scanner holds for a moment is waited for
 - Notices when an update or a repair of a game, or a virus scanner, has replaced or removed its files, and offers to set the game up again
 - Offers to undo the last change if a game ends right after its start
 - Report for bug reports, without folders, user name or computer name
@@ -53,7 +53,7 @@ First version.
 - Waits until the next day with its own update check when GitHub takes no more requests from your internet connection
 - Runs a 32-bit game on one processor core by a mark in its program file, without a wrapper
 - Works together with mods: behind Ultimate ASI Loader, and Xidi loads the DirectInput DLL it replaces
-- Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`); without either, offers to turn on reDM, without which reAL is not loaded there
+- Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`); without either, offers to turn on reDM, without which reAL is not loaded there; it is registered for the user alone and needs no administrator rights
 - Runs once at a time; keeps only the newest version of each project
 - Explains errors in plain words and notes them in a file of its own, which goes into the report
 - The window comes back where it was; Ctrl+F leads to the filter, F5 searches for games or updates again
