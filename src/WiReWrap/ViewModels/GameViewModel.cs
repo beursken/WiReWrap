@@ -114,7 +114,7 @@ public sealed class GameViewModel : ObservableObject
                 var log = engines.HasFlag(Engines.Real) ? SoundLog.RealFile(paths, exe) : null;
                 if (engines.HasFlag(Engines.Real)) lines.Add(Describe(ComponentKind.Real, log, started, "reAL", () =>
                     lacks ? WhyNoLog.MusicFirst : !SoundLog.HasRealLog(paths, exe) && AdminStart.IsNeeded(exe) ? WhyNoLog.Admin : WhyNoLog.Unknown));
-                if (engines.HasFlag(Engines.Real) && SoundLog.LacksInstruments(paths, exe)) lines.Add(new CheckLine(Texts.T("reDM: reAL could not load some instruments, so they are missing in the music."), IsWarning: true));
+                if (engines.HasFlag(Engines.Real) && HasReDm(exe) && SoundLog.LacksInstruments(paths, exe)) lines.Add(new CheckLine(Texts.T("reDM: reAL could not load some instruments, so they are missing in the music."), IsWarning: true));
                 // (DSOAL plays through an OpenAL Soft of its own, and the log does not say which of the two has written it)
                 var openAl = new[] { ComponentKind.Dsoal, ComponentKind.OpenAlSoft }.Where(k => engines.HasFlag(k == ComponentKind.Dsoal ? Engines.Dsoal : Engines.OpenAlSoft)).Select(ComponentStore.NameOf).ToList();
                 if (openAl.Count > 0) lines.Add(Describe(ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe), started, string.Join(" / ", openAl), () =>
@@ -568,8 +568,9 @@ public sealed class GameViewModel : ObservableObject
         : Texts.T("reAL most likely stays without effect here: this game opens DirectMusic first, and Windows then loads its own DirectSound. With reDM, reAL plays the music too and is loaded in time.") + MissingInstruments;
     public ICommand TurnReDmOn { get; }
 
-    private bool NeedsReDm(string exe, bool isAdminGame) => Gothic.OpensMusicFirst(exe)
-        && !(!isAdminGame && _main.Real.HasReDmServer && RealOptions.ValueFor(RealOptions.ReDm, _main.Paths, exe) is { } on && Option.IsTrue(on));
+    private bool NeedsReDm(string exe, bool isAdminGame) => Gothic.OpensMusicFirst(exe) && (isAdminGame || !HasReDm(exe));
+    private bool HasReDm(string exe) => _main.Real.HasReDmServer && IsReDmOn(exe);
+    private bool IsReDmOn(string exe) => RealOptions.ValueFor(RealOptions.ReDm, _main.Paths, exe) is { } on && Option.IsTrue(on);
 
     private async Task TurnReDmOnAsync()
     {
@@ -591,7 +592,7 @@ public sealed class GameViewModel : ObservableObject
         if (ok) _main.Tell(Texts.F("reDM is turned on for {0}. Choose “Creative EAX 2” as the sound provider in the game.", Title));
     }
 
-    private bool UsesReDm => State.Engines.HasFlag(Engines.Real) && RealOptions.ValueFor(RealOptions.ReDm, _main.Paths, Exe) is { } on && Option.IsTrue(on);
+    private bool UsesReDm => State.Engines.HasFlag(Engines.Real) && IsReDmOn(Exe);
 
     /// <summary>After the last game with reDM: Windows would go on loading it for every program that plays music through DirectMusic.</summary>
     private async Task OfferReDmOffAsync()

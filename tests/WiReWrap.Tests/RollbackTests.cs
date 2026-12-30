@@ -67,20 +67,31 @@ public class RollbackTests
     }
 
     [Fact]
-    public async Task AFileThatIsTakenForAMomentIsWaitedFor()
+    public void AFileThatIsTakenForAMomentIsWaitedFor()
     {
         using var t = new TempDir();
         var (_, full, _, _) = Game(t);
         Elevation.Install(full);
-        // (as a virus scanner does)
-        var scanner = new FileStream(t[@"g\WiReWrap.json"], FileMode.Open, FileAccess.Read, FileShare.Read);
-        var end = Task.Run(async () =>
+        for (var tries = 1; ; tries++)
         {
-            await Task.Delay(40);
-            await scanner.DisposeAsync();
-        });
-        Elevation.Install(full with { Marks = 0 });
-        await end;
+            // (as a virus scanner does; a thread of its own, since those of the pool may all be busy with other tests)
+            var scanner = new FileStream(t[@"g\WiReWrap.json"], FileMode.Open, FileAccess.Read, FileShare.Read);
+            var held = System.Diagnostics.Stopwatch.StartNew();
+            var end = new Thread(() =>
+            {
+                Thread.Sleep(40);
+                scanner.Dispose();
+                held.Stop();
+            });
+            end.Start();
+            Exception? trouble = null;
+            try { Elevation.Install(full with { Marks = 0 }); }
+            catch (Exception e) { trouble = e; }
+            end.Join();
+            if (trouble is null) break;
+            // (on a busy computer it can take longer than anybody waits: that says nothing)
+            Assert.True(held.ElapsedMilliseconds > 100 && tries < 10, $"{held.ElapsedMilliseconds} ms: {trouble}");
+        }
         Assert.Equal(Engines.None, Installer.GetState(full.Exe).Engines & Engines.Marks);
     }
 

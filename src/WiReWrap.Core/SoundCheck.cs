@@ -116,13 +116,13 @@ public static partial class SoundLog
     public static bool LacksInstruments(AppPaths paths, string exe) => MusicOf(paths, exe)?.Contains("synth refused a wave download") == true;
 
     /// <summary>
-    /// Whether a log shows that reAL is loaded as the game is set up now, without reDM: it was written since the last
-    /// start, or in an earlier run without reDM. One with it says nothing about that.
+    /// Whether a log shows that reAL is loaded as the game is set up now, without reDM. A run with it says nothing about
+    /// that, and nor does one before the last start.
     /// </summary>
     public static bool ShowsRealAlone(string? file, DateTime? started)
     {
         if (file is null) return false;
-        try { return started is { } s ? File.GetLastWriteTime(file) >= s : !WithReDm().IsMatch(LastRun(Encoding.Latin1.GetString(Beginning(file)))); }
+        try { return !(File.GetLastWriteTime(file) < started) && !WithReDm().IsMatch(LastRun(Encoding.Latin1.GetString(Beginning(file)))); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 

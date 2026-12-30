@@ -151,6 +151,19 @@ public class SoundLogTests
         Assert.Equal(t[@"two\mine.log"], SoundLog.RealFile(paths, two));
     }
 
+    [Theory]
+    [InlineData(0, null, true)]
+    [InlineData(1, null, false)]
+    [InlineData(0, -1, true)]
+    [InlineData(1, -1, false)]
+    [InlineData(0, 1, false)]
+    public void ARunWithReDmDoesNotShowThatRealIsLoadedAlone(int redm, int? startedAfter, bool expected)
+    {
+        using var t = new TempDir();
+        File.WriteAllText(t["reAL.log"], Loaded + $"[ 1 1]   redm={redm} (set by x)\n");
+        Assert.Equal(expected, SoundLog.ShowsRealAlone(t["reAL.log"], startedAfter is { } h ? DateTime.Now.AddHours(h) : null));
+    }
+
     [Fact]
     public void AReportShowsTheLastRun()
     {

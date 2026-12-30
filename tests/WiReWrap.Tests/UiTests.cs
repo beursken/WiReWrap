@@ -946,6 +946,14 @@ public class UiTests(Ui ui)
         while (main.Registered.IsReDmHere) await Task.Delay(10);
         Assert.Equal("Turn off reDM for Windows too?", asked[^1]);
         Assert.Empty(main.Real.ForAllOfWindows);
+
+        // set up anew, the logs of the run with reDM prove nothing
+        File.WriteAllText(t[@"g\System\reAL.log"], $"[1 1] reAL 3.3.1 (x) loaded into {exe}\n[1 1]   redm=1 (set by x)\n");
+        main.Ask = q => q.Title != "Turn on reDM?";
+        game.UseReal = true;
+        await DoAsync(game, game.Apply);
+        Assert.True(game.CanTurnReDmOn);
+        Assert.DoesNotContain(game.Checks, c => c.Text.StartsWith("reDM:"));
     });
 
     [Fact]
