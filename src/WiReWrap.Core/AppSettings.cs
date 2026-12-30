@@ -34,7 +34,7 @@ public sealed class AppSettings
     /// <summary>Of those, what the last change to a game took back, so that it can be undone.</summary>
     public IReadOnlyList<AppliedFix> TakenBack { get; set; } = [];
 
-    /// <summary>What the user has written down for games, by the key of the title.</summary>
+    /// <summary>What the user has written down for games, by the key of the title, or by the program file where the game is in no list.</summary>
     public Dictionary<string, OwnGame> Own { get; set; } = [];
 
     /// <summary>Program files of games, with what was set up before the last change.</summary>

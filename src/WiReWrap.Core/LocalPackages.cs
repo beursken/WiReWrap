@@ -36,24 +36,27 @@ public sealed partial class ComponentStore
 
     /// <summary>
     /// Finds the projects in a package, or in a folder that holds packages or unpacked files. They are told by what is
-    /// in them, so names do not matter. An addition is known by its checksum and is kept at once.
+    /// in them, so names do not matter. An addition is known by its checksum and is kept at once. A package in a folder
+    /// that cannot be opened does not keep the others from being taken.
     /// </summary>
-    public async Task<(IReadOnlyList<LocalPackage> Packages, IReadOnlyList<ExtraKind> Extras)> OpenAsync(string path, CancellationToken stop = default)
+    public async Task<(IReadOnlyList<LocalPackage> Packages, IReadOnlyList<ExtraKind> Extras, IReadOnlyList<Exception> Failed)> OpenAsync(string path, CancellationToken stop = default)
     {
-        var (packages, extras) = (new List<LocalPackage>(), new List<ExtraKind>());
+        var (packages, extras, failed) = (new List<LocalPackage>(), new List<ExtraKind>(), new List<Exception>());
         try
         {
             if (!Directory.Exists(path)) await OpenFileAsync(path);
             else
             {
-                foreach (var file in Directory.EnumerateFiles(path).Where(f => IsPackage(f) && IsKnown(Path.GetFileName(f)))) await OpenFileAsync(file);
+                foreach (var file in Directory.EnumerateFiles(path).Where(f => IsPackage(f) && IsKnown(Path.GetFileName(f))))
+                    try { await OpenFileAsync(file); }
+                    catch (Exception e) when (e is UserException or IOException or UnauthorizedAccessException) { failed.Add(e); }
                 // (not the whole disk: the unpacked files lie where the user points to, or a little below)
                 var files = Directory.EnumerateFiles(path, "*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 6 })
                     .Select(f => { stop.ThrowIfCancellationRequested(); return Path.GetRelativePath(path, f).Replace('\\', '/'); }).ToList();
                 foreach (var (kind, top, found) in Find(files))
                     Add(kind, Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(path, top))), null, temp => CopyAll(found, temp, (from, to) => Guard(Path.GetFileName(to), () => File.Copy(Path.Combine(path, from), to))));
             }
-            return (packages, extras);
+            return (packages, extras, failed);
         }
         catch
         {

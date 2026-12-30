@@ -7,6 +7,16 @@ namespace WiReWrap.Tests;
 
 public class GameFixTests
 {
+    [Fact]
+    public void AGameMayLieDirectlyOnADrive()
+    {
+        var folders = new GameFolders(@"D:\", "", "");
+        Assert.Equal((@"{exe}\game.ini", null), (folders.PlaceOf(@"D:\game.ini"), folders.PlaceOf(@"D:\Other\game.ini")));
+        Assert.Equal(@"D:\game.ini", folders.Expand(@"{exe}\game.ini"));
+        Assert.True(new FixEdit(FixStyle.Ini, @"D:\game.ini", null, "a", "1").IsAllowedFor(@"D:\game.exe"));
+        Assert.False(new FixEdit(FixStyle.Ini, @"D:\Other\game.ini", null, "a", "1").IsAllowedFor(@"D:\game.exe"));
+    }
+
     private static GameFix Ini(string? section, string key, string value, string place = @"{exe}\game.ini") => new(FixStyle.Ini, place, section, key, value);
 
     private static string Set(string text, FixStyle style, string? section, string key, string? value, bool utf16 = false)

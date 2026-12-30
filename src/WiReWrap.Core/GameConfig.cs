@@ -34,12 +34,14 @@ public sealed record GameFolders(string Exe, string Roaming, string PublicDocume
         return Holds(file) ? @"{exe}\" + Path.GetRelativePath(Exe, file) : null;
     }
 
-    private static readonly HashSet<string> Shared = new(["Program Files", "Program Files (x86)", "common", "Games", "Users"], StringComparer.OrdinalIgnoreCase);
+    /// <summary>Names of folders that hold many games or programs.</summary>
+    internal static readonly HashSet<string> Shared = new(["Program Files", "Program Files (x86)", "Programme", "common", "Games", "GOG Games", "Spiele", "Users"], StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Whether the file belongs to the game: it is in the program's folder or, for programs in System or Bin\Win32, up to two above.</summary>
+    /// <summary>Whether the file belongs to the game: it is in the program's folder or, for programs in System or Bin\Win32, up to two above. Of a drive, only what lies beside the program.</summary>
     internal bool Holds(string file)
     {
         var dir = new DirectoryInfo(Exe);
+        if (dir.Parent is null) return dir.FullName.Equals(Path.GetDirectoryName(file), StringComparison.OrdinalIgnoreCase);
         for (var up = 0; up <= 2 && dir is { Parent: not null } && (up == 0 || !Shared.Contains(dir.Name)); up++, dir = dir.Parent)
             if (file.StartsWith(dir.FullName + "\\", StringComparison.OrdinalIgnoreCase)) return true;
         return false;

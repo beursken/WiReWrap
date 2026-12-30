@@ -61,12 +61,36 @@ public sealed partial class GameScanner(GameDatabase database)
     internal FoundGame? Resolve(Candidate c)
     {
         var info = Info(c);
-        if (info is null || !Directory.Exists(c.Folder)) return null;
+        if (info is null || !Directory.Exists(c.Folder) || IsShared(c.Folder)) return null;
         var exes = GameAnalyzer.FindExecutables(c.Folder, info.Name, c.Exe);
         if (exes.Count == 0) return null;
         // a folder's name alone is weak: with a 64-bit program in it, it is a later game of the same name
         if (c.Source is PlainFolder or OwnFolder && info.Api != "openal" && PeFile.Read(exes[0]).Bits == Bits.X64) return null;
         return new FoundGame(info.Name, Clean(c.Folder), exes[0], exes, c.Source, info);
+    }
+
+    private static readonly HashSet<string> SharedFolders = new(new[]
+    {
+        Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.CommonDocuments,
+        Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.CommonApplicationData,
+        Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86,
+    }.Select(f => Clean(Environment.GetFolderPath(f))), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the folder belongs to many programs, or to Windows. Some old setups give one of these as the place of their
+    /// game, and any program in it would then pass for the game.
+    /// </summary>
+    internal static bool IsShared(string folder) => Clean(folder) is var f && (Path.GetDirectoryName(f) is null || SharedFolders.Contains(f) || GameFolders.Shared.Contains(Path.GetFileName(f))
+        || IsIn(f, Environment.GetFolderPath(Environment.SpecialFolder.Windows)));
+
+    /// <summary>What a game that is in no list is called: by its program, or by its folder where many programs have that name.</summary>
+    private static string TitleOf(string exe)
+    {
+        var name = Path.GetFileNameWithoutExtension(exe);
+        if (!CommonProgram().IsMatch(name)) return name;
+        var dir = Path.GetDirectoryName(exe);
+        while (dir is not null && CommonFolder().IsMatch(Path.GetFileName(dir))) dir = Path.GetDirectoryName(dir);
+        return dir is null || IsShared(dir) ? name : Path.GetFileName(dir);
     }
 
     /// <summary>A game the user points at.</summary>
@@ -79,7 +103,7 @@ public sealed partial class GameScanner(GameDatabase database)
         var at = dir;
         for (var i = 0; i < 3 && info is null && at is not null; i++, at = Path.GetDirectoryName(at)) info = database.Match(Path.GetFileName(at));
         info ??= database.Match(Path.GetFileNameWithoutExtension(exe));
-        return new FoundGame(title ?? info?.Name ?? Path.GetFileNameWithoutExtension(exe), dir, exe, [exe], ByHand, info);
+        return new FoundGame(title ?? info?.Name ?? TitleOf(exe), dir, exe, [exe], ByHand, info);
     }
 
     // ---------------------------------------------------------------- the stores
@@ -295,6 +319,10 @@ public sealed partial class GameScanner(GameDatabase database)
         return k?.GetValue(value) as string;
     }
 
+    [GeneratedRegex(@"^(game|launch(er)?|start(er)?|main|play|run|client|app(lication)?|program|engine)[ _-]?(32|64|x86|x64)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex CommonProgram();
+    [GeneratedRegex(@"^(bin(aries)?|system|win|x|release|retail|exe|program|game)[ _-]?(32|64|86)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex CommonFolder();
     [GeneratedRegex("\"path\"\\s+\"([^\"]+)\"")]
     private static partial Regex VdfPath();
     [GeneratedRegex("\"name\"\\s+\"([^\"]*)\"")]

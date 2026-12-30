@@ -121,6 +121,26 @@ public class AnalyzerTests
         Assert.Equal(t[@"Deus Ex\System\DeusEx.exe"], g?.Exe);
         Assert.Null(new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate("Something", t["Something"], "Test")));
     }
+
+    [Fact]
+    public void AFolderOfManyProgramsIsNoGame()
+    {
+        static string Folder(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
+        using var t = new TempDir();
+        t.Pe(@"Games\Other\Other.exe");
+        var windows = Folder(Environment.SpecialFolder.Windows);
+        foreach (var f in new[] { windows, Path.Combine(windows, "Installer"), Path.GetPathRoot(windows)!, Folder(Environment.SpecialFolder.ProgramFilesX86) + "\\", Folder(Environment.SpecialFolder.UserProfile), t["Games"] })
+            Assert.Null(new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate("Deus Ex", f, GameScanner.InstalledPrograms)));
+        Assert.False(GameScanner.IsShared(t[@"Games\Other"]));
+    }
+
+    [Theory]
+    [InlineData(@"My Quest\Game.exe", "My Quest"), InlineData(@"My Quest\bin\win32\launcher.exe", "My Quest"), InlineData(@"My Quest\Quest.exe", "Quest"), InlineData(@"Games\game.exe", "game")]
+    public void AGameInNoListHasATitleThatTellsItApart(string file, string title)
+    {
+        using var t = new TempDir();
+        Assert.Equal(title, new GameScanner(new GameDatabase([])).FromExe(t.Pe(file)).Title);
+    }
 }
 
 public class IniTests

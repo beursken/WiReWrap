@@ -1050,4 +1050,37 @@ public class UiTests(Ui ui)
         Assert.StartsWith("The download was cancelled elsewhere", main.Message);
         main.CloseMessage.Execute(null);
     });
+
+    [Fact]
+    public Task GamesInNoListDoNotShareWhatIsWrittenDown() => ui.RunAsync(async (main, _, t) =>
+    {
+        main.Settings.Own["same"] = new OwnGame("from before", []);
+        await main.Games.AddAsync(t.Pe(@"Alpha\Same.exe"));
+        await main.Games.AddAsync(t.Pe(@"Beta\Same.exe"));
+        var (a, b) = (main.Games.Games.First(g => g.Folder.EndsWith("Alpha")), main.Games.Games.First(g => g.Folder.EndsWith("Beta")));
+        Assert.Equal("from before", a.Fixes.Note);
+        a.Fixes.Note = "only here";
+        Assert.Equal(("only here", ""), (a.Fixes.Note, b.Fixes.Note));
+        a.Fixes.Note = "";
+        Assert.Empty(main.Settings.Own);
+    });
+
+    [Fact]
+    public Task ADamagedPackageDoesNotHoldUpTheOthers() => ui.RunAsync(async (main, _, t) =>
+    {
+        main.Ask = _ => true;
+        Directory.CreateDirectory(t["p"]);
+        // (one by its name a package, so that it is opened in the folder as well)
+        File.WriteAllText(t[@"p\Xidi-v1.zip"], "x");
+        File.WriteAllBytes(t[@"p\reAL-9.0.zip"], Fake.Zip("reAL_winmm_bind reAL-version:9.0\0"u8, "reAL-9.0/dsound.dll"));
+        foreach (var paths in new string[][] { [t["p"]], [t[@"p\Xidi-v1.zip"], t[@"p\reAL-9.0.zip"]] })
+        {
+            await main.Updates.TakeAsync(paths);
+            Assert.True(main.IsError);
+            Assert.Contains("Xidi-v1.zip is damaged", main.Message);
+            Assert.Contains("reAL 9.0 ", main.Message);
+            Assert.Equal("9.0", main.Store.InstalledVersion(ComponentKind.Real));
+            main.CloseMessage.Execute(null);
+        }
+    });
 }

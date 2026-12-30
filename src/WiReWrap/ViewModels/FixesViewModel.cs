@@ -29,7 +29,7 @@ public sealed class FixesViewModel : ObservableObject
 
     public FixesViewModel(MainViewModel main, GameViewModel game, GameInfo? info)
     {
-        (_main, _game, _info, _title) = (main, game, info, GameDatabase.Key(game.Title));
+        (_main, _game, _info, _title) = (main, game, info, GameDatabase.Key(info is null ? Path.GetFileNameWithoutExtension(game.Exe) : game.Title));
         Add = new Command(() => EditAsync(null).Go(), () => _game.Job.IsIdle);
         Edit = new Command(p => EditAsync(((FixViewModel)p!).Fix).Go(), () => _game.Job.IsIdle);
         Delete = new Command(p => DeleteAsync(((FixViewModel)p!).Fix).Go(), () => _game.Job.IsIdle);
@@ -47,13 +47,17 @@ public sealed class FixesViewModel : ObservableObject
 
     // ---------------------------------------------------------------- the user's own
 
+    // (a game in no list is called by its file or folder, as another one may be. Under its title is what was written down before that was minded)
+    private string Key => _info is null ? _game.Exe.ToLowerInvariant() : _title;
+
     private OwnGame Own
     {
-        get => _main.Settings.Own.GetValueOrDefault(_title, OwnGame.Empty);
+        get => _main.Settings.Own.GetValueOrDefault(Key) ?? _main.Settings.Own.GetValueOrDefault(_title, OwnGame.Empty);
         set
         {
-            if (value.Note.Length == 0 && value.Fixes.Count == 0) _main.Settings.Own.Remove(_title);
-            else _main.Settings.Own[_title] = value;
+            _main.Settings.Own.Remove(_title);
+            if (value.Note.Length == 0 && value.Fixes.Count == 0) _main.Settings.Own.Remove(Key);
+            else _main.Settings.Own[Key] = value;
             _main.SaveSettings();
         }
     }

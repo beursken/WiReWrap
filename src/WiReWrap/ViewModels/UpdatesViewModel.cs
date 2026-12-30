@@ -80,26 +80,38 @@ public sealed class UpdatesViewModel : ObservableObject
     /// <summary>Takes over packages and folders that the user already has, so that they need not be downloaded.</summary>
     public async Task TakeAsync(IReadOnlyList<string> paths)
     {
-        var (packages, said) = (new List<LocalPackage>(), new List<string>());
+        var (packages, said, hasFailed) = (new List<LocalPackage>(), new List<string>(), false);
+        void Failed(Exception e)
+        {
+            hasFailed = true;
+            _main.Fail(e, "Taking over packages");
+        }
+        // (one that is damaged does not keep the others from being taken)
+        async Task Each(Func<Task> work)
+        {
+            try { await work(); }
+            catch (Exception e) when (!Job.IsUsersWish(e)) { Failed(e); }
+        }
         var ok = await Job.RunAsync(Texts.T("Looking through your files …"), async () =>
         {
             var stop = Job.Stop;
             try
             {
-                foreach (var path in paths)
+                foreach (var path in paths) await Each(async () =>
                 {
-                    var (found, extras) = await Task.Run(() => _main.Store.OpenAsync(path, stop), stop);
+                    var (found, extras, failed) = await Task.Run(() => _main.Store.OpenAsync(path, stop), stop);
                     packages.AddRange(found);
                     said.AddRange(extras.Select(e => Texts.F("{0} was taken over from {1}.", Extra.Of(e).PackageName, path)));
-                }
+                    foreach (var e in failed) Failed(e);
+                });
                 // (of several versions the newest)
-                foreach (var kind in packages.GroupBy(p => p.Kind)) said.Add(await Of(kind.Key).TakeAsync(kind.MaxBy(p => p.Version, VersionComparer.Instance)!, stop));
+                foreach (var kind in packages.GroupBy(p => p.Kind)) await Each(async () => said.Add(await Of(kind.Key).TakeAsync(kind.MaxBy(p => p.Version, VersionComparer.Instance)!, stop)));
             }
             finally { await Task.Run(() => packages.ForEach(p => p.Dispose())); }
         }, canCancel: true);
         Refresh();
         if (said.Count > 0) _main.Tell(string.Join("\n", said));
-        else if (ok) _main.Tell(Texts.F("No wrapper was found in {0}. Suitable are the packages as the projects offer them, and folders into which they were unpacked completely.", string.Join(", ", paths)), true);
+        else if (ok && !hasFailed) _main.Tell(Texts.F("No wrapper was found in {0}. Suitable are the packages as the projects offer them, and folders into which they were unpacked completely.", string.Join(", ", paths)), true);
     }
 
     private IEnumerable<GameViewModel> Outdated => _main.Games.Games.Where(g => Components.Any(c =>
