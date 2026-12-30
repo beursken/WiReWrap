@@ -1065,6 +1065,34 @@ public class UiTests(Ui ui)
         Assert.Empty(main.Settings.Own);
     });
 
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public Task TwoProgramsWithOneFileGetBackWhatStoodThereAtFirst(bool isFirstFirst) => ui.RunAsync(async (main, _, t) =>
+    {
+        main.Ask = _ => true;
+        File.WriteAllText(t["game.ini"], "[A]\r\nx=0\r\n");
+        GameViewModel[] games = [await Of("One.exe", "1"), await Of("Two.exe", "2")];
+        Assert.Contains("x=2", File.ReadAllText(t["game.ini"]));
+        foreach (var g in isFirstFirst ? games : games.Reverse())
+        {
+            g.Remove.Execute(null);
+            while (g.Job.IsRunning || g.Fixes.Applied.Count > 0) await Task.Delay(10);
+        }
+        Assert.Equal("[A]\r\nx=0\r\n", File.ReadAllText(t["game.ini"]));
+        Assert.Empty(main.Settings.Fixes);
+
+        async Task<GameViewModel> Of(string name, string value)
+        {
+            await main.Games.AddAsync(t.Pe(name));
+            var g = main.Games.Selected!;
+            await g.Fixes.PutAsync(null, new GameFix(FixStyle.Ini, @"{exe}\game.ini", "A", "x", value));
+            (g.UseReal, g.UseOpenAl) = (false, false);
+            g.Apply.Execute(null);
+            while (g.Job.IsRunning || g.Fixes.Applied.Count == 0) await Task.Delay(10);
+            return g;
+        }
+    });
+
     [Fact]
     public Task ADamagedPackageDoesNotHoldUpTheOthers() => ui.RunAsync(async (main, _, t) =>
     {

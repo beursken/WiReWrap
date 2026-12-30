@@ -1,4 +1,6 @@
 using System.Net;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 using WiReWrap.Core;
 using Xunit;
@@ -295,12 +297,55 @@ public class PlaceTests
     {
         using var t = new TempDir();
         var exe = t.Pe("Töne.exe");
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-        var link = shell.CreateShortcut(t["a.lnk"]);
-        link.TargetPath = exe;
-        link.Save();
+        Link(t["a.lnk"], exe);
         Assert.Equal(exe, Shortcut.TargetOf(t["a.lnk"]).Target, ignoreCase: true);
         Assert.Equal((exe, false), Shortcut.TargetOf(exe));
+
+        // letters that are in no code page of Windows here
+        var other = t.Pe(@"Игра\游戏.exe");
+        Link(t["Игра.lnk"], other);
+        Assert.Equal((other, false), Shortcut.TargetOf(t["Игра.lnk"]));
+
+        // that of a store starts the store
+        var game = t.Pe(@"Thief Gold\thief.exe");
+        Link(t["store.lnk"], t.Pe("GalaxyClient.exe"), $"/command=runGame /gameId=1 /path=\"{t["Thief Gold"]}\"");
+        Assert.Equal((game, true), Shortcut.TargetOf(t["store.lnk"]));
+
+        File.WriteAllText(t["damaged.lnk"], "x");
+        Assert.Equal((null, false), Shortcut.TargetOf(t["damaged.lnk"]));
+    }
+
+    private static void Link(string file, string target, string arguments = "")
+    {
+        var link = (IShellLinkW)new ShellLink();
+        link.SetPath(target);
+        link.SetArguments(arguments);
+        ((IPersistFile)link).Save(file, true);
+    }
+
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")] private class ShellLink;
+
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellLinkW
+    {
+        void GetPath();
+        void GetIDList();
+        void SetIDList();
+        void GetDescription();
+        void SetDescription();
+        void GetWorkingDirectory();
+        void SetWorkingDirectory();
+        void GetArguments();
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string arguments);
+        void GetHotkey();
+        void SetHotkey();
+        void GetShowCmd();
+        void SetShowCmd();
+        void GetIconLocation();
+        void SetIconLocation();
+        void SetRelativePath();
+        void Resolve();
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
     }
 
     [Theory]

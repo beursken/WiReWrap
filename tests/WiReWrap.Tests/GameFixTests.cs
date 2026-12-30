@@ -177,6 +177,23 @@ public class GameFixTests
         Assert.Contains("x=8", File.ReadAllText(file));
     }
 
+    [Theory]
+    [InlineData("Über"), InlineData("Игрок"), InlineData("a\tb")]
+    public void AnAdministratorMayPutBackWhatStoodThere(string value)
+    {
+        using var t = new TempDir();
+        var exe = t.Pe("game.exe");
+        var before = Encoding.UTF8.GetBytes($"[A]\r\nname={value}\r\n");
+        File.WriteAllBytes(t["game.ini"], before);
+        var on = new FixChange(exe, Bits.X86, [Ini("A", "name", "x")], []);
+        Elevation.Edit(t.Path, on.Edits);
+        var off = new FixChange(exe, Bits.X86, [], on.Settle().Added);
+        Elevation.CheckPlaces(new ElevatedJob(null) { Edits = off.Edits, Exe = exe });
+        Elevation.Edit(t.Path, off.Edits);
+        Assert.Equal(before, File.ReadAllBytes(t["game.ini"]));
+        Assert.False((off.Edits[0] with { Value = "a\r\nb=1" }).IsAllowedFor(exe));
+    }
+
     [Fact]
     public void AnswersWhereNothingCanBeDone()
     {

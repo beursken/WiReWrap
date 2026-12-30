@@ -29,7 +29,8 @@ public sealed record FixEdit(FixStyle Style, string Target, string? Section, str
     internal bool NeedsAdministrator => IsRegistry ? Target.StartsWith("HKLM", StringComparison.OrdinalIgnoreCase) : !Installer.CanWrite(Path.GetDirectoryName(Target)!);
 
     /// <summary>With administrator's rights only the game's own files and keys are written, whatever the job says.</summary>
-    internal bool IsAllowedFor(string exe) => GameFix.IsPlain(Key) && (Value is null || GameFix.IsPlain(Value))
+    // (the value may be the game's own from before, in letters that are read here as something else: only a new line or an end of the text is never one)
+    internal bool IsAllowedFor(string exe) => GameFix.IsPlain(Key) && Value?.AsSpan().ContainsAny('\r', '\n', '\0') != true
         && (IsRegistry ? GameRegistry.IsAllowed(Regex.Replace(Target, @"^(HKLM\\SOFTWARE)\\WOW6432Node\\", @"$1\", RegexOptions.IgnoreCase))
             : GameFix.IsSettingsFile(Target) && new GameFolders(Path.GetDirectoryName(Path.GetFullPath(exe))!, "", "").Holds(Path.GetFullPath(Target)));
 
@@ -226,7 +227,15 @@ public sealed partial record GameFix(FixStyle Style, string Place, string? Secti
 
 /// <summary>A fix that was carried out, with what stood there before (null: nothing).</summary>
 /// <param name="IsLast">It came with the last change to the game.</param>
-public sealed record AppliedFix(string Exe, GameFix Fix, FixEdit Edit, string? Before, bool IsLast);
+public sealed record AppliedFix(string Exe, GameFix Fix, FixEdit Edit, string? Before, bool IsLast)
+{
+    /// <summary>
+    /// The others, once these are gone. Where another program of the game has put its value over one of them, what the
+    /// game had at first is handed on to it, or nobody would know it any more.
+    /// </summary>
+    public static IReadOnlyList<AppliedFix> Without(IEnumerable<AppliedFix> all, IReadOnlyList<AppliedFix> gone) => gone.Aggregate(all.Except(gone).ToList(), (rest, g) =>
+        [.. rest.Select(f => f.Edit.Where == g.Edit.Where && string.Equals(f.Before, g.Fix.Value, StringComparison.OrdinalIgnoreCase) ? f with { Before = g.Before } : f)]);
+}
 
 /// <summary>What the user has written down for a game.</summary>
 public sealed record OwnGame(string Note, IReadOnlyList<GameFix> Fixes)

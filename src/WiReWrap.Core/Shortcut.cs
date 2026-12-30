@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
 using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
@@ -17,20 +18,42 @@ public static partial class Shortcut
             try { return SteamGame().Match(IniFile.Load(file, true, IniFile.Ansi).Get("InternetShortcut", "URL") ?? "") is { Success: true } m ? (ProgramIn(GameScanner.SteamFolder(m.Groups[1].Value, steam())), true) : (null, false); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (null, false); }
         if (!Path.GetExtension(file).Equals(".lnk", StringComparison.OrdinalIgnoreCase)) return (file, false);
-        if (Type.GetTypeFromProgID("WScript.Shell") is not { } type) return (null, false);
         try
         {
-            dynamic shell = Activator.CreateInstance(type)!;
-            var link = shell.CreateShortcut(file);
-            string target = link.TargetPath, arguments = link.Arguments;
+            // (WScript.Shell would be shorter, but it only knows the letters of the code page)
+            var link = (IShellLinkW)new ShellLink();
+            ((IPersistFile)link).Load(file, 0);
+            var text = new char[1024];
+            link.GetPath(text, text.Length, 0, 0);
+            var target = TextOf(text);
+            link.GetArguments(text, text.Length);
+            var arguments = TextOf(text);
             if (Path.GetFileName(target).Equals("GalaxyClient.exe", StringComparison.OrdinalIgnoreCase)) return (GalaxyPath().Match(arguments) is { Success: true } m ? ProgramIn(m.Groups[1].Value) : null, true);
             return (target.Length > 0 ? target : null, false);
         }
         catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException) { return (null, false); }
     }
 
+    private static string TextOf(char[] text) => new(text.AsSpan(0, Math.Max(0, Array.IndexOf(text, '\0'))));
+
     private static string? ProgramIn(string? folder) => folder is null ? null : GameAnalyzer.FindExecutables(folder, Path.GetFileName(folder)).FirstOrDefault();
 
     [GeneratedRegex(@"^steam://(?:rungameid|run|launch)/(\d+)", RegexOptions.IgnoreCase)] private static partial Regex SteamGame();
     [GeneratedRegex(@"/path=""?([^""]+?)[\\/]?(?:""|$)", RegexOptions.IgnoreCase)] private static partial Regex GalaxyPath();
+
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")] private class ShellLink;
+
+    /// <summary>Only up to what is needed here; the order is that of Windows.</summary>
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellLinkW
+    {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 1)] char[] file, int size, nint data, uint flags);
+        void GetIDList();
+        void SetIDList();
+        void GetDescription();
+        void SetDescription();
+        void GetWorkingDirectory();
+        void SetWorkingDirectory();
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 1)] char[] arguments, int size);
+    }
 }

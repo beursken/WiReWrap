@@ -128,7 +128,7 @@ public sealed class FixesViewModel : ObservableObject
             var stale = applied.Where(a => looks[all.FindIndex(f => IsSameChange(f, a.Fix))] is { State: FixState.Different }).ToList();
             if (stale.Count > 0)
             {
-                _main.Settings.Fixes = [.. _main.Settings.Fixes.Except(stale)];
+                _main.Settings.Fixes = AppliedFix.Without(_main.Settings.Fixes, stale);
                 _main.SaveSettings();
             }
             // (looked at often: rows made anew would lose the keyboard focus and what is being clicked)
@@ -184,7 +184,7 @@ public sealed class FixesViewModel : ObservableObject
     public void Remember(FixResult r)
     {
         var s = _main.Settings;
-        s.Fixes = [.. s.Fixes.Except(r.Gone).Select(f => IsHere(f) ? f with { IsLast = false } : f), .. r.Added];
+        s.Fixes = [.. AppliedFix.Without(s.Fixes, r.Gone).Select(f => IsHere(f) ? f with { IsLast = false } : f), .. r.Added];
         s.TakenBack = [.. s.TakenBack.Where(f => !IsHere(f)), .. r.TakenBack];
     }
 
