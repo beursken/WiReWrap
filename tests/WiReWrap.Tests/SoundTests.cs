@@ -128,6 +128,30 @@ public class SoundLogTests
     }
 
     [Fact]
+    public void ReadsTheLogWhereTheUserHasPutIt()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t["data"], t["roaming"]);
+        var (one, two) = (t.Pe(@"one\g.exe"), t.Pe(@"two\g.exe"));
+        static string Run(string exe) => $"[1 1] reAL 3.3.1 (x) loaded into {exe}\n";
+        void Choose(string ini, string log)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ini)!);
+            File.WriteAllText(ini, $"[default]\r\nlogfile={log}\r\n");
+        }
+        // one place for all games: it is the log of the one that ran last
+        Choose(paths.RealIni, t["all.log"]);
+        File.WriteAllText(t["all.log"], Run(two) + Run(one));
+        Assert.Equal((t["all.log"], null), (SoundLog.RealFile(paths, one), SoundLog.RealFile(paths, two)));
+        Assert.Equal([1, 0], new[] { one, two }.Select(e => GameLogs.Find(paths, e, t["desktop"]).Count));
+        // a game's own
+        Choose(t[@"two\reAL.ini"], "mine.log");
+        Assert.Null(SoundLog.RealFile(paths, two));
+        File.WriteAllText(t[@"two\mine.log"], Run(two));
+        Assert.Equal(t[@"two\mine.log"], SoundLog.RealFile(paths, two));
+    }
+
+    [Fact]
     public void AReportShowsTheLastRun()
     {
         using var t = new TempDir();

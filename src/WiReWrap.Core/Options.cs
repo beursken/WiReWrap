@@ -134,7 +134,7 @@ public static class RealOptions
     private static string? Read(Option o, Func<OptionFile> open)
     {
         string? value = null;
-        try { Patience.Try(() => value = open().Get(o)); }
+        try { value = open().Get(o); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Reading the settings of reAL"); }
         return value;
     }
@@ -250,9 +250,11 @@ public sealed class OptionFile
         Path = path;
         _headless = kind == ComponentKind.Real;
         var (ignoreCase, encoding, alsoft) = kind == ComponentKind.OpenAlSoft ? (false, IniFile.Utf8, true) : (true, IniFile.Ansi, false);
-        _ini = File.Exists(path) ? IniFile.Load(path, ignoreCase, encoding, alsoft)
+        IniFile? ini = null;
+        Patience.Try(() => ini = File.Exists(path) ? IniFile.Load(path, ignoreCase, encoding, alsoft)
             : kind == ComponentKind.DxWnd ? IniFile.Parse(DxWndOptions.Template, ignoreCase, encoding)
-            : IniFile.Load(template ?? path, ignoreCase, encoding, alsoft);
+            : IniFile.Load(template ?? path, ignoreCase, encoding, alsoft));
+        _ini = ini!;
     }
 
     public static IReadOnlyList<Option> OptionsOf(ComponentKind kind) => kind switch

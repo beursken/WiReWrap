@@ -106,7 +106,11 @@
 
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource SubtleProse}" Text="{Binding NoScopeText}" Margin="0,12" Visibility="{Binding HasNoScope, Converter={StaticResource Visible}}" />
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" IsEnabled="{Binding Job.IsIdle}" IsHitTestVisible="{Binding IsLoaded}" Visibility="{Binding HasScope, Converter={StaticResource Visible}}">
+        <ContentControl DockPanel.Dock="Top" Style="{StaticResource Warning}" Visibility="{Binding IsUnreadable, Converter={StaticResource Visible}}">
+            <TextBlock TextWrapping="Wrap" Text="{l:T 'The settings cannot be read at the moment.'}" />
+        </ContentControl>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" IsEnabled="{Binding Job.IsIdle}" IsHitTestVisible="{Binding IsLoaded}" Visibility="{Binding HasOptions, Converter={StaticResource Visible}}">
             <StackPanel Margin="0,0,16,0">
                 <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource OptionGroup}" Focusable="False">
                     <ItemsControl.ItemsPanel>

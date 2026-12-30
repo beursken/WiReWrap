@@ -14,9 +14,22 @@ public sealed record SoundCheck(ComponentKind Kind, SoundState State, int Eax, D
 
 public static partial class SoundLog
 {
-    /// <summary>reAL's log beside the game, or where Windows redirects an old program that may not write there.</summary>
-    public static string? RealFile(string exe) => RealFiles(exe).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+    /// <summary>The log that reAL has written last for this game.</summary>
+    public static string? RealFile(AppPaths paths, string exe) =>
+        RealFiles(exe).Append(ChosenFile(paths, exe)).OfType<string>().Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
 
+    private static readonly Option LogFile = RealOptions.All.First(o => o.Key == "logfile");
+
+    /// <summary>The place the user has chosen for the log, for this game or for all. The one for all is this game's only while its run is the last in it.</summary>
+    internal static string? ChosenFile(AppPaths paths, string exe)
+    {
+        var own = RealOptions.OwnValue(LogFile, exe);
+        if ((own ?? RealOptions.ValueFor(LogFile, paths, exe)) is not { Length: > 0 } f || Path.GetExtension(f).ToLowerInvariant() is not (".log" or ".txt")) return null;
+        var file = Path.GetFullPath(f, Path.GetDirectoryName(exe)!);
+        return own is not null || RunOf(file, exe) is not null ? file : null;
+    }
+
+    /// <summary>reAL's log beside the game, and where Windows redirects an old program that may not write there.</summary>
     internal static IEnumerable<string> RealFiles(string exe)
     {
         var file = Path.Combine(Path.GetDirectoryName(exe)!, "reAL.log");
@@ -85,12 +98,15 @@ public static partial class SoundLog
     }
 
     /// <summary>What reDM has written in the last run, if that was this game: there is one log for all of them.</summary>
-    public static string? MusicOf(AppPaths paths, string exe)
+    public static string? MusicOf(AppPaths paths, string exe) => RunOf(paths.MusicLog, exe);
+
+    /// <summary>The last run in a log that several games write, if it was this one's.</summary>
+    private static string? RunOf(string file, string exe)
     {
         try
         {
-            if (!File.Exists(paths.MusicLog)) return null;
-            var run = LastRun(IniFile.Ansi.GetString(Beginning(paths.MusicLog)));
+            if (!File.Exists(file)) return null;
+            var run = LastRun(IniFile.Ansi.GetString(Beginning(file)));
             return Runs().Match(run) is { Success: true } m && m.Groups[1].Value.Equals(exe, StringComparison.OrdinalIgnoreCase) ? run : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
@@ -98,6 +114,17 @@ public static partial class SoundLog
 
     /// <summary>Whether reDM had to leave out sounds of instruments in the last run of this game.</summary>
     public static bool LacksInstruments(AppPaths paths, string exe) => MusicOf(paths, exe)?.Contains("synth refused a wave download") == true;
+
+    /// <summary>
+    /// Whether a log shows that reAL is loaded as the game is set up now, without reDM: it was written since the last
+    /// start, or in an earlier run without reDM. One with it says nothing about that.
+    /// </summary>
+    public static bool ShowsRealAlone(string? file, DateTime? started)
+    {
+        if (file is null) return false;
+        try { return started is { } s ? File.GetLastWriteTime(file) >= s : !WithReDm().IsMatch(LastRun(Encoding.Latin1.GetString(Beginning(file)))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     /// <summary>
     /// Takes the last logs of reAL away before a start; reAL alone begins its log anew each time. With reDM in the game it does not: the second copy in
@@ -144,6 +171,7 @@ public static partial class SoundLog
 
     [GeneratedRegex(@"^\[ *\d+ \w+\] reAL .* loaded into ([^\r\n]+)", RegexOptions.Multiline)] private static partial Regex Runs();
     [GeneratedRegex(@"\]   module: .* \(pid (\d+)\)")] private static partial Regex ProcessId();
+    [GeneratedRegex(@"\]   redm=1 ")] private static partial Regex WithReDm();
     [GeneratedRegex(@"\] EAX (\d)\.0 in use")] private static partial Regex EaxInUse();
     [GeneratedRegex(@"\] A3D: made for .*: A3D")] private static partial Regex A3dMade();
     [GeneratedRegex(@"\] WASAPI: \d+ Hz.* ch, ")] private static partial Regex DeviceOpen();

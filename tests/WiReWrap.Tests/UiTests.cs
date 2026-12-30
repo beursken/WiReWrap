@@ -870,6 +870,51 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task ALogOfARunWithReDmDoesNotHideThatItIsNeeded() => ui.RunAsync(async (main, window, t) =>
+    {
+        AddReal(t);
+        var exe = t.Pe(@"g\Gothic2.exe");
+        t.Pe(@"g\vdfs32g.dll");
+        Installer.Apply(new InstallRequest(exe, SourceFile.Of(t.Pe(@"src\dsound.dll", text: "reAL.ini reAL-version:3.2.2")), null, null));
+        await main.Games.AddAsync(exe);
+        var game = main.Games.Selected!;
+        foreach (var redm in new[] { 1, 0 })
+        {
+            File.WriteAllText(t[@"g\reAL.log"], $"[1 1] reAL 3.3.1 (x) loaded into {exe}\n[1 1]   redm={redm} (set by x)\n");
+            await game.LookAsync();
+            Assert.Equal(redm == 1, game.LacksReDm);
+        }
+    });
+
+    [Fact]
+    public Task SettingsThatCannotBeReadComeBackByThemselves() => ui.RunAsync(async (main, window, t) =>
+    {
+        var exe = t.Pe(@"g\game.exe");
+        var ini = t[@"g\reAL.ini"];
+        File.WriteAllText(ini, "[default]\r\nlog=1\r\n");
+        await main.Games.AddAsync(exe);
+        var page = main.Real;
+        await page.Loading;
+        page.Show(main.Games.Selected!);
+        await page.Loading;
+        Assert.True(page.HasOptions && page.HasChanged);
+        using (new FileStream(ini, FileMode.Open, FileAccess.Write, FileShare.None))
+        {
+            page.Load();
+            await page.Loading;
+            await Ui.ShownAsync();
+            Assert.True(page.IsUnreadable);
+            Assert.False(page.HasOptions);
+            Assert.False(page.IsDirty);
+            Assert.False(main.IsError, main.Message);
+            Assert.NotNull(await main.Games.Selected!.CreateReportAsync());
+            Assert.Contains("(cannot be read at the moment)", File.ReadAllText(t[@"data\logs\WiReWrap-report.txt"]));
+        }
+        while (!page.IsLoaded) await Task.Delay(50);
+        Assert.True(page.HasOptions && page.HasChanged);
+    });
+
+    [Fact]
     public Task MissingInstrumentsAreNamedAndReDmGoesWithItsLastGame() => ui.RunAsync(async (main, window, t) =>
     {
         AddReal(t);

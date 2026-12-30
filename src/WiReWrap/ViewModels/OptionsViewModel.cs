@@ -134,7 +134,7 @@ public sealed class OptionsViewModel : ObservableObject
             Scopes.Add(new Scope(g.Label, g));
         // (a game may have another program by now, and what was set up for the former one an entry of its own)
         _scope = Scopes.FirstOrDefault(s => s.Game is not null && s.Game.Exe == exe) ?? Scopes.FirstOrDefault(s => PathOf(s) == FilePath) ?? Scopes.FirstOrDefault();
-        RaiseAll(nameof(Scope), nameof(HasScope), nameof(HasNoScope));
+        RaiseAll(nameof(Scope), nameof(HasScope), nameof(HasNoScope), nameof(HasOptions));
         var isSame = Scope is { } now && PathOf(now) == FilePath;
         if (!dirty || !isSame) Load(keepEdits: dirty && exe is not null && Scope?.Game?.Exe == exe);
     }
@@ -159,6 +159,10 @@ public sealed class OptionsViewModel : ObservableObject
     private bool _isLoaded;
     /// <summary>False for the moment in which the file is read, so that nothing is typed into values about to be replaced.</summary>
     public bool IsLoaded { get => _isLoaded; private set => Set(ref _isLoaded, value); }
+    private bool _isUnreadable;
+    /// <summary>Another program holds the file. It is tried again until it can be read.</summary>
+    public bool IsUnreadable { get => _isUnreadable; private set { if (Set(ref _isUnreadable, value)) Raise(nameof(HasOptions)); } }
+    public bool HasOptions => HasScope && !IsUnreadable;
     public Task Loading { get; private set; } = Task.CompletedTask;
 
     /// <param name="keepEdits">What is not saved yet stays, after the file was changed elsewhere in the program.</param>
@@ -176,14 +180,31 @@ public sealed class OptionsViewModel : ObservableObject
             Arrange();
             _exists = false;
             Changed();
-            IsLoaded = false;
+            IsLoaded = IsUnreadable = false;
             return;
         }
         var path = FilePath = exe is null ? OptionFile.PathOf(kind, paths) : OptionFile.PathOf(kind, exe);
         Raise(nameof(FilePath));
         IsLoaded = false;
-        var (file, global, exists) = await Task.Run(() => (new OptionFile(kind, path), exe is null || !HasGlobal ? null : OptionFile.Global(kind, paths), File.Exists(path)));
+        var (file, global, exists) = await Task.Run(() =>
+        {
+            try { return (new OptionFile(kind, path), exe is null || !HasGlobal ? null : OptionFile.Global(kind, paths), File.Exists(path)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                ErrorLog.Note(e, "Reading " + path);
+                return ((OptionFile?)null, (OptionFile?)null, true);
+            }
+        });
         if (id != _load) return;
+        IsUnreadable = file is null;
+        if (file is null)
+        {
+            // (what is in view may be another game's)
+            if (!keepEdits) foreach (var o in Options) o.Load(null, null);
+            Changed();
+            LoadAgainAsync(id, keepEdits).Go();
+            return;
+        }
         var edited = keepEdits ? Options.Where(o => o.IsDirty).Select(o => (Option: o, o.Value)).ToList() : [];
         foreach (var o in Options) o.Load(file.Get(o.Option), global?.Get(o.Option));
         foreach (var (option, value) in edited) option.Value = value;
@@ -192,6 +213,12 @@ public sealed class OptionsViewModel : ObservableObject
         IsLoaded = true;
         Arrange();
         CommandManager.InvalidateRequerySuggested();
+    }
+
+    private async Task LoadAgainAsync(int id, bool keepEdits)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        if (id == _load) Load(keepEdits);
     }
 
     internal void Changed()

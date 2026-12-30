@@ -36,7 +36,7 @@ public static partial class Report
         Head("Downloaded");
         foreach (var k in Enum.GetValues<ComponentKind>()) Line(ComponentStore.NameOf(k), store.InstalledVersion(k));
 
-        foreach (var k in OptionFile.Kinds.Where(OptionFile.HasGlobal)) Options(OptionFile.Global(k, paths), $"{ComponentStore.NameOf(k)}, all games");
+        foreach (var k in OptionFile.Kinds.Where(OptionFile.HasGlobal)) Options(() => OptionFile.Global(k, paths), $"{ComponentStore.NameOf(k)}, all games");
 
         if (game is not null)
         {
@@ -62,7 +62,7 @@ public static partial class Report
                     Line(Path.GetFileName(f), $"{VersionOf(f)}, {new FileInfo(f).Length} bytes, SHA-256 {(FileMarks.ReadAll(f) is { } b ? Installer.Hash(b)[..16] : "?")}");
 
             foreach (var k in OptionFile.Kinds.Where(k => File.Exists(OptionFile.PathOf(k, exe))))
-                Options(OptionFile.ForGame(k, exe), $"{ComponentStore.NameOf(k)}, this game");
+                Options(() => OptionFile.ForGame(k, exe), $"{ComponentStore.NameOf(k)}, this game");
 
             // (of each project the newest; the game's own logs are its own business)
             foreach (var l in GameLogs.Find(paths, exe).Where(l => l.Source is not null).GroupBy(l => (l.Source, l.IsMusic)).Select(g => g.MaxBy(l => l.When)!))
@@ -71,9 +71,16 @@ public static partial class Report
         Log("Errors of WiReWrap", ErrorLog.FileOf(paths), first: 0);
         return Anonymize(t.ToString());
 
-        void Options(OptionFile file, string title)
+        void Options(Func<OptionFile> open, string title)
         {
             Head("Changed settings: " + title);
+            OptionFile file;
+            try { file = open(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                t.AppendLine("(cannot be read at the moment)");
+                return;
+            }
             foreach (var o in OptionFile.OptionsOf(file.Kind))
                 if (file.Get(o) is { } v) Line(o.Key, v);
         }

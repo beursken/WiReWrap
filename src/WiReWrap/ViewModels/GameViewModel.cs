@@ -111,7 +111,8 @@ public sealed class GameViewModel : ObservableObject
                 var lines = new List<CheckLine>();
                 var isAdminGame = engines.HasFlag(Engines.Real) && Gothic.OpensMusicFirst(exe) && AdminStart.IsUsual(exe);
                 var lacks = engines.HasFlag(Engines.Real) && NeedsReDm(exe, isAdminGame);
-                if (engines.HasFlag(Engines.Real)) lines.Add(Describe(ComponentKind.Real, SoundLog.RealFile(exe), started, "reAL", () =>
+                var log = engines.HasFlag(Engines.Real) ? SoundLog.RealFile(paths, exe) : null;
+                if (engines.HasFlag(Engines.Real)) lines.Add(Describe(ComponentKind.Real, log, started, "reAL", () =>
                     lacks ? WhyNoLog.MusicFirst : !SoundLog.HasRealLog(paths, exe) && AdminStart.IsNeeded(exe) ? WhyNoLog.Admin : WhyNoLog.Unknown));
                 if (engines.HasFlag(Engines.Real) && SoundLog.LacksInstruments(paths, exe)) lines.Add(new CheckLine(Texts.T("reDM: reAL could not load some instruments, so they are missing in the music."), IsWarning: true));
                 // (DSOAL plays through an OpenAL Soft of its own, and the log does not say which of the two has written it)
@@ -121,8 +122,7 @@ public sealed class GameViewModel : ObservableObject
                 return (EaxSwitch.Find(exe, info), lines, probe ? Installer.CanWrite(Path.GetDirectoryName(exe)!) : (bool?)null,
                     GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).Select(l => new LogLine(l)).ToList(),
                     OptionFile.Kinds.Where(k => (engines & EnginesOf(k)) != 0).Select(k => new WrapperLine(ComponentStore.NameOf(k), ChangesOf(k, exe), _editWrapper[k])).ToList(),
-                    // (a log that was written since shows that it is loaded all the same)
-                    lacks && (SoundLog.RealFile(exe) is not { } log || File.GetLastWriteTime(log) < started), isAdminGame, lacks && !isAdminGame && Gothic.LosesInstruments(exe, real));
+                    lacks && !SoundLog.ShowsRealAlone(log, started), isAdminGame, lacks && !isAdminGame && Gothic.LosesInstruments(exe, real));
             });
             var show = await fixes;
             if (id != _look) return;
