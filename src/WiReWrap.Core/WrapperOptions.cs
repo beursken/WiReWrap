@@ -8,7 +8,7 @@ public static class DgVoodooOptions
     private const string Card = "Graphics card", Picture = "Picture", Window = "Screen and window", Glide = "Glide (3dfx)", Compat = "Compatibility";
 
     private static readonly (string, string)[] Resolutions =
-        [("unforced", "As the game asks"), ("max", "Highest possible"), ("desktop", "As the desktop"), ("2x", "2x"), ("3x", "3x"), ("4x", "4x"), ("max_fhd", "Up to Full HD"), ("max_qhd", "Up to QHD")];
+        [("unforced", "As the game asks"), ("2x", "2x"), ("3x", "3x"), ("4x", "4x"), ("desktop", "As the desktop"), ("max_fhd", "Up to Full HD"), ("max_qhd", "Up to QHD"), ("max", "Highest possible")];
     private static readonly (string, string)[] Smoothing = [("appdriven", "As the game asks"), ("off", "Off"), ("2x", "2x"), ("4x", "4x"), ("8x", "8x"), ("16x", "16x")];
 
     public static Option FrameLimit { get; } = new("GeneralExt", "FPSLimit", Picture, "Limit frames per second", "0 means no limit. Helps games that run too fast.", OptionType.Number, "0") { Min = 0, Max = 1000 };
@@ -28,7 +28,7 @@ public static class DgVoodooOptions
         {
             Min = 1, Max = 4096, Editable = true, Choices = [.. new[] { "16", "32", "64", "128", "256", "512", "1024", "2048", "4096" }.Select(v => new Choice(v, v))],
         },
-        Pick("General", "OutputAPI", Card, "Output through", "", "bestavailable",
+        Pick("General", "OutputAPI", Card, "Output through", "Try another one if the picture stays black or the game crashes.", "bestavailable",
             ("bestavailable", "Best available"), ("d3d11_fl11_0", "Direct3D 11"), ("d3d11_fl10_1", "Direct3D 11 (level 10.1)"), ("d3d11_fl10_0", "Direct3D 11 (level 10.0)"),
             ("d3d12_fl11_0", "Direct3D 12 (level 11.0)"), ("d3d12_fl12_0", "Direct3D 12 (level 12.0)"), ("d3d11warp", "Software (very slow)")) with { Advanced = true },
         Flag("DirectX", "DisableD3DTnLDevice", Card, "Hide hardware T&L", "For games that draw wrongly with it.", false, true),
@@ -41,9 +41,9 @@ public static class DgVoodooOptions
         FrameLimit,
         Flag("DirectX", "dgVoodooWatermark", Picture, "dgVoodoo watermark", "Shows in the corner of the picture that dgVoodoo is at work.", true),
 
-        Flag("General", "FullScreenMode", Window, "Full screen", "", true),
-        Flag("DirectX", "AppControlledScreenMode", Window, "The game decides between window and full screen", "Turn this off to force the choice above.", true),
-        Pick("General", "ScalingMode", Window, "Scaling", "", "unspecified",
+        Flag("DirectX", "AppControlledScreenMode", Window, "The game decides between window and full screen", "Turn this off to choose yourself.", true),
+        Pick("General", "FullScreenMode", Window, "Show the game", "Most games can be put into a window this way. A game that runs in a window by itself cannot be brought to full screen here.", "true", ("true", "In full screen"), ("false", "In a window")),
+        Pick("General", "ScalingMode", Window, "Scaling", "How a picture that is smaller than the screen is shown in full screen.", "unspecified",
             ("unspecified", "Left to the graphics driver"), ("centered", "Centred, not scaled"), ("stretched", "Fills the screen"), ("stretched_ar", "Fills the screen, keeps the aspect ratio"),
             ("stretched_4_3", "4:3"), ("stretched_4_3_crt", "4:3, like a tube monitor")),
         Flag("General", "CaptureMouse", Window, "Keep the mouse in the window", "", true),
@@ -60,7 +60,7 @@ public static class DgVoodooOptions
         Flag("DirectX", "FastVideoMemoryAccess", Compat, "Fast access to video memory", "For slow games that write into the picture themselves. Can cause errors.", false),
         Flag("DirectXExt", "DeferredScreenModeSwitch", Compat, "Switch to full screen later", "For games that crash at the start.", false),
         Pick("DirectXExt", "DefaultEnumeratedResolutions", Compat, "Offered resolutions", "Some games crash when there are too many.", "all", ("all", "All"), ("classics", "Classic ones only"), ("none", "None")),
-        Pick("DirectXExt", "DepthBuffersBitDepth", Compat, "Depth buffer", "", "appdriven", ("appdriven", "As the game asks"), ("forcemin24bit", "At least 24 bits"), ("force32bit", "32 bits")) with { Advanced = true },
+        Pick("DirectXExt", "DepthBuffersBitDepth", Compat, "Depth buffer", "More bits can help if surfaces flicker at a distance.", "appdriven", ("appdriven", "As the game asks"), ("forcemin24bit", "At least 24 bits"), ("force32bit", "32 bits")) with { Advanced = true },
     ];
 }
 
@@ -191,23 +191,23 @@ public static class DxWrapperOptions
     public static IReadOnlyList<Option> All { get; } =
     [
         Flag("d3d9", "EnableWindowMode", Window, "Run in a window", ""),
-        Flag("d3d9", "WindowModeBorder", Window, "Window with a frame", "Only together with “Run in a window”."),
+        Flag("d3d9", "WindowModeBorder", Window, "Window with a frame", ""),
         Flag("d3d9", "FullscreenWindowMode", Window, "Full screen as a window without a frame", "Makes switching to other programs easier."),
-        Flag("Dd7to9", "DdrawUseNativeResolution", Window, "Enlarge to the resolution of the screen", "Only for DirectDraw and Direct3D 1 to 7."),
-        Flag("Dd7to9", "DdrawMaintainAspectRatio", Window, "Keep the proportions when enlarging", "Only for DirectDraw and Direct3D 1 to 7."),
+        Flag("Dd7to9", "DdrawUseNativeResolution", Window, "Enlarge to the resolution of the screen", ""),
+        Flag("Dd7to9", "DdrawMaintainAspectRatio", Window, "Keep the proportions when enlarging", ""),
         Pick("d3d9", "AntiAliasing", Picture, "Edge smoothing (MSAA)", "Some games draw wrongly with it.", "0", ("0", "As the game asks"), ("2", "2x"), ("4", "4x"), ("8", "8x"), ("16", "16x")),
         Flag("d3d9", "EnableVSync", Picture, "Always wait for the screen (VSync)", ""),
         FrameLimit,
         Pick("d3d9", "ShowFPSCounter", Picture, "Show frames per second", "", "0", ("0", "Off"), ("1", "Top left"), ("2", "Top right"), ("4", "Bottom left"), ("3", "Bottom right")),
-        Flag("Dd7to9", "DdrawRemoveScanlines", Picture, "Fill the blank lines in videos", "Only for DirectDraw and Direct3D 1 to 7."),
+        Flag("Dd7to9", "DdrawRemoveScanlines", Picture, "Fill the blank lines in videos", ""),
         Pick("Compatibility", "WinVersionLie", Compat, "Windows version the game sees", "", "off",
             ("off", "The real one"), ("95", "Windows 95"), ("nt4", "Windows NT 4"), ("98", "Windows 98"), ("2000", "Windows 2000"), ("xp", "Windows XP")),
         Flag("Compatibility", "SingleProcAffinity", Compat, "Use only one processor core", "Against crashes and stuttering in games from before 2005."),
         Flag("Compatibility", "FixPerfCounterUptime", Compat, "Hide how long the computer has been running", "Against stuttering in games that cannot cope with more than a day."),
         Flag("Compatibility", "HandleExceptions", Compat, "Catch certain crashes", "For example when an old game measures the speed of the processor."),
         Mods,
-        Flag("Dd7to9", "DdrawLimitDisplayModeCount", Compat, "Offer fewer resolutions", "Some games crash when there are too many. Only for DirectDraw and Direct3D 1 to 7.", true),
-        Pick("ddraw", "DdrawOverrideBitMode", Compat, "Colour depth", "Only for DirectDraw and Direct3D 1 to 7.", "0", ("0", "As the game asks"), ("16", "16 bits"), ("32", "32 bits")) with { Advanced = true },
+        Flag("Dd7to9", "DdrawLimitDisplayModeCount", Compat, "Offer fewer resolutions", "Some games crash when there are too many.", true),
+        Pick("ddraw", "DdrawOverrideBitMode", Compat, "Colour depth", "", "0", ("0", "As the game asks"), ("16", "16 bits"), ("32", "32 bits")) with { Advanced = true },
         Pick("General", "DisableLogging", Log, "Write a log", "", "0", ("0", "On"), ("1", "Off")),
     ];
 }
@@ -296,7 +296,7 @@ public static class SpecialKOptions
         Hdr,
 
         Flag("Window.System", "Borderless", Window, "Window without a frame", "Makes switching to other programs easier. The game itself has to run in a window.", false),
-        Flag("Window.System", "Fullscreen", Window, "Enlarge the window to the whole screen", "Only together with “Window without a frame”.", false),
+        Flag("Window.System", "Fullscreen", Window, "Enlarge the window to the whole screen", "", false),
         Flag("Window.System", "Center", Window, "Centre the window", "", false),
         Flag("Window.System", "RenderInBackground", Window, "Keep running in the background", "The game does not notice that another program is in front.", false),
         Flag("Window.System", "MuteInBackground", Window, "Silent in the background", "", false),

@@ -39,7 +39,7 @@ public sealed class OptionsViewModel : ObservableObject
         ComponentKind.DgVoodoo => Texts.T("For old games with Glide, DirectDraw or Direct3D up to 9."),
         ComponentKind.Xidi => Texts.T("For Xbox controllers in games with DirectInput or WinMM. The usual settings suit most games."),
         ComponentKind.DxWnd => Texts.T("Runs old fullscreen games in a window and works around quirks. DxWnd has far more settings than these: they stand in the file, which its own program can also write."),
-        ComponentKind.DxWrapper => Texts.T("For old games with DirectDraw or Direct3D up to 9, if dgVoodoo 2 does not help. With DDrawCompat, only the settings under “Compatibility” and “Log” take effect."),
+        ComponentKind.DxWrapper => Texts.T("For old games with DirectDraw or Direct3D up to 9, if dgVoodoo 2 does not help."),
         ComponentKind.DDrawCompat => Texts.T("For games with DirectDraw or Direct3D 1 to 7. More settings are in the game itself: press Shift+F11 there. What you export there goes before the settings here."),
         ComponentKind.Dxvk => Texts.T("For games with Direct3D 8 or 9 on graphics cards with Vulkan 1.4, if nothing else helps."),
         ComponentKind.SpecialK => Texts.T("For games with Direct3D 10 to 12, and for older ones together with dgVoodoo 2. Special K has far more settings than these: press Ctrl+Shift+Backspace in the game to open its own window."),
@@ -83,6 +83,7 @@ public sealed class OptionsViewModel : ObservableObject
     /// <summary>Not after each change: an option would move away while it is being set.</summary>
     private void Arrange()
     {
+        Relate();
         foreach (var g in _allGroups) g.Arrange(Scope?.Game is not null, IsOnlyChanged);
         OptionGroup[] shown = [.. _allGroups.Where(g => g.Main.Count + g.More.Count > 0)];
         if (shown.SequenceEqual(Groups)) return;
@@ -240,11 +241,26 @@ public sealed class OptionsViewModel : ObservableObject
     internal void RefreshComputer()
     {
         foreach (var o in Options) o.RefreshComputer();
+        Relate();
     }
+
+    /// <summary>What does nothing with the present choice disappears, and comes back once it does.</summary>
+    private void Relate()
+    {
+        var values = Options.ToDictionary(o => o.Option, o => o.Current);
+        var relevance = new Relevance(Kind, o => values[o], Pc, Scope?.Game?.State.Engines ?? Engines.None);
+        foreach (var o in Options) o.WhyIdle = relevance.WhyIdle(o.Option);
+        foreach (var g in _allGroups) g.Refresh();
+    }
+
+    /// <summary>Where files for this setting lie already, or null.</summary>
+    internal string? FolderFor(Option o) => Kind == ComponentKind.OpenAlSoft && o.Section == "decoder" && _main.Store.Folder(Kind) is { } f && Path.Combine(f, "presets") is var p && Directory.Exists(p) ? p : null;
+    internal void Open(string address) => _main.Open(address);
 
     internal void Changed()
     {
         IsDirty = Options.Any(o => o.IsDirty);
+        Relate();
         RaiseAll(nameof(OnlyChangedText), nameof(CanShowOnlyChanged));
     }
 
@@ -387,10 +403,17 @@ public sealed class OptionGroup(string name, IReadOnlyList<OptionViewModel> all)
     public string Name => name;
     public IReadOnlyList<OptionViewModel> Main { get; private set; } = [];
     public IReadOnlyList<OptionViewModel> More { get; private set; } = [];
-    public bool HasMore => More.Count > 0;
-    public string MoreText => Texts.F("More options ({0})", More.Count);
-    /// <summary>About how high it is while folded up: a check box needs less than a field under its title.</summary>
-    public int Weight => 2 + Main.Sum(o => o.IsFlag ? 2 : 3) + (HasMore ? 2 : 0);
+    /// <summary>Whether anything in it does something at the moment.</summary>
+    public bool IsShown => HasMore || Main.Any(o => o.IsShown);
+    public bool HasMore => More.Any(o => o.IsShown);
+    public string MoreText => Texts.F("More options ({0})", More.Count(o => o.IsShown));
+    /// <summary>
+    /// About how high it is while folded up: a check box needs less than a field under its title. It stays when options
+    /// come and go, or the cards would change sides under the hand.
+    /// </summary>
+    public int Weight { get; private set; }
+
+    internal void Refresh() => RaiseAll(nameof(IsShown), nameof(HasMore), nameof(MoreText));
 
     private bool _isOpen;
     /// <summary>It stays open as long as something in it is wrong: nobody would see why nothing can be saved.</summary>
@@ -407,9 +430,14 @@ public sealed class OptionGroup(string name, IReadOnlyList<OptionViewModel> all)
     internal void Arrange(bool forGame, bool onlyChanged)
     {
         var shown = all.Where(o => onlyChanged ? o.IsSet : forGame || !o.Option.PerGameOnly).ToLookup(o => o.Option.Advanced && !o.IsSet);
-        if (shown[false].SequenceEqual(Main) && shown[true].SequenceEqual(More)) return;
-        (Main, More) = ([.. shown[false]], [.. shown[true]]);
-        RaiseAll(nameof(Main), nameof(More), nameof(HasMore), nameof(MoreText), nameof(Weight));
+        if (!shown[false].SequenceEqual(Main) || !shown[true].SequenceEqual(More))
+        {
+            (Main, More) = ([.. shown[false]], [.. shown[true]]);
+            RaiseAll(nameof(Main), nameof(More));
+        }
+        Refresh();
+        Weight = !IsShown ? 0 : 2 + Main.Where(o => o.IsShown).Sum(o => o.IsFlag ? 2 : 3) + (HasMore ? 2 : 0);
+        Raise(nameof(Weight));
     }
 }
 
@@ -434,11 +462,29 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     public IEnumerable<string> Labels => Choices.Select(c => c.Label);
 
     /// <summary>What on this computer speaks against the setting.</summary>
-    private string? Obstacle => Suitability.Of(owner.Kind, option, Pc);
+    private string? Obstacle => Suitability.Of(option, Pc);
     /// <summary>(What is set can always be taken back.)</summary>
     public bool IsPossible => IsSet || _saved is not null || Obstacle is null;
-    public string? Limit => Obstacle ?? Suitability.WhyFewer(owner.Kind, option, Pc);
+    public string? Limit => Obstacle ?? Suitability.WhyFewer(owner.Kind, option, Pc) ?? WhyIdle;
     public bool HasLimit => Limit is not null;
+
+    private string? _whyIdle;
+    /// <summary>Why it does nothing at the moment, or null.</summary>
+    internal string? WhyIdle
+    {
+        get => _whyIdle;
+        set
+        {
+            _whyIdle = value;
+            RaiseAll(nameof(IsShown), nameof(Limit), nameof(HasLimit), nameof(SpokenHelp));
+        }
+    }
+    /// <summary>(What is set stays in view, with the reason why it does nothing.)</summary>
+    public bool IsShown => WhyIdle is null || IsSet || IsDirty;
+
+    public string? LinkText => option.Link is { } l ? Texts.T(l.Text) : null;
+    public bool HasLink => option.Link is not null;
+    public ICommand OpenLink => new Command(() => owner.Open(option.Link!.Value.Address));
 
     private void FitChoices()
     {
@@ -495,7 +541,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     /// <summary>What screen readers say to the value: what is wrong with it, or else what it does.</summary>
     public string SpokenHelp => Error ?? (Limit is { } l ? $"{Help} {l}" : Help);
     private string Fallback => _inherited ?? option.Default;
-    private string Current => _value ?? Fallback;
+    internal string Current => _value ?? Fallback;
 
     public string DefaultText => Texts.F(owner.Scope?.Game is null || !owner.HasGlobal ? Texts.Mark("Reset to the default: {0}") : Texts.Mark("Reset to the value for all games: {0}"),
         option.LabelOf(Fallback) is { Length: > 0 } l ? l : Texts.T("empty"));
@@ -548,7 +594,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         }
         else
         {
-            var d = new OpenFileDialog { Title = Title, Filter = Texts.T(option.Filter) };
+            var d = new OpenFileDialog { Title = Title, Filter = Texts.T(option.Filter), InitialDirectory = owner.FolderFor(option) ?? "" };
             if (d.ShowDialog() == true) Value = d.FileName;
         }
     }

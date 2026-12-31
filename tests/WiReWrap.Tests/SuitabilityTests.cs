@@ -92,7 +92,7 @@ public class SuitabilityTests
     public void SettingsFollowTheScreenAndTheSpeakers()
     {
         var hdr = SpecialKOptions.Hdr;
-        string? Hdr(params Screen[] s) => Suitability.Of(ComponentKind.SpecialK, hdr, Modern with { Screens = s });
+        string? Hdr(params Screen[] s) => Suitability.Of(hdr, Modern with { Screens = s });
         Screen plain = new("", 1, 1, 60, false, false), off = plain with { CanHdr = true }, on = off with { HdrOn = true };
         Assert.Null(Hdr(plain, on));
         Assert.Null(Hdr());
@@ -109,8 +109,55 @@ public class SuitabilityTests
                 o.Choices.Select(c => c.Value).Where(v => !Suitability.IsPossible(kind, o, v, stereo)).Order());
             Assert.NotNull(Suitability.WhyFewer(kind, o, stereo));
         }
+    }
+
+    /// <summary>The keys of what does nothing with these values.</summary>
+    private static string[] Idle(ComponentKind kind, Engines parts, Computer? pc, params (string Key, string Value)[] set)
+    {
+        var r = new Relevance(kind, o => set.FirstOrDefault(s => s.Key == (o.Bit == 0 ? o.Key : $"{o.Key}:{o.Bit:x}")).Value ?? o.Default, pc, parts);
+        return [.. OptionFile.OptionsOf(kind).Where(o => r.WhyIdle(o) is not null).Select(o => o.Key)];
+    }
+
+    [Fact]
+    public void WhatDoesNothingWithTheChosenSpeakersIsLeftOut()
+    {
+        string[] forHeadphones = ["stereo-mode", "stereo-encoding", "hrtf-mode", "default-hrtf", "hrtf-paths", "cf_level"], forSurround = ["hq-mode", "front-stablizer", "surround51"];
+        var six = Idle(ComponentKind.OpenAlSoft, 0, null, ("channels", "surround51"));
+        Assert.Empty(forHeadphones.Except(six));
+        Assert.Empty(forSurround.Intersect(six));
+        Assert.Contains("surround71", six);
+        // ("Automatic" is what Windows has set up, and nothing is left out while that is not known)
+        Assert.Equal(six, Idle(ComponentKind.OpenAlSoft, 0, Modern with { Sound = new("Speakers", 6, 48000, false) }));
+        var two = Idle(ComponentKind.OpenAlSoft, 0, Modern with { Sound = new("Speakers", 2, 48000, false) });
+        Assert.Empty(forHeadphones.Intersect(two));
+        Assert.Empty(forSurround.Except(two));
+        Assert.Empty(forHeadphones.Concat(forSurround).Intersect(Idle(ComponentKind.OpenAlSoft, 0, null)));
+        Assert.Contains("hrtf-mode", Idle(ComponentKind.OpenAlSoft, 0, null, ("channels", "stereo"), ("stereo-encoding", "basic")));
+
+        Assert.Contains("hrtf", Idle(ComponentKind.Real, 0, null, ("speakers", "5.1")));
+        Assert.DoesNotContain("hrtf", Idle(ComponentKind.Real, 0, null, ("speakers", "headphones")));
+        // (the file for the speakers says how far away they are)
+        Assert.DoesNotContain("speaker-dist", Idle(ComponentKind.OpenAlSoft, 0, null, ("channels", "surround51"), ("nfc", "true")));
+        Assert.Contains("speaker-dist", Idle(ComponentKind.OpenAlSoft, 0, null, ("channels", "surround51"), ("nfc", "true"), ("surround51", "my.ambdec")));
+    }
+
+    [Fact]
+    public void WhatNeedsAnotherSettingIsLeftOutWithoutIt()
+    {
+        Assert.Contains("logeax", Idle(ComponentKind.Real, 0, null));
+        Assert.DoesNotContain("logeax", Idle(ComponentKind.Real, 0, null, ("log", "1")));
+        Assert.Contains("FullScreenMode", Idle(ComponentKind.DgVoodoo, Engines.DgDirect3D8, null));
+        Assert.DoesNotContain("FullScreenMode", Idle(ComponentKind.DgVoodoo, Engines.DgDirect3D8, null, ("AppControlledScreenMode", "false")));
+        Assert.DoesNotContain("FullScreenMode", Idle(ComponentKind.DgVoodoo, Engines.DgGlide, null));
+        Assert.Contains("3DfxWatermark", Idle(ComponentKind.DgVoodoo, Engines.DgDirect3D8, null));
+        Assert.DoesNotContain("sizx0", Idle(ComponentKind.DxWnd, 0, null));
+        Assert.Contains("sizx0", Idle(ComponentKind.DxWnd, 0, null, ("coord0", "3")));
+        Assert.DoesNotContain("sizx0", Idle(ComponentKind.DxWnd, 0, null, ("coord0", "3"), ("flagg0:10", "true")));
+        Assert.Contains("DdrawRemoveScanlines", Idle(ComponentKind.DxWrapper, Engines.DxDirect3D8, null));
+        Assert.DoesNotContain("LimitPerFrameFPS", Idle(ComponentKind.DxWrapper, Engines.DxDirect3D8, null));
         // (every setting named there exists)
-        Assert.Equal(8, OptionFile.OptionsOf(ComponentKind.OpenAlSoft).Count(o => Suitability.Of(ComponentKind.OpenAlSoft, o, stereo) is not null));
+        foreach (var kind in OptionFile.Kinds)
+            Assert.True(Idle(kind, Wrappers.EnginesOf(kind), Modern).Length < OptionFile.OptionsOf(kind).Count);
     }
 
     [Fact]

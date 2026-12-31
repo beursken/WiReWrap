@@ -34,6 +34,7 @@ public partial class TextTests
         {
             used.UnionWith([o.Group, o.Title, o.Help, .. o.Choices.Where(c => c.Label != c.Value).Select(c => c.Label)]);
             if (o.Type == OptionType.File) used.Add(o.Filter);
+            if (o.Link is { } link) used.Add(link.Text);
         }
         foreach (var p in Profile.All) used.UnionWith([p.Title, p.Help]);
         used.UnionWith([GameScanner.PlainFolder, GameScanner.OwnFolder, GameScanner.ByHand, GameScanner.RegistryKeys, GameScanner.InstalledPrograms]);

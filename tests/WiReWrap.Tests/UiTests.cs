@@ -577,18 +577,19 @@ public class UiTests(Ui ui)
     public Task ADefaultThatIsWrittenOutIsNoChange() => ui.RunAsync(async (main, window, t) =>
     {
         Profile.All.First(p => p.Id == "stereo").Apply(main.Paths);
+        File.AppendAllText(main.Paths.AlsoftIni, "resampler=spline\r\n");
         main.Alsoft.Load();
         await main.Alsoft.Loading;
-        var method = main.Alsoft.Options.First(o => o.Option.Key == "stereo-encoding");
-        Assert.Equal((2, false, false), (main.Alsoft.Options.Count(o => o.IsSet), method.IsSet, main.Alsoft.IsDirty));
+        var method = main.Alsoft.Options.First(o => o.Option.Key == "resampler");
+        Assert.Equal((3, false, false), (main.Alsoft.Options.Count(o => o.IsSet), method.IsSet, main.Alsoft.IsDirty));
         // (for a game it can stand against the value for all games)
         var (game, _) = await AddGameAsync(main, t);
-        File.WriteAllText(OptionFile.PathOf(ComponentKind.OpenAlSoft, game.Exe), "[general]\r\nstereo-encoding=basic\r\n");
+        File.WriteAllText(OptionFile.PathOf(ComponentKind.OpenAlSoft, game.Exe), "[general]\r\nresampler=spline\r\n");
         main.Alsoft.Show(game);
         await main.Alsoft.Loading;
         main.Alsoft.Load();
         await main.Alsoft.Loading;
-        Assert.True(main.Alsoft.Options.First(o => o.Option.Key == "stereo-encoding").IsSet);
+        Assert.True(main.Alsoft.Options.First(o => o.Option.Key == "resampler").IsSet);
     });
 
     [Fact]
@@ -617,6 +618,7 @@ public class UiTests(Ui ui)
     {
         main.ShownPage = Page.Real;
         await main.Real.Loading;
+        main.Real.Groups.Single(g => g.More.Any(o => o.Option.Key == "buffers")).IsOpen = true;
         await Ui.ShownAsync();
         var buffers = main.Real.Options.First(o => o.Option.Key == "buffers");
         var box = Ui.All<NumberBox>(window).First(b => b.DataContext == buffers);
@@ -636,6 +638,25 @@ public class UiTests(Ui ui)
         var plus = Ui.All<RepeatButton>(window).First(b => b.DataContext == buffers && AutomationProperties.GetName(b) == "Increase");
         plus.Command.Execute(plus.CommandParameter);
         Assert.Equal("3", box.Text);
+    });
+
+    [Fact]
+    public Task OptionsComeAndGoWithWhatTheyDependOn() => ui.RunAsync(async (main, window, t) =>
+    {
+        var page = main.Alsoft;
+        main.ShownPage = Page.Alsoft;
+        await page.Loading;
+        OptionViewModel Of(string key) => page.Options.First(o => o.Option.Key == key);
+        Of("channels").Value = "stereo";
+        Assert.Equal((true, false), (Of("hrtf-mode").IsShown, Of("hq-mode").IsShown));
+        Of("hrtf-mode").Value = "ambi1";
+        Of("channels").Value = "surround51";
+        // (what is set stays, and says why it does nothing)
+        Assert.Equal((true, true, false, true), (Of("hrtf-mode").IsShown, Of("hrtf-mode").HasLimit, Of("cf_level").IsShown, Of("hq-mode").IsShown));
+        await Ui.ShownAsync();
+        Assert.DoesNotContain(Ui.All<ComboBox>(window), b => b.IsVisible && b.DataContext == Of("cf_level"));
+        Of("hrtf-mode").Reset.Execute(null);
+        Assert.False(Of("hrtf-mode").IsShown);
     });
 
     [Fact]

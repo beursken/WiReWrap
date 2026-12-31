@@ -43,10 +43,13 @@ public sealed class Columns : Panel
         _split = isWide ? SplitOf([.. children.Select(GetWeight)]) : children.Count;
         var width = WidthOf(available.Width);
         foreach (var c in children) c.Measure(new Size(width, double.PositiveInfinity));
-        double Height(IEnumerable<UIElement> column) => column.Sum(c => c.DesiredSize.Height + Gap);
+        double Height(IEnumerable<UIElement> column) => column.Sum(SpaceFor);
         return new Size(double.IsInfinity(width) ? children.Select(c => c.DesiredSize.Width).DefaultIfEmpty().Max() : _split < children.Count ? 2 * width + Gap : width,
             Math.Max(Height(children.Take(_split)), Height(children.Skip(_split))));
     }
+
+    // (what is hidden leaves no gap)
+    private static double SpaceFor(UIElement c) => c.DesiredSize.Height is > 0 and var height ? height + Gap : 0;
 
     private double WidthOf(double all) => Math.Min(MaxColumn, _split < InternalChildren.Count ? (all - Gap) / 2 : all);
 
@@ -58,7 +61,7 @@ public sealed class Columns : Panel
             if (i == _split) y = 0;
             var c = InternalChildren[i];
             c.Arrange(new Rect(i < _split ? 0 : width + Gap, y, width, c.DesiredSize.Height));
-            y += c.DesiredSize.Height + Gap;
+            y += SpaceFor(c);
         }
         return final;
     }

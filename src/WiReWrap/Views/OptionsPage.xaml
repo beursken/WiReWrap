@@ -131,7 +131,7 @@
             </Style.Triggers>
         </Style>
         <DataTemplate x:Key="Option">
-            <Grid Margin="0,12,0,0">
+            <Grid Margin="0,12,0,0" Visibility="{Binding IsShown, Converter={StaticResource Visible}}">
                 <Border Style="{StaticResource ChangedBar}" />
                 <StackPanel>
                     <TextBlock Text="{Binding Title}" Style="{StaticResource OptionTitle}" Margin="0,0,0,4" Visibility="{Binding HasTitleAbove, Converter={StaticResource Visible}}" />
@@ -142,12 +142,13 @@
                     </DockPanel>
                     <TextBlock Text="{Binding Help}" Visibility="{Binding HasHelp, Converter={StaticResource Visible}}" Style="{StaticResource BelowOption}" />
                     <TextBlock Text="{Binding Limit}" Visibility="{Binding HasLimit, Converter={StaticResource Visible}}" Style="{StaticResource BelowOption}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding OpenLink}" Content="{Binding LinkText}" Visibility="{Binding HasLink, Converter={StaticResource Visible}}" />
                     <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Error}" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding Error}" Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="OptionGroup">
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Card}" Visibility="{Binding IsShown, Converter={StaticResource Visible}}">
                 <StackPanel>
                     <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" />
                     <ItemsControl ItemsSource="{Binding Main}" ItemTemplate="{StaticResource Option}" Focusable="False" />

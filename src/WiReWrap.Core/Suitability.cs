@@ -68,27 +68,14 @@ public static class Suitability
     // ---------------------------------------------------------------- single settings
 
     /// <summary>What on this computer speaks against a setting, or null.</summary>
-    public static string? Of(ComponentKind kind, Option o, Computer? pc)
+    public static string? Of(Option o, Computer? pc)
     {
         if (pc is null) return null;
         if (o == SpecialKOptions.Hdr && pc.Screens.Count > 0)
             return !pc.CanHdr ? Texts.T("Not possible here: no screen that is turned on can do HDR.")
                 : !pc.HdrOn ? Texts.T("Not possible at the moment: HDR is turned off in Windows. Turn it on under “System > Display > HDR”.") : null;
-        if (ChannelsFor(kind, o) is { } needed && pc.Sound is { Channels: > 0 } sound && sound.Channels < needed)
-            return TooFew(sound);
         return null;
     }
-
-    /// <summary>How many channels a setting is about, if it is about more than two.</summary>
-    private static int? ChannelsFor(ComponentKind kind, Option o) => kind != ComponentKind.OpenAlSoft ? null : (o.Section, o.Key) switch
-    {
-        ("general", "front-stablizer") or ("decoder", "surround51") => 6,
-        ("decoder", "surround61") => 7,
-        ("decoder", "surround71" or "3d71") => 8,
-        ("decoder", "surround714") => 12,
-        ("decoder", "quad" or "distance-comp") => 4,
-        _ => null,
-    };
 
     /// <summary>What speaks against a sound profile, or null.</summary>
     public static string? Of(Profile p, Computer? pc) => HasChannels(p.Id, pc) ? null : TooFew(pc!.Sound!);

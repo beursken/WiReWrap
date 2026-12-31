@@ -112,7 +112,7 @@ public sealed class ComputerViewModel : ObservableObject
                 Line(Texts.T("Surround sound"), pc.Sound is { Channels: > 0 and <= 2 } s ? Texts.F("Windows plays through “{0}” ({1}). Headphones get directions all the same, through HRTF.", s.Name, Suitability.SpeakersOf(s.Channels)) : silent),
                 Line(Texts.T("dgVoodoo 2 for old graphics"), For(Engines.DgDirect3D9, Bits.X86)),
                 Line("DXVK", For(Engines.Dxvk, Bits.X86) ?? For(Engines.Dxvk, Bits.X64)),
-                Line(Texts.T("HDR through Special K"), Suitability.Of(ComponentKind.SpecialK, SpecialKOptions.Hdr, pc)),
+                Line(Texts.T("HDR through Special K"), Suitability.Of(SpecialKOptions.Hdr, pc)),
                 Line("Xidi", VcRuntime.IsInstalled(Bits.X86) && VcRuntime.IsInstalled(Bits.X64) ? null : Texts.T("The Visual C++ runtime by Microsoft is missing. It can be installed under “Updates”.")),
             ];
         }
