@@ -347,6 +347,47 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task AGameStaysInTheListWithAnotherProgram() => ui.RunAsync(async (main, window, t) =>
+    {
+        var games = main.Games;
+        string draw = t.Pe(@"Many\draw.exe", text: "ddraw.dll"), plain = t.Pe(@"Many\plain.exe"), sound = t.Pe(@"Many\sound.exe", text: "dsound.dll");
+        var found = new FoundGame("Many", t["Many"], draw, [draw, plain, sound], "Steam", null) { Starter = plain };
+        var game = new GameViewModel(main, found, null);
+        games.Games.Add(game);
+        games.Show = games.Choices.Single(c => c.Kind == GameFilter.Graphics);
+        games.Selected = game;
+        await Ui.ShownAsync();
+        Assert.Contains("plain.exe", game.ProgramNote);
+        var group = game.Group;
+        async Task Choose(string exe)
+        {
+            game.Exe = exe;
+            await Ui.ShownAsync();
+            while (game.Job.IsRunning) await Task.Delay(10);
+            await Ui.ShownAsync();
+            Assert.Equal((exe, group), (game.Exe, game.Group));
+            Assert.Same(game, games.Selected);
+            Assert.True(games.View.Contains(game));
+        }
+        await Choose(plain);
+        Assert.DoesNotContain("plain.exe", game.ProgramNote);
+        await Choose(sound);
+        await Choose(draw);
+
+        // also after the next start of WiReWrap, and the other way round: what suits only the chosen program counts as well
+        Assert.True(new GameViewModel(main, found, plain).IsShownFor(GameFilter.Graphics));
+        Assert.True(new GameViewModel(main, found with { Exe = plain }, draw).IsShownFor(GameFilter.Graphics));
+        // what no longer belongs to the kind goes with the next choice of a kind
+        var other = new GameViewModel(main, found with { Exe = plain }, null);
+        games.Games.Add(other);
+        games.KeepInView(other);
+        games.Update();
+        Assert.True(games.View.Contains(other));
+        games.Show = games.Choices.Single(c => c.Kind == GameFilter.SetUp);
+        Assert.False(games.View.Contains(other));
+    });
+
+    [Fact]
     public Task TheListCanBeLimitedToAKindOfWrapper() => ui.RunAsync(async (main, window, t) =>
     {
         var games = main.Games;

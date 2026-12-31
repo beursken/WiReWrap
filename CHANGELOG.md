@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [1.0.0-beta.2] - 2026-12-31
+
+- A game stays in the list, and in its place there, when another program file is chosen for it
+- Reads from Steam, Epic, EA app, Xbox and itch.io, and as before from GOG, with which program they start a game. WiReWrap sets up the game itself and starts it the same way.
+
 ## [1.0.0-beta.1] - 2026-12-31
 
 First version, as a beta: it can still have bugs.

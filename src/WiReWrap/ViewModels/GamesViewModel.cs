@@ -49,7 +49,7 @@ public sealed class GamesViewModel : ObservableObject
         View.GroupDescriptions.Add(new PropertyGroupDescription(nameof(GameViewModel.Group)));
         View.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.GroupOrder), ListSortDirection.Ascending));
         View.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.Title), ListSortDirection.Ascending));
-        View.Filter = o => (Show.Kind == GameFilter.All || ((GameViewModel)o).IsShownFor(Show.Kind)) && (Filter.Length == 0 || ((GameViewModel)o).Title.Contains(Filter, StringComparison.CurrentCultureIgnoreCase));
+        View.Filter = o => (Show.Kind == GameFilter.All || o == _keptInView || ((GameViewModel)o).IsShownFor(Show.Kind)) && (Filter.Length == 0 || ((GameViewModel)o).Title.Contains(Filter, StringComparison.CurrentCultureIgnoreCase));
         _show = Choices.FirstOrDefault(c => c.Kind == main.Settings.Show) ?? Choices[0];
         Scan = new Command(() => ScanAsync().Go(), () => Job.IsIdle);
         Add = new Command(() => AddGameAsync().Go(), () => Job.IsIdle);
@@ -108,12 +108,17 @@ public sealed class GamesViewModel : ObservableObject
         {
             var last = Selected ?? _hidden;
             if (value is null || !Set(ref _show, value)) return;
+            _keptInView = null;
             foreach (var g in Games) g.RefreshCaption();
             RefreshView(last);
             _main.Settings.Show = value.Kind;
             _main.SaveSettings();
         }
     }
+
+    private GameViewModel? _keptInView;
+    /// <summary>A game that is being changed stays in the list until another kind is chosen, even if it is no longer of the kind shown.</summary>
+    internal void KeepInView(GameViewModel game) => _keptInView = game;
 
     private void RefreshView(GameViewModel? last)
     {

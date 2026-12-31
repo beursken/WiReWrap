@@ -264,15 +264,15 @@ public class SuitabilityTests
         Assert.Empty(ItchLibrary.Read(t["none.db"]));
         Assert.Equal(0, sqlite3_open(t["butler.db"], out var db));
         Assert.Equal(0, sqlite3_exec(db, """
-            CREATE TABLE caves (id TEXT, game_id INTEGER, install_location_id TEXT, install_folder_name TEXT, custom_install_folder TEXT);
+            CREATE TABLE caves (id TEXT, game_id INTEGER, install_location_id TEXT, install_folder_name TEXT, custom_install_folder TEXT, verdict TEXT);
             CREATE TABLE install_locations (id TEXT, path TEXT);
             CREATE TABLE games (id INTEGER, title TEXT, classification TEXT);
             INSERT INTO install_locations VALUES ('l', 'D:\itch');
             INSERT INTO games VALUES (1, 'Größe', 'game'), (2, 'Music', 'soundtrack'), (3, 'Own', 'game');
-            INSERT INTO caves VALUES ('a', 1, 'l', 'groesse', ''), ('b', 2, 'l', 'music', ''), ('c', 3, NULL, NULL, 'E:\Own'), ('d', 4, NULL, NULL, NULL);
+            INSERT INTO caves VALUES ('a', 1, 'l', 'groesse', '', '{"candidates":[{"path":"run.sh","flavor":"linux"},{"path":"bin/g.exe","flavor":"windows"}]}'), ('b', 2, 'l', 'music', '', ''), ('c', 3, NULL, NULL, 'E:\Own', NULL), ('d', 4, NULL, NULL, NULL, NULL);
             """, 0, 0, 0));
         Assert.Equal(0, sqlite3_close(db));
-        Assert.Equal([("Größe", @"D:\itch\groesse"), ("Own", @"E:\Own")], ItchLibrary.Read(t["butler.db"]).Select(c => (c.Title, c.Folder)));
+        Assert.Equal([("Größe", @"D:\itch\groesse", "bin/g.exe"), ("Own", @"E:\Own", null)], ItchLibrary.Read(t["butler.db"]).Select(c => (c.Title, c.Folder, c.Exe)));
         File.WriteAllText(t["bad.db"], new string('x', 5000));
         Assert.Throws<IOException>(() => ItchLibrary.Read(t["bad.db"]));
     }

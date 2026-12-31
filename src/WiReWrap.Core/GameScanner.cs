@@ -5,7 +5,11 @@ using Microsoft.Win32;
 namespace WiReWrap.Core;
 
 /// <summary>A game found on this computer. <see cref="Info"/> is null for one that is in no list: the user added it, or a store has installed it.</summary>
-public sealed record FoundGame(string Title, string Folder, string Exe, IReadOnlyList<string> Executables, string Source, GameInfo? Info);
+public sealed record FoundGame(string Title, string Folder, string Exe, IReadOnlyList<string> Executables, string Source, GameInfo? Info)
+{
+    /// <summary>With what the store starts the game, if that is another program than <see cref="Exe"/>.</summary>
+    public string? Starter { get; init; }
+}
 
 /// <summary>A place where something is installed, with the title it goes by there.</summary>
 public sealed record Candidate(string Title, string Folder, string Source, string? Exe = null);
@@ -71,15 +75,23 @@ public sealed partial class GameScanner(GameDatabase database)
         if (!Path.IsPathFullyQualified(c.Folder)) return null;
         var (info, isOfStore) = (Info(c), Stores.Contains(c.Source));
         if (info is null && !isOfStore || !Directory.Exists(c.Folder) || IsShared(c.Folder)) return null;
-        var exes = GameAnalyzer.FindExecutables(c.Folder, info?.Name ?? c.Title, c.Exe);
+        var start = isOfStore ? StartPrograms.In(c.Folder, c.Source switch { "EA app" => StartPrograms.OfEa(c.Folder), "Xbox" => StartPrograms.OfXbox(c.Folder), _ => c.Exe }) : null;
+        var exes = GameAnalyzer.FindExecutables(c.Folder, info?.Name ?? c.Title, start ?? c.Exe);
         if (exes.Count == 0) return null;
+        // (of several versions of a game, a starter in a folder of its own starts the one beside it: Diablo from GOG)
+        if (start is not null && Path.GetDirectoryName(start)! is var beside && !IsIn(exes[0], beside)
+            && exes.FirstOrDefault(e => IsIn(e, beside) && !e.Equals(start, StringComparison.OrdinalIgnoreCase)) is { } started) exes = [started, .. exes.Where(e => e != started)];
         // a folder's name alone is weak: with a 64-bit program in it, it is a later game of the same name (of some, that is known)
         if (info is not null && (info.X86 || c.Source is PlainFolder or OwnFolder && info.Api != "openal") && PeFile.Read(exes[0]).Bits == Bits.X64)
         {
             if (!isOfStore) return null;
             info = null;
         }
-        return new FoundGame(info?.Name ?? (c.Title.Trim() is { Length: > 0 } title ? title : TitleOf(exes[0])), Clean(c.Folder), exes[0], exes, c.Source, info);
+        return new FoundGame(info?.Name ?? (c.Title.Trim() is { Length: > 0 } title ? title : TitleOf(exes[0])), Clean(c.Folder), exes[0], exes, c.Source, info)
+        {
+            // (DOSBox would need to be told which game)
+            Starter = start is not null && !start.Equals(exes[0], StringComparison.OrdinalIgnoreCase) && !GameAnalyzer.IsEmulator(start) ? start : null,
+        };
     }
 
     private static readonly HashSet<string> SharedFolders = new(new[]
@@ -122,12 +134,13 @@ public sealed partial class GameScanner(GameDatabase database)
 
     // ---------------------------------------------------------------- the stores
 
+    private static string? SteamRoot() => ReadString(Registry.CurrentUser, @"Software\Valve\Steam", "SteamPath")
+                                          ?? ReadString(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath");
+
     /// <summary>The folders in which Steam keeps its games ("steamapps").</summary>
     internal static IEnumerable<string> SteamLibraries()
     {
-        var root = ReadString(Registry.CurrentUser, @"Software\Valve\Steam", "SteamPath")
-                   ?? ReadString(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath");
-        if (root is null) yield break;
+        if (SteamRoot() is not { } root) yield break;
         var libs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Clean(root) };
         // (the client keeps the list in two places, and one may be missing)
         foreach (var vdf in new[] { "steamapps", "config" }.Select(d => Path.Combine(root, d, "libraryfolders.vdf")).Where(File.Exists))
@@ -135,14 +148,18 @@ public sealed partial class GameScanner(GameDatabase database)
         foreach (var apps in libs.Select(l => Path.Combine(l, "steamapps")).Where(Directory.Exists)) yield return apps;
     }
 
-    private static IEnumerable<Candidate> Steam() =>
-        SteamLibraries().SelectMany(apps => Safe(SteamGames(apps)));
-
-    private static IEnumerable<Candidate> SteamGames(string apps)
+    private static IEnumerable<Candidate> Steam()
     {
+        var games = SteamLibraries().SelectMany(apps => Safe(SteamGames(apps))).ToList();
+        var programs = games.Count > 0 && SteamRoot() is { } root ? StartPrograms.OfSteam(root, games.Select(g => g.Id).ToHashSet()) : [];
+        return games.Select(g => g.Game with { Exe = programs.GetValueOrDefault(g.Id) });
+    }
+
+    private static IEnumerable<(uint Id, Candidate Game)> SteamGames(string apps)
+    {
+        const uint SharedRuntimes = 228980;
         foreach (var acf in Directory.GetFiles(apps, "appmanifest_*.acf"))
-            // (this number stands for the runtimes that all games share)
-            if (!acf.EndsWith("_228980.acf", StringComparison.OrdinalIgnoreCase) && SteamGame(apps, acf) is { } game) yield return game;
+            if (uint.TryParse(SteamId().Match(Path.GetFileName(acf)).Groups[1].Value, out var id) && id != SharedRuntimes && SteamGame(apps, acf) is { } game) yield return (id, game);
     }
 
     private static Candidate? SteamGame(string apps, string acf)
@@ -245,15 +262,16 @@ public sealed partial class GameScanner(GameDatabase database)
         if (!Directory.Exists(dir)) yield break;
         foreach (var file in Directory.GetFiles(dir, "*.item"))
         {
-            string? name = null, path = null;
+            string? name = null, path = null, exe = null;
             try
             {
                 using var doc = JsonDocument.Parse(Read(file));
                 name = doc.RootElement.GetProperty("DisplayName").GetString();
                 path = doc.RootElement.GetProperty("InstallLocation").GetString();
+                exe = doc.RootElement.TryGetProperty("LaunchExecutable", out var start) ? start.GetString() : null;
             }
             catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { ErrorLog.Note(e, "Reading " + file); }
-            if (path is not null) yield return new Candidate(name ?? "", path, "Epic Games");
+            if (path is not null) yield return new Candidate(name ?? "", path, "Epic Games", exe);
         }
     }
 
@@ -365,7 +383,7 @@ public sealed partial class GameScanner(GameDatabase database)
     // ---------------------------------------------------------------- small things
 
     /// <summary>One unreadable source must not end the whole search.</summary>
-    private static IEnumerable<Candidate> Safe(IEnumerable<Candidate> all)
+    private static IEnumerable<T> Safe<T>(IEnumerable<T> all)
     {
         using var e = all.GetEnumerator();
         while (true)

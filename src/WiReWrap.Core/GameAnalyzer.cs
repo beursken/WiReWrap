@@ -220,6 +220,7 @@ public static partial class GameAnalyzer
         return new GameAnalysis(bits, ds, al, engines, reason);
     }
 
+    internal static bool IsEmulator(string exe) => EmulatorOf(Path.GetFileNameWithoutExtension(exe)) is not null;
     private static string? EmulatorOf(string name) =>
         name.StartsWith("dosbox", StringComparison.OrdinalIgnoreCase) ? "DOSBox" : name.StartsWith("scummvm", StringComparison.OrdinalIgnoreCase) ? "ScummVM" : null;
 

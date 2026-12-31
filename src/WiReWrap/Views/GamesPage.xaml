@@ -232,7 +232,7 @@
                                     <StackPanel Margin="0,0,0,16" Visibility="{Binding HasSeveralExecutables, Converter={StaticResource Visible}}">
                                         <TextBlock Text="{l:T 'Program file'}" Margin="0,0,0,4" />
                                         <ComboBox ItemsSource="{Binding Programs}" SelectedValuePath="Exe" SelectedValue="{Binding Exe}" IsEnabled="{Binding Job.IsIdle}" ToolTip="{Binding Exe}" AutomationProperties.Name="{l:T 'Program file'}" />
-                                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{l:T 'WiReWrap judges by name, size, place and what the program uses. If the game starts with another program, choose that one.'}" />
+                                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding ProgramNote}" />
                                     </StackPanel>
 
                                     <ContentControl DataContext="{Binding Recommended}" Margin="0,2,0,16" Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">

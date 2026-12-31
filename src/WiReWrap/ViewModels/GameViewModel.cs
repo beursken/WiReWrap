@@ -49,6 +49,7 @@ public sealed partial class GameViewModel : ObservableObject
         _game = game;
         _exe = chosen is not null && game.Executables.Contains(chosen, StringComparer.OrdinalIgnoreCase) ? chosen : game.Exe;
         Analysis = GameAnalyzer.Analyze(_exe, game.Info);
+        _likeliest = _exe == game.Exe ? Analysis : GameAnalyzer.Analyze(game.Exe, game.Info);
         State = Installer.GetState(_exe);
         Fixes = new FixesViewModel(main, this, game.Info);
         Intros = new IntrosViewModel(main, this, game);
@@ -371,6 +372,8 @@ public sealed partial class GameViewModel : ObservableObject
     public bool HasNote => Note.Length > 0;
 
     public GameAnalysis Analysis { get; private set; }
+    /// <summary>The same for the likeliest program. Where the game stands in the list does not depend on which one is chosen.</summary>
+    private readonly GameAnalysis _likeliest;
     /// <summary>What speaks for this choice, beyond what was recognised.</summary>
     public string Reason => Texts.T(Analysis.Reason);
     public bool HasReason => Reason.Length > 0;
@@ -401,9 +404,10 @@ public sealed partial class GameViewModel : ObservableObject
     public bool HasLastRun => (State.Engines & Engines.Sound) != 0;
     /// <summary>A store has installed it, and it is in no list: nothing is set up there unasked.</summary>
     internal bool IsUnlisted => _game.Info is null && !IsManual;
-    public string Group => IsInstalled ? Texts.T("Already set up") : IsUnlisted ? Texts.T("Other installed games") : Analysis.Supported ? Texts.T("Found") : Texts.T("Not suitable");
-    public int GroupOrder => IsInstalled ? 0 : IsUnlisted ? 3 : Analysis.Supported ? 1 : 2;
-    internal bool IsShownFor(GameFilter kind) => kind == GameFilter.SetUp ? IsInstalled : Suitability.IsFor(kind, Analysis, _game.Info, Recommended.Advised);
+    public string Group => IsInstalled ? Texts.T("Already set up") : IsUnlisted ? Texts.T("Other installed games") : IsUsable ? Texts.T("Found") : Texts.T("Not suitable");
+    public int GroupOrder => IsInstalled ? 0 : IsUnlisted ? 3 : IsUsable ? 1 : 2;
+    private bool IsUsable => Analysis.Supported || _likeliest.Supported;
+    internal bool IsShownFor(GameFilter kind) => kind == GameFilter.SetUp ? IsInstalled : new[] { Analysis, _likeliest }.Any(a => Suitability.IsFor(kind, a, _game.Info, Recommended.Advised));
     /// <summary>What stands below the name in the list: which wrappers are meant, where it is limited to games that some suit.</summary>
     public string Caption => FittingFor(_main.Games.Show.Kind) is { Length: > 0 } names ? Texts.F("Suitable: {0}", names) : Status;
     internal void RefreshCaption() => Raise(nameof(Caption));
@@ -468,6 +472,10 @@ public sealed partial class GameViewModel : ObservableObject
     /// <summary>The likeliest comes first.</summary>
     public IReadOnlyList<ProgramChoice> Programs => [.. _game.Executables.Select((exe, i) => (Exe: exe, Name: Path.GetRelativePath(_game.Folder, exe), IsFirst: i == 0))
         .Select(p => new ProgramChoice(p.Exe, p.IsFirst ? Texts.F("{0} (most likely the game)", p.Name) : p.Name))];
+    /// <summary>The store's own starter, as long as no other program than the likeliest is chosen.</summary>
+    private string? Starter => _exe == _game.Exe ? _game.Starter : null;
+    public string ProgramNote => Starter is { } starter ? Texts.F("WiReWrap sets up this program and starts the game with {0}, as {1} does.", Path.GetFileName(starter), _game.Source)
+        : Texts.T("WiReWrap judges by the store, the name, size and place, and by what the program uses. If this is not the game, choose another one.");
     public bool HasSeveralExecutables => _game.Executables.Count > 1;
     private string _exe;
     public string Exe
@@ -499,7 +507,8 @@ public sealed partial class GameViewModel : ObservableObject
             if (restore == false) kept = Exe;
         }
         _exe = exe;
-        Raise(nameof(Exe));
+        RaiseAll(nameof(Exe), nameof(ProgramNote));
+        _main.Games.KeepInView(this);
         // (what was started is another program)
         _starts++;
         _started = null;
@@ -519,7 +528,7 @@ public sealed partial class GameViewModel : ObservableObject
     }
 
     /// <summary>Whether this is the same find of an earlier search.</summary>
-    internal bool IsFor(FoundGame g) => g.Exe == _game.Exe && g.Title == _game.Title && g.Source == _game.Source && g.Info?.Name == _game.Info?.Name && g.Executables.SequenceEqual(_game.Executables);
+    internal bool IsFor(FoundGame g) => g.Exe == _game.Exe && g.Title == _game.Title && g.Source == _game.Source && g.Starter == _game.Starter && g.Info?.Name == _game.Info?.Name && g.Executables.SequenceEqual(_game.Executables);
 
     public RecommendationViewModel Recommended { get; }
     public FixesViewModel Fixes { get; }
@@ -658,7 +667,7 @@ public sealed partial class GameViewModel : ObservableObject
 
     private async Task StartGameAsync()
     {
-        var (paths, exe, folder, engines, title) = (_main.Paths, Exe, Folder, State.Engines, Title);
+        var (paths, exe, starter, engines, title) = (_main.Paths, Exe, Starter, State.Engines, Title);
         _started = DateTime.Now;
         var start = ++_starts;
         Failed = null;
@@ -677,7 +686,8 @@ public sealed partial class GameViewModel : ObservableObject
                     catch (Win32Exception e) { throw new UserException(Texts.F("{0} could not be started: {1}", title, MainViewModel.ReasonOf(e, exe)), e); }
                     return;
                 }
-                var (program, arguments) = (FileMarks.StarterOf(exe) ?? exe, FileMarks.StartArguments(exe));
+                var program = starter is not null && File.Exists(starter) ? starter : FileMarks.StarterOf(exe) ?? exe;
+                var arguments = program == exe ? FileMarks.StartArguments(exe) : "";
                 // (the shell hands this program's variables on to the game; other ways to start it cannot ask for administrator's rights)
                 lock (Starting)
                 {
@@ -686,7 +696,7 @@ public sealed partial class GameViewModel : ObservableObject
                     try
                     {
                         foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
-                        game = Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = true, WorkingDirectory = folder });
+                        game = Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(program) });
                     }
                     catch (Win32Exception e) when (e.NativeErrorCode == Elevation.Declined) { throw new OperationCanceledException(); }
                     catch (Win32Exception e) { throw new UserException(Texts.F("{0} could not be started: {1}", title, MainViewModel.ReasonOf(e, exe)), e); }

@@ -7,8 +7,8 @@ internal static class ItchLibrary
 {
     private const int ReadOnly = 1, Row = 100, Done = 101;
 
-    // (what is installed is called a cave there; the last column is what the app itself has found out about the program)
-    private const string Query = "SELECT g.title, c.custom_install_folder, l.path, c.install_folder_name, g.classification FROM caves c "
+    // (what is installed is called a cave there; the verdict is what the app itself has found out about the programs)
+    private const string Query = "SELECT g.title, c.custom_install_folder, l.path, c.install_folder_name, g.classification, c.verdict FROM caves c "
         + "LEFT JOIN install_locations l ON l.id = c.install_location_id LEFT JOIN games g ON g.id = c.game_id";
 
     internal static IReadOnlyList<Candidate> Read(string database)
@@ -29,7 +29,7 @@ internal static class ItchLibrary
                     string Text(int column) => Marshal.PtrToStringUTF8(sqlite3_column_text(rows, column)) ?? "";
                     if (Text(4) is "assets" or "game_mod" or "physical_game" or "soundtrack" or "book" or "comic") continue;
                     var folder = Text(1) is { Length: > 0 } own ? own : Text(2).Length > 0 && Text(3).Length > 0 ? Path.Combine(Text(2), Text(3)) : null;
-                    if (folder is not null) found.Add(new(Text(0), folder, "itch.io"));
+                    if (folder is not null) found.Add(new(Text(0), folder, "itch.io", StartPrograms.OfItch(Text(5))));
                 }
                 if (error != Done) ErrorLog.Note(new IOException($"The database of itch cannot be read to its end (SQLite {error})."), "Looking for games");
             }
