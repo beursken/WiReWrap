@@ -76,7 +76,7 @@
                                         <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Install}" Content="{l:T 'Update'}" Visibility="{Binding IsComplete, Converter={StaticResource Visible}}" />
                                         <StackPanel>
                                             <TextBlock Text="{l:T 'Visual C++ runtime by Microsoft'}" Style="{StaticResource SectionTitle}" />
-                                            <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'Xidi needs it, and so do many games. It comes directly from Microsoft; WiReWrap checks the signature and starts Microsoft’s own setup.'}" Margin="0,2,12,0" />
+                                            <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'Xidi and the renderers for Gothic need it, and so do many games. It comes directly from Microsoft; WiReWrap checks the signature and starts Microsoft’s own setup.'}" Margin="0,2,12,0" />
                                             <TextBlock Text="{Binding Text32}" Margin="0,8,0,0" />
                                             <TextBlock Text="{Binding Text64}" />
                                         </StackPanel>

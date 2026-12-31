@@ -6,7 +6,7 @@ using System.Security.Cryptography.X509Certificates;
 namespace WiReWrap.Core;
 
 /// <summary>
-/// Microsoft's Visual C++ runtime, which Xidi needs. It is fetched from Microsoft when the user wants it, and its own
+/// Microsoft's Visual C++ runtime, which Xidi and the renderers for Gothic need. It is fetched from Microsoft when the user wants it, and its own
 /// setup installs it: that shows Microsoft's terms and asks for administrator's rights. As the file behind the address
 /// changes with every version, it is known by Microsoft's signature and not by a checksum.
 /// </summary>
@@ -29,10 +29,21 @@ public static class VcRuntime
         return $"{v.FileMajorPart}.{v.FileMinorPart}.{v.FileBuildPart}";
     }
 
-    /// <summary>Without the runtime a game with Xidi would not start at all.</summary>
-    public static void Check(Bits bits)
+    /// <summary>The renderers for Gothic are built with this version, and end at once with older ones.</summary>
+    private static readonly Version ForGothic = new(14, 44);
+
+    /// <summary>The name of a chosen wrapper for which the runtime is missing or too old, or null.</summary>
+    public static string? LackedBy(Engines engines, Bits bits) => LackedBy(engines, Version(bits));
+
+    internal static string? LackedBy(Engines engines, string? version) =>
+        engines.HasFlag(Engines.Xidi) && version is null ? "Xidi"
+        : (engines & Engines.ForGothic) != 0 && (version is null || System.Version.Parse(version) < ForGothic) ? ComponentStore.NameOf(engines.HasFlag(Engines.Gd3d11) ? ComponentKind.Gd3d11 : ComponentKind.AltRenderer)
+        : null;
+
+    /// <summary>Without the runtime a game with these would not start at all.</summary>
+    public static void Check(Engines engines, Bits bits)
     {
-        if (!IsInstalled(bits)) throw new UserException(Texts.F("Xidi needs the Visual C++ runtime by Microsoft ({0}). It can be installed under “Updates”.", NameOf(bits)));
+        if (LackedBy(engines, bits) is { } name) throw new UserException(Texts.F("{0} needs the current Visual C++ runtime by Microsoft ({1}). It can be installed under “Updates”.", name, NameOf(bits)));
     }
 
     internal static UserException Cancelled(string name, Exception? e = null) => new(Texts.F("{0}: The installation was cancelled.", name), e);

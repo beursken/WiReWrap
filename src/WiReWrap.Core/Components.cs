@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
 
-public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK, XLiveLessNess, DDrawCompat }
+public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK, XLiveLessNess, DDrawCompat, Gd3d11, AltRenderer }
 
 public enum ExtraKind { D3drm, GlideSplash }
 
@@ -77,9 +77,13 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         ComponentKind.XLiveLessNess => new("XLiveLessNess", "GlitchyScripts/xlivelessness", "XLiveLessNess", a => XllnZip().IsMatch(a), ["xlive.dll", LiveGames.Defaults + @"\10040002.dat"]),
         // (not the packages for debugging and those for early builds of Windows 11 24H2)
         ComponentKind.DDrawCompat => new("DDrawCompat", "narzoul/DDrawCompat", "DDrawCompat", a => DDrawCompatZip().IsMatch(a), ["ddraw.dll"]),
+        // (not the packages for debugging)
+        ComponentKind.Gd3d11 => new("GD3D11", "kirides/GD3D11", "GD3D11", a => Gd3d11Zip().IsMatch(a), ["ddraw.dll", @"GD3D11\Bin\g1.dll", @"GD3D11\Bin\g2a.dll"]),
+        ComponentKind.AltRenderer => new("LegacyAltRenderer", "SaiyansKing/Gothic-LegacyAltRenderer", "LegacyAltRenderer", a => a.Equals("LegacyAltRenderer.zip", StringComparison.OrdinalIgnoreCase), ["ddraw.dll", "dxvk2.dll", "wined3d.dll"]),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
+    [GeneratedRegex(@"^GD3D11-v\d+(\.\d+)+\.zip$", RegexOptions.IgnoreCase)] private static partial Regex Gd3d11Zip();
     [GeneratedRegex(@"^DDrawCompat-v\d+(\.\d+)+\.zip$", RegexOptions.IgnoreCase)] private static partial Regex DDrawCompatZip();
     [GeneratedRegex(@"^v(\d+)_(\d+)_(\d+)(_fx\d+)?_build\.rar$", RegexOptions.IgnoreCase)] private static partial Regex DxWndRar();
     [GeneratedRegex(@"^XLiveLessNess-v\d+(\.\d+)+-Release\.zip$", RegexOptions.IgnoreCase)] private static partial Regex XllnZip();
@@ -506,6 +510,10 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
             return parts is ["Stub", "ddraw.dll" or "d3d8.dll" or "d3d9.dll"] or ["dxwrapper.dll" or "dxwrapper.ini" or "License.txt"] ? Path.Combine(parts) : null;
         if (kind is ComponentKind.DxWnd or ComponentKind.DInputTo8 or ComponentKind.SpecialK or ComponentKind.DDrawCompat)
             return Of(kind).Needed.FirstOrDefault(n => n.Equals(string.Join('\\', parts), StringComparison.OrdinalIgnoreCase));
+        // (some packages of GD3D11 begin in the folder System, with Data beside it; its tools for making pictures are not needed to play)
+        if (kind == ComponentKind.Gd3d11)
+            return Path.GetExtension(parts[^1]).ToLowerInvariant() is ".exe" or ".bat" or ".cmd" or ".ps1" ? null : parts is ["System", ..] ? Path.Combine([.. parts.Skip(1)]) : parts is ["Data", _] or ["GD3D11", _, ..] or [_] ? Path.Combine(parts) : null;
+        if (kind == ComponentKind.AltRenderer) return parts is ["System", _] or [_] ? parts[^1] : null;
         if (parts.Length < 2) return null;
         // (not the modules for single games: some take away protection, one opens ports in the router; nor the settings, which name the author's server)
         if (kind == ComponentKind.XLiveLessNess)

@@ -29,6 +29,7 @@ public static partial class GameLogs
         Add(ComponentKind.DxWnd, Files(dir, "dxwnd*.log").Where(f => DxWndLog().IsMatch(Path.GetFileName(f))));
         logs.Add((ComponentKind.DxWrapper, Path.Combine(dir, $"dxwrapper-{Path.GetFileNameWithoutExtension(exe)}.log")));
         logs.Add((ComponentKind.DDrawCompat, Path.Combine(dir, $"DDrawCompat-{Path.GetFileNameWithoutExtension(exe)}.log")));
+        if (Directory.Exists(Path.Combine(dir, "GD3D11"))) logs.Add((ComponentKind.Gd3d11, Path.Combine(dir, "Log.txt")));
         Add(ComponentKind.Dxvk, new[] { "d3d9", "d3d8" }.Select(n => Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(exe)}_{n}.log")));
         Add(ComponentKind.SpecialK, new[] { "dxgi.log", "SpecialK.log" }.Select(n => Path.Combine(dir, "logs", n)));
         // (dinputto8 writes under its own DLL's name)

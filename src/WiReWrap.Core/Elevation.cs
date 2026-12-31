@@ -138,6 +138,7 @@ public static class Elevation
         if (!files.All(IsPlain)) throw new UserException(Texts.T("Administrator rights are used only in the folder of a game. Nothing was changed."));
         var settings = job.Settings.Select(s => FolderOf(s.Path)).ToList();
         var folders = new[] { game, job.Exe is { } exe ? FolderOf(exe) : null }.OfType<string>().Concat(files.Select(FolderOf)).ToList();
+        if (job.Install is { } request) folders.AddRange(FileTree.Folders(game!, request.Tree));
         // (a folder may stand for another one)
         folders.AddRange(folders.Select(GameScanner.RealPath).ToList());
         if (folders.Any(f => (f + "\\").StartsWith(windows, StringComparison.OrdinalIgnoreCase))

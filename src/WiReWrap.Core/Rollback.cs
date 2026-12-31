@@ -22,8 +22,15 @@ internal sealed class Rollback
         _values = [.. all.Where(e => e.IsRegistry).Select(e => e with { Value = e.Current })];
         foreach (var f in files.Concat(all.Where(e => !e.IsRegistry).Select(e => e.Target)))
             if (!_files.ContainsKey(f)) _files.Add(f, File.Exists(f) ? new Before(f == dated ? null : Read(f), File.GetAttributes(f), File.GetLastWriteTimeUtc(f)) : null);
-        _newFolders = [.. _files.Keys.Select(f => Path.GetDirectoryName(f)!).Distinct(StringComparer.OrdinalIgnoreCase).Where(d => !Directory.Exists(d))];
+        // (the deepest first)
+        _newFolders = [.. _files.Keys.Select(f => Path.GetDirectoryName(f)!).Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(Missing).Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(d => d.Length)];
         _older = Older();
+    }
+
+    /// <summary>The folder and those above it, as far as they are not there.</summary>
+    private static IEnumerable<string> Missing(string folder)
+    {
+        for (string? d = folder; d is not null && !Directory.Exists(d); d = Path.GetDirectoryName(d)) yield return d;
     }
 
     /// <param name="files">All that the work may touch. Numbered backups beside them are found by themselves.</param>
@@ -67,7 +74,8 @@ internal sealed class Rollback
                 Installer.Unlock(f);
                 File.Delete(f);
             });
-        foreach (var d in _newFolders.Where(d => Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any())) Try(() => Directory.Delete(d));
+        foreach (var d in _newFolders)
+            if (Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any()) Try(() => Directory.Delete(d));
     }
 
     private static void BringBack(string file, Before before, List<string> made)
@@ -89,7 +97,7 @@ internal sealed class Rollback
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             if (now is not null) Installer.Unlock(file);
             // (set aside only: moved back, it keeps its rights and needs no room on the disk)
-            if (made.Find(m => Read(m).AsSpan().SequenceEqual(data)) is { } aside)
+            if (made.Find(m => new FileInfo(m).Length == data.Length && Read(m).AsSpan().SequenceEqual(data)) is { } aside)
             {
                 File.Move(aside, file, true);
                 made.Remove(aside);

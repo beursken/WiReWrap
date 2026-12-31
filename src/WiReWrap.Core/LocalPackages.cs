@@ -142,7 +142,8 @@ public sealed partial class ComponentStore
                 } while (at > 0);
             }
             // (DSOAL's package has the same files twice, once with settings for headphones)
-            foreach (var top in tops.Where(t => !t.EndsWith("+HRTF/", StringComparison.Ordinal)))
+            // (the renderers for Gothic are found from the folder System as well as from the one around it)
+            foreach (var top in tops.Where(t => !t.EndsWith("+HRTF/", StringComparison.Ordinal) && !(t.EndsWith("System/", StringComparison.Ordinal) && tops.Contains(t[..^"System/".Length]))))
             {
                 var files = entries.Where(e => e.StartsWith(top, StringComparison.Ordinal)).Select(e => (From: e, To: Place(kind, e[top.Length..])!)).Where(f => f.To is not null).DistinctBy(f => f.To, StringComparer.OrdinalIgnoreCase).ToList();
                 if (needed.All(n => files.Any(f => f.To.Equals(n, StringComparison.OrdinalIgnoreCase)))) yield return (kind, top, files);
@@ -174,6 +175,8 @@ public sealed partial class ComponentStore
             ComponentKind.Dxvk when info.ProductName == "DXVK" => "",
             ComponentKind.SpecialK when info.ProductName == "Special K" => info.FileVersion,
             ComponentKind.XLiveLessNess when info.ProductName == "XLiveLessNess" => info.FileVersion,
+            // (both say nothing about themselves, but nothing else comes with these files)
+            ComponentKind.Gd3d11 or ComponentKind.AltRenderer => "",
             ComponentKind.DDrawCompat when info.ProductName == "DDrawCompat" => info.FileVersion,
             // (says nothing about itself, but nothing else comes with these files)
             ComponentKind.DxWnd => "",
@@ -195,6 +198,8 @@ public sealed partial class ComponentStore
         else if (package.Kind == ComponentKind.Dsoal) releases = await DsoalBuildsAsync(stop);
         else if (package.Kind == ComponentKind.XLiveLessNess) releases = await XllnReleasesAsync(stop);
         else releases = await ReleasesAsync(package.Kind, stop);
+        // (more than a hundred versions for testing may have come since)
+        if (package.Kind == ComponentKind.Gd3d11 && releases.Count == 0) releases = [await GetLatestAsync(package.Kind, stop)];
         return releases.Find(r => sha.Equals(r.Sha256, StringComparison.OrdinalIgnoreCase)) is { } own ? new(own)
             : new(null, IsChanged: releases.Exists(r => r.Sha256 is not null && r.Version == package.Version));
     }

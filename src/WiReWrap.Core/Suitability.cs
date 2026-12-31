@@ -2,7 +2,11 @@ namespace WiReWrap.Core;
 
 /// <summary>Why something is not offered.</summary>
 /// <param name="IsCertain">It cannot work. Otherwise it only makes no sense as far as can be told, and may be tried all the same.</param>
-public sealed record Obstacle(string Text, bool IsCertain);
+public sealed record Obstacle(string Text, bool IsCertain)
+{
+    /// <summary>The user can do something about it, so it is shown and not left out.</summary>
+    public bool CanChange { get; init; }
+}
 
 /// <summary>The games that the list can be limited to.</summary>
 public enum GameFilter { All, Eax, Sound, Graphics, Other, SetUp }
@@ -10,7 +14,7 @@ public enum GameFilter { All, Eax, Sound, Graphics, Other, SetUp }
 /// <summary>Tells what makes sense for a game on this computer, from its program, its folder and what the computer has.</summary>
 public static class Suitability
 {
-    private static readonly Version OldestVulkan = new(1, 4), OldestDirect3D = new(10, 0);
+    private static readonly Version OldestVulkan = new(1, 4), OldestDirect3D = new(10, 0), Direct3D11 = new(11, 0);
 
     /// <summary>What speaks against a part for this game, or null.</summary>
     /// <param name="pc">Null as long as it is not known.</param>
@@ -34,6 +38,9 @@ public static class Suitability
         if (part == Engines.XLiveLessNess && !a.Live) return Never(Texts.T("Only for games with Games for Windows LIVE."));
         if ((part == Engines.SpecialK || (part & Engines.DgVoodoo) != 0) && pc?.Direct3D is { } level && level < OldestDirect3D) return Never(Texts.F("Needs a graphics card with Direct3D {0}.", OldestDirect3D));
 
+        if ((part & Engines.ForGothic) != 0 && !a.IsGothic) return Never(Texts.T("Only for Gothic 1 and 2."));
+        if (part == Engines.Gd3d11 && pc?.Direct3D is { } can && can < Direct3D11) return Never(Texts.F("Needs a graphics card with Direct3D {0}.", Direct3D11));
+
         // ---- what makes no sense
         if (a.Emulator is { } emulator) return Hardly(Texts.F("The game runs in {0}, which does this itself.", emulator));
         if (antiCheat.Count > 0 && (isMark || part is Engines.Dxvk or Engines.SpecialK or Engines.XLiveLessNess or Engines.DDrawCompat)) return Hardly(Texts.F("The game has protection against cheating ({0}), which can take this for cheating.", string.Join(", ", antiCheat)));
@@ -44,6 +51,10 @@ public static class Suitability
         const Engines direct = Engines.DgDirectDraw | Engines.DgDirect3D8 | Engines.DgDirect3D9;
         var modern = drawsKnown && (old & Engines.DgVoodoo) == 0;
         static Obstacle Absent() => Hardly(Texts.T("Not recognised in the game."));
+        if ((part & Engines.ForGothic) != 0)
+            return a.IsKnownGothic ? null : Hardly(a.GothicProgram is { } other
+                ? Texts.F("Most likely does not know this program. Choose {0} above instead.", other)
+                : Texts.T("Most likely does not know this version of the game. It needs Gothic 1.08k or Gothic II: Night of the Raven 2.6 as “report version”, which Union and SystemPack need as well.")) with { CanChange = true };
         return part switch
         {
             // (some games name Direct3D 9 nowhere and use it all the same)
@@ -77,7 +88,7 @@ public static class Suitability
         // (for a game in no list, that the interface is only supposed is not enough)
         GameFilter.Sound => (advised & Engines.Sound) != 0 || a.Supported && (info is not null || a.DirectSound || a.OpenAl),
         // (what draws with something newer as well, or with OpenGL, asks the old interfaces only about the graphics card)
-        GameFilter.Graphics => (advised & (Engines.DgVoodoo | Engines.D3drm | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk | Engines.DDrawCompat)) != 0
+        GameFilter.Graphics => (advised & (Engines.DgVoodoo | Engines.D3drm | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk | Engines.DDrawCompat | Engines.ForGothic)) != 0
             || a is { Emulator: null, Newer: 0, OpenGl: false } && (a.Graphics & (Engines.DgDirectDraw | Engines.DgDirect3D8 | Engines.DgGlide | Engines.D3drm)) != 0,
         GameFilter.Other => (advised & (Engines.DInputTo8 | Engines.Xidi | Engines.SpecialK | Engines.XLiveLessNess)) != 0
             || a.Live || a.Emulator is null && (a.Newer != 0 ? Wrappers.SpecialKNeeds(a) is not null : (a.Input & (InputApis.DirectInput | InputApis.WinMm)) != 0),

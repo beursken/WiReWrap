@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 First version.
 
 - Finds 517 games with EAX in Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, the registry and usual folders, and lists the other games that the stores have installed
-- Points to extensions, renderers and the mod manager Spine for Gothic 1 and 2
+- Points to the extension Union, normal maps and the mod manager Spine for Gothic 1 and 2
 - Limits the list to games with EAX, to those that sound, graphics or other wrappers suit, or to those already set up
 - Sets up reAL or OpenAL Soft with backup and restore
 - DSOAL as another way for games with DirectSound, instead of reAL, where you tick it
@@ -59,6 +59,7 @@ First version.
 - Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request
 - Sets up dxwrapper, with its main options, as another way for games with DirectDraw or Direct3D up to 9; only after asking
 - Sets up DDrawCompat, with its main options, for games with DirectDraw or Direct3D 1 to 7 that dgVoodoo 2 does not suit; never by itself
+- Sets up GD3D11 or LegacyAltRenderer for Gothic 1 and 2, with all their files, and takes them out again; never by itself
 - Sets up DXVK, with its main options, as a further way for games with Direct3D 8 or 9; never by itself, and it says so if Vulkan is missing
 - Offers only what suits the game and the computer and says why for the rest: “This PC” shows the graphics card, Direct3D, Vulkan, the screens with HDR, and the speakers set up in Windows; what cannot work with them is turned off
 - Recognises DOSBox and ScummVM, copy protection (SafeDisc, SecuROM, StarForce) and anti-cheat software in a game’s files

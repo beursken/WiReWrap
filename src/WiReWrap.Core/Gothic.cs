@@ -15,6 +15,25 @@ public static class Gothic
 
     /// <summary>Known by the DLL with which only these games read their archives.</summary>
     public static bool Is(string dir) => File.Exists(Path.Combine(dir, "vdfs32g.dll"));
+    /// <summary>
+    /// The program that the renderers made for Gothic know, the given one before others in its folder. They tell the
+    /// "report version", which Union and SystemPack need as well, by the same numbers in its head.
+    /// </summary>
+    public static string? KnownProgram(string exe) =>
+        new[] { "GothicMod.exe", "Gothic.exe", "Gothic2.exe" }.Select(n => Path.Combine(Path.GetDirectoryName(exe)!, n)).Prepend(exe).FirstOrDefault(IsReport) is { } known ? Path.GetFileName(known) : null;
+
+    private static bool IsReport(string exe)
+    {
+        try
+        {
+            if (!File.Exists(exe)) return false;
+            using var s = new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var head = new byte[0x200];
+            return s.ReadAtLeast(head, head.Length, false) == head.Length && (BitConverter.ToUInt32(head, 0x160) == 0x37A8D8 || BitConverter.ToUInt32(head, 0x168) == 0x3D4318);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public static bool HasUnion(string dir) => Is(dir) && (Directory.Exists(Path.Combine(dir, Autorun)) || File.Exists(Path.Combine(dir, "Union.patch")));
     /// <summary>Whether one of the two loads the dsound.dll. A SystemPack.ini alone may be left over from one that a repair of the game has replaced.</summary>
     private static bool HasLoader(string dir) => HasUnion(dir) || new[] { "vdfs32g.dll", "shw32.dll" }.Any(n =>

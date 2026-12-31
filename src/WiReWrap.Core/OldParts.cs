@@ -71,7 +71,7 @@ public static partial class OldParts
         try { beside = [.. Directory.EnumerateFiles(dir, "*.dll").Take(MaxFiles)]; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
         // (what the wrappers need, they say themselves)
-        var asked = beside.Where(f => !GameAnalyzer.Replacements.Contains(Path.GetFileName(f))).Prepend(exe)
+        var asked = beside.Where(f => !GameAnalyzer.IsReplacement(f)).Prepend(exe)
             .Select(PeFile.Read).Where(p => p.Bits == bits).SelectMany(p => p.Imports).Distinct(StringComparer.OrdinalIgnoreCase);
         return [.. asked.Select(dll => (Dll: dll, Part: PartOf(dll))).Where(x => x.Part is { } part && !IsThere(x.Dll, part)).Select(x => x.Part!.Value).Distinct().Order()];
 

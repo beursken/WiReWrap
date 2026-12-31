@@ -18,6 +18,8 @@ public sealed record InstallRequest(string Exe, SourceFile? Dsound, SourceFile? 
     public IReadOnlyList<WrapperFile> Wrappers { get; init; } = [];
     /// <summary>What of <see cref="Engines.Marks"/> the program file is to have; what is not here is undone.</summary>
     public Engines Marks { get; init; }
+    /// <summary>What else these wrappers need, in folders of their own.</summary>
+    public IReadOnlyList<TreeFile> Tree { get; init; } = [];
 }
 
 public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenAlSoftVersion, string? ForeignDsound)
@@ -34,6 +36,8 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     public string? SpecialKVersion { get; init; }
     public string? XLiveLessNessVersion { get; init; }
     public string? DDrawCompatVersion { get; init; }
+    public string? Gd3d11Version { get; init; }
+    public string? AltRendererVersion { get; init; }
     /// <summary>Files under a wrapper's name that are not ours, separated by "|".</summary>
     public string ForeignWrappers { get; init; } = "";
     /// <summary>What WiReWrap has noted beside the game cannot be read, so nothing can be told from this state.</summary>
@@ -62,6 +66,8 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
         ComponentKind.SpecialK => SpecialKVersion,
         ComponentKind.XLiveLessNess => XLiveLessNessVersion,
         ComponentKind.DDrawCompat => DDrawCompatVersion,
+        ComponentKind.Gd3d11 => Gd3d11Version,
+        ComponentKind.AltRenderer => AltRendererVersion,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -79,6 +85,8 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
 public static class Installer
 {
     public const string ManifestName = "WiReWrap.json";
+    /// <summary>Of a thousand missing files a few names will do.</summary>
+    private const int MaxLost = 5;
     // (reAL's files are known by their marks; only that they were put here has to be noted)
     private const string RealNote = "reAL";
     private const string RealBackup = ".reAL-backup", AlBackup = ".WiReWrap-backup";
@@ -125,6 +133,7 @@ public static class Installer
             if (real is null) lost.Add(("dsound.dll", Engines.Real));
             if (note.Engine.HasFlag(Engines.RealWinmm) && winmm is null) lost.Add(("winmm.dll", Engines.RealWinmm));
         }
+        var tree = FileTree.Lost(dir);
         // (a file that cannot be read just now is not gone)
         lost.RemoveAll(f => Path.Combine(dir, f.Name) is var path && File.Exists(path) && HashOf(path) is null);
         string? Version(Engines engine) => ours.Where(e => (e.Value.Engine & engine) != 0).Select(e => e.Value.Version).Order(VersionComparer.Instance).FirstOrDefault();
@@ -134,11 +143,12 @@ public static class Installer
             IsUnreadable = read is null,
             Wrappers = ours.Where(IsHere).Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
             DsoalVersion = Version(Engines.Dsoal), DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper), DxvkVersion = Version(Engines.Dxvk), SpecialKVersion = Version(Engines.SpecialK), XLiveLessNessVersion = Version(Engines.XLiveLessNess), DDrawCompatVersion = Version(Engines.DDrawCompat),
+            Gd3d11Version = Version(Engines.Gd3d11), AltRendererVersion = Version(Engines.AltRenderer),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
                 && !(n == "winmm.dll" && winmm is not null))),
             Loaders = string.Join('|', loaders),
-            Lost = lost.Aggregate(Engines.None, (all, f) => all | f.Engine),
-            LostFiles = string.Join('|', lost.Select(f => f.Name)),
+            Lost = lost.Aggregate(tree.Engine, (all, f) => all | f.Engine),
+            LostFiles = string.Join('|', lost.Select(f => f.Name).Concat(tree.Files.Take(MaxLost))),
             ReShade = new[] { "D3D8.dll", "D3D9.dll", "opengl32.dll" }.Select(n => Path.Combine(dir, n)).Any(f => File.Exists(f) && FileMarks.Describe(f).Contains("ReShade", StringComparison.OrdinalIgnoreCase)),
         };
     }
@@ -175,7 +185,7 @@ public static class Installer
             .Concat(new[] { ManifestName, "Xidi.ini", Gothic.PreLoad, Gothic.SystemPack }.Select(n => Path.Combine(dir, n)))
             .Concat((ReadManifest(dir)?.Keys ?? Enumerable.Empty<string>()).Where(ComRedirect.IsName).Select(n => Path.Combine(dir, n))).Append(ComRedirect.FileOf(Path.GetFullPath(request.Exe)));
         // (the program itself: marks change it, and a ComRedirect its date)
-        return files.Append(request.Exe);
+        return files.Append(request.Exe).Concat(FileTree.Touched(dir, request.Tree));
     }
 
     /// <summary>The same without the way back, for a caller who has one of its own.</summary>
@@ -262,6 +272,9 @@ public static class Installer
             Directory.CreateDirectory(autorun);
         }
 
+        // (before the DLL that needs them; what is left of others goes after it)
+        FileTree.Put(dir, request.Tree);
+
         // (what goes is taken out first: reAL's winmm.dll may make room for Xidi's, or the other way round)
         // (and Autorun while the note on dsound.dll is there: before it is taken back, after it is made)
         foreach (var s in slots.OrderBy(s => s.Data is not null).ThenBy(s => s.IsAutorun == (s.Data is not null)))
@@ -279,6 +292,7 @@ public static class Installer
         if (request.Dsound is null) manifest.Remove(RealNote);
         else manifest[RealNote] = new Entry("", "") { Engine = Engines.Real | (request.Winmm is null ? 0 : Engines.RealWinmm) };
         WriteManifest(dir, manifest);
+        FileTree.Clear(dir, request.Tree);
         LetXidiLoadMods(dir, slots);
         if (dsound is null && manifest.Remove(Gothic.Autorun))
         {
@@ -565,7 +579,7 @@ public static class Installer
     internal static string Hash(Stream data) => Convert.ToHexString(SHA256.HashData(data));
 
     /// <summary>The checksum of a file of any size, or null where it is not there or cannot be read.</summary>
-    private static string? HashOf(string path)
+    internal static string? HashOf(string path)
     {
         if (!File.Exists(path)) return null;
         try

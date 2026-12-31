@@ -927,10 +927,15 @@ public class UiTests(Ui ui)
         var exe = t.Pe(@"Gothic\System\Gothic2.exe", text: "dsound.dll");
         t.Pe(@"Gothic\System\vdfs32g.dll");
         var game = new GameViewModel(main, new FoundGame("Gothic 2", t["Gothic"], exe, [exe], "GOG", GameDatabase.LoadEmbedded().Match("Gothic 2 Gold")), null);
-        Assert.Equal(["Extension: Union", "Renderer: GD3D11", "Normal maps for GD3D11", "Renderer: LegacyAltRenderer", "Mod manager: Spine"], game.Links.Select(l => l.Text));
+        Assert.Equal(["Extension: Union", "Normal maps for GD3D11", "Mod manager: Spine"], game.Links.Select(l => l.Text));
         File.WriteAllText(t[@"Gothic\System\Union.patch"], "");
         Assert.DoesNotContain(game.Links, l => l.Text.Contains("Union"));
         Assert.True(game.HasLinks);
+        // the renderers made for this game, of which only one can be ticked
+        game.UseGd3d11 = true;
+        Assert.Equal((false, "GD3D11 does this itself: press F11 in the game."), (game.CanLimit, game.LimitHint));
+        game.UseAltRenderer = true;
+        Assert.Equal((false, true, true), (game.UseGd3d11, game.UseAltRenderer, game.Offers["Gd3d11"].IsShown));
         return Task.CompletedTask;
     });
 

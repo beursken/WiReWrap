@@ -51,12 +51,18 @@ public enum Engines
     XLiveLessNess = 2097152,
     /// <summary>DDrawCompat on its own: DirectDraw and Direct3D 1 to 7 stay, and it corrects them.</summary>
     DDrawCompat = 4194304,
+    /// <summary>GD3D11: Gothic 1 and 2 drawn with Direct3D 11, with many effects of its own.</summary>
+    Gd3d11 = 8388608,
+    /// <summary>LegacyAltRenderer: Gothic 1 and 2 drawn as before, but through Direct3D 9, 12, Vulkan or OpenGL.</summary>
+    AltRenderer = 16777216,
 
     /// <summary>What is changed in the program file itself.</summary>
     Marks = LargeAddress | OneCore,
     Sound = Real | RealWinmm | OpenAlSoft | Dsoal,
     DgVoodoo = DgDirectDraw | DgDirect3D8 | DgDirect3D9 | DgGlide,
     DxWrapper = DxDirectDraw | DxDDrawCompat | DxDirect3D8 | DxDirect3D9,
+    /// <summary>What was made for Gothic 1 and 2 only.</summary>
+    ForGothic = Gd3d11 | AltRenderer,
 }
 
 /// <summary>How a game asks for controllers.</summary>
@@ -76,6 +82,12 @@ public sealed record GameAnalysis(Bits Bits, bool DirectSound, bool OpenAl, Engi
     public NewDirect3D Newer { get; init; }
     /// <summary>The game asks for Games for Windows LIVE.</summary>
     public bool Live { get; init; }
+    /// <summary>The game is Gothic 1 or 2.</summary>
+    public bool IsGothic { get; init; }
+    /// <summary>The program in its folder that the renderers for Gothic know, by its name, or null.</summary>
+    public string? GothicProgram { get; init; }
+    /// <summary>Whether that is the program looked at.</summary>
+    public bool IsKnownGothic { get; init; }
     /// <summary>The highest version of EAX whose marks are in the game's files, or 0.</summary>
     public int Eax { get; init; }
     /// <summary>The game is known for EAX, but this version of it cannot use it.</summary>
@@ -100,6 +112,9 @@ public static partial class GameAnalyzer
     internal static readonly HashSet<string> Replacements = new(
         ["dsound.dll", "winmm.dll", "openal32.dll", "defopenal32.dll", "soft_oal.dll", "wrap_oal.dll", "ct_oal.dll", .. Wrappers.FileNames],
         StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether a DLL replaces one of Windows, or came with one that does: with the renderers for Gothic many do.</summary>
+    internal static bool IsReplacement(string file) => Path.GetFileName(file) is var name && (Replacements.Contains(name) || OfRenderer().IsMatch(name));
 
     /// <summary>The programs in a game's folder that could be the game, the likeliest first.</summary>
     public static IReadOnlyList<string> FindExecutables(string dir, string title, string? hint = null)
@@ -139,7 +154,7 @@ public static partial class GameAnalyzer
         try
         {
             al |= File.Exists(Path.Combine(dir, "OpenAL32.dll")) || File.Exists(Path.Combine(dir, "DefOpenAL32.dll"));
-            foreach (var dll in Directory.EnumerateFiles(dir, "*.dll").Where(f => !Replacements.Contains(Path.GetFileName(f))).Take(MaxDlls))
+            foreach (var dll in Directory.EnumerateFiles(dir, "*.dll").Where(f => !IsReplacement(f)).Take(MaxDlls))
             {
                 var more = Look(dll, PeFile.Read(dll));
                 ds |= more.Contains(Ds);
@@ -150,12 +165,14 @@ public static partial class GameAnalyzer
             // (some engines keep the part that draws one folder further down)
             if (!seen.Overlaps(Drawing))
                 foreach (var dll in Directory.EnumerateDirectories(dir).Where(d => !SkipDir().IsMatch(Path.GetFileName(d))).SelectMany(d => Directory.EnumerateFiles(d, "*.dll", new EnumerationOptions()))
-                    .Where(f => !Replacements.Contains(Path.GetFileName(f)) && !Middleware().IsMatch(Path.GetFileName(f))).Take(MaxDlls))
+                    .Where(f => !IsReplacement(f) && !Middleware().IsMatch(Path.GetFileName(f))).Take(MaxDlls))
                     if (PeFile.Read(dll) is var part && part.Bits == pe.Bits) seen.UnionWith(Look(dll, part).Intersect(Drawing));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Examining " + exe); }
         var isWithoutEax = info is { GogWithoutEax: true } && GameScanner.IsFromGog(exe);
         var emulator = EmulatorOf(Path.GetFileNameWithoutExtension(exe));
+        var isGothic = Gothic.Is(dir);
+        var known = isGothic ? Gothic.KnownProgram(exe) : null;
         // (why, the note on the game says)
         return (emulator is null ? Decide(pe.Bits, ds, al, wave, info, fmod) is var found && isWithoutEax ? found with { Recommended = Engines.None, Reason = "" } : found : new(pe.Bits, false, false, Engines.None, Texts.Mark("This program plays the game for an old system and does its sound itself: reAL has no effect there."))) with
         {
@@ -167,6 +184,7 @@ public static partial class GameAnalyzer
             Newer = (seen.Overlaps(["d3d10.dll", "d3d10_1.dll"]) ? NewDirect3D.Direct3D10 : 0) | (seen.Contains("d3d11.dll") ? NewDirect3D.Direct3D11 : 0) | (seen.Contains("d3d12.dll") ? NewDirect3D.Direct3D12 : 0),
             // (FMOD brings the marks of every version with it)
             Eax = fmod ? 0 : EaxMarks.Where(m => seen.Contains(m.Mark)).Select(m => m.Version).DefaultIfEmpty().Max(),
+            IsGothic = isGothic, GothicProgram = known, IsKnownGothic = known is not null && known.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase),
             IsWithoutEax = isWithoutEax, LargeAddress = pe.LargeAddress, OneCore = pe.OneCore, Protection = pe.Protection, Emulator = emulator,
         };
     }
@@ -308,6 +326,8 @@ public static partial class GameAnalyzer
     private static partial Regex GraphicsDll();
     [GeneratedRegex(@"^(bink|smack|mss|fmod|steam|gameoverlay|galaxy|eos|nv|physx|d3dx|d3dcompiler|xinput|msvc|mfc|sdl|qt|dbghelp)", RegexOptions.IgnoreCase)]
     private static partial Regex Middleware();
+    [GeneratedRegex(@"^(anttweakbar|assimp|gfsdk_|gdx_|ffx_|dxil|dxcompiler|d3d9ongl|dxvk2?|wined3d)", RegexOptions.IgnoreCase)]
+    private static partial Regex OfRenderer();
     [GeneratedRegex(@"redist|directx|^support$|^docs?$|^manual|^\.|installer|^__", RegexOptions.IgnoreCase)]
     private static partial Regex SkipDir();
 }

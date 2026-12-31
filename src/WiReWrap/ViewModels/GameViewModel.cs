@@ -337,7 +337,6 @@ public sealed class GameViewModel : ObservableObject
         LinkKind.Widescreen => Texts.F("Widescreen fix: {0}", l.Name),
         LinkKind.Engine => Texts.F("New engine: {0}", l.Name),
         LinkKind.Extension => Texts.F("Extension: {0}", l.Name),
-        LinkKind.Renderer => Texts.F("Renderer: {0}", l.Name),
         LinkKind.NormalMaps => Texts.F("Normal maps for {0}", l.Name),
         LinkKind.ModManager => Texts.F("Mod manager: {0}", l.Name),
         _ => Texts.F("Fan patch: {0}", l.Name),
@@ -387,6 +386,7 @@ public sealed class GameViewModel : ObservableObject
     public bool HasXidi => State.Engines.HasFlag(Engines.Xidi);
     public bool HasDxWrapper => (State.Engines & Engines.DxWrapper) != 0;
     public bool HasDDrawCompat => State.Engines.HasFlag(Engines.DDrawCompat);
+    public bool HasGd3d11 => State.Engines.HasFlag(Engines.Gd3d11);
     public bool HasDxvk => State.Engines.HasFlag(Engines.Dxvk);
     public bool HasSpecialK => State.Engines.HasFlag(Engines.SpecialK);
     public bool HasXLiveLessNess => State.Engines.HasFlag(Engines.XLiveLessNess);
@@ -419,6 +419,8 @@ public sealed class GameViewModel : ObservableObject
             if (State.DxWndVersion is { } w) parts.Add($"DxWnd {w}");
             if (State.DxWrapperVersion is { } p) parts.Add($"dxwrapper {p}");
             if (State.DDrawCompatVersion is { } c) parts.Add($"DDrawCompat {c}");
+            if (State.Gd3d11Version is { } g) parts.Add($"GD3D11 {g}");
+            if (State.AltRendererVersion is { } l) parts.Add($"LegacyAltRenderer {l}");
             if (State.DxvkVersion is { } v) parts.Add($"DXVK {v}");
             if (State.SpecialKVersion is { } k) parts.Add($"Special K {k}");
             if (State.XLiveLessNessVersion is { } z) parts.Add($"XLiveLessNess {z}");
@@ -516,7 +518,7 @@ public sealed class GameViewModel : ObservableObject
             if (Limiter is null) ForgetLimit();
             if (UseDxWnd && _canWrite is null) LookAsync().Go();
             RaiseAll(nameof(IsLocked), nameof(Offers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(ShowAllText), nameof(CanShowAll), nameof(UseReal), nameof(UseWinmm), nameof(UseDsoal), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
-                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDDrawCompat), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseXLiveLessNess), nameof(IsLive), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
+                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDDrawCompat), nameof(UseGd3d11), nameof(UseAltRenderer), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseXLiveLessNess), nameof(IsLive), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
             RefreshLimit();
             Recommended.RefreshPlan();
         }
@@ -544,6 +546,8 @@ public sealed class GameViewModel : ObservableObject
     public bool UseDxWrapper { get => Has(Engines.DxWrapper); set { if (value != UseDxWrapper) Choice = Wrappers.Adjust(value ? Choice | Wrappers.DxWrapperFor(Analysis) : Choice & ~Engines.DxWrapper, Engines.DxWrapper, Analysis); } }
     public bool CanUseOpenAl => Analysis.Bits is Bits.X86 or Bits.X64;
     public bool UseDDrawCompat { get => Has(Engines.DDrawCompat); set => Take(Engines.DDrawCompat, value); }
+    public bool UseGd3d11 { get => Has(Engines.Gd3d11); set => Take(Engines.Gd3d11, value); }
+    public bool UseAltRenderer { get => Has(Engines.AltRenderer); set => Take(Engines.AltRenderer, value); }
     public bool UseDxvk { get => Has(Engines.Dxvk); set => Take(Engines.Dxvk, value); }
     public bool UseSpecialK { get => Has(Engines.SpecialK); set => Take(Engines.SpecialK, value); }
     public bool UseXLiveLessNess { get => Has(Engines.XLiveLessNess); set => Take(Engines.XLiveLessNess, value); }
@@ -575,7 +579,7 @@ public sealed class GameViewModel : ObservableObject
     private string LimitWanted => IsLimited ? LimitText.Trim() : NoLimit;
     private bool HasNewLimit => Limiter is not null && (_limitOn is not null || _limitText is not null) && LimitWanted != LimitNow;
 
-    public bool CanLimit => Limiter is not null || (Choice & (Engines.DxWnd | Engines.DxWrapper)) == 0 && Wrappers.FrameLimiterFor(Analysis) != Engines.None;
+    public bool CanLimit => Limiter is not null || (Choice & (Engines.DxWnd | Engines.DxWrapper | Engines.ForGothic)) == 0 && Wrappers.FrameLimiterFor(Analysis) != Engines.None;
     public bool IsLimited
     {
         get => _limitOn ?? LimitNow != NoLimit;
@@ -613,6 +617,7 @@ public sealed class GameViewModel : ObservableObject
     {
         get
         {
+            if (UseGd3d11) return Texts.T("GD3D11 does this itself: press F11 in the game.");
             if (!CanLimit) return Texts.T("No wrapper can do this for the game as it is ticked here. Set the highest frame rate in the settings of the graphics driver instead.");
             if (HasLimitError) return Texts.F("Please enter a whole number from {0} to {1}.", LimitRange.Least, LimitRange.Most);
             var text = Limiter is { } l && IsLimited ? Texts.F("{0} does this.", ComponentStore.NameOf(l.Kind)) : Texts.T("For games that run too fast, or whose mouse does.");
@@ -670,9 +675,9 @@ public sealed class GameViewModel : ObservableObject
     private Obstacle? ObstacleTo(Engines part) => Suitability.Of(part, Analysis, _main.Computer.Info, AntiCheats);
 
     /// <summary>What does not suit the game is only in the way. What this computer lacks is shown with the reason: that can change.</summary>
-    private bool IsHidden(Engines part) => ((Choice | State.Engines) & part) == 0 && Suitability.Of(part, Analysis, null, AntiCheats) is not null;
+    private bool IsHidden(Engines part) => ((Choice | State.Engines) & part) == 0 && Suitability.Of(part, Analysis, null, AntiCheats) is { CanChange: false };
 
-    private static readonly Engines[] WrapperParts = [Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk, Engines.SpecialK, Engines.D3drm, Engines.DInputTo8, Engines.Xidi];
+    private static readonly Engines[] WrapperParts = [Engines.Gd3d11, Engines.AltRenderer, Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk, Engines.SpecialK, Engines.D3drm, Engines.DInputTo8, Engines.Xidi];
     private static readonly Engines[] SubParts = [Engines.DgDirectDraw, Engines.DgDirect3D8, Engines.DgDirect3D9, Engines.DgGlide];
     private int HiddenCount => WrapperParts.Concat([Engines.Real, Engines.Dsoal, Engines.OpenAlSoft]).Concat(Is32Bit ? [Engines.LargeAddress, Engines.OneCore] : []).Concat(UseDgVoodoo ? SubParts : []).Count(IsHidden);
 
@@ -779,10 +784,10 @@ public sealed class GameViewModel : ObservableObject
                 Texts.T("Microsoft Defender reported the winmm.dll of reAL 3.2.2 as “Trojan:Win32/Wacatac.H!ml” on 28 December 2026, a judgement made by machine learning. One day later it reported neither that file nor the one of 3.3.0. Both were rebuilt from their source code and are identical except for the time stamp; a review of that source code found nothing harmful. So this was most likely a false alarm.\n\nOnly games that play their sound through waveOut or A3D need this file. WiReWrap changes nothing about your antivirus software: if it blocks the file, the file is not installed.\n\nDownload it anyway?"),
                 Texts.T("Download"), Texts.T("Cancel")) { IsWarning = true })) return;
         var bits = Analysis.Bits;
-        if (Choice.HasFlag(Engines.Xidi) && !VcRuntime.IsInstalled(bits))
+        if (VcRuntime.LackedBy(Choice, bits) is { } lacking)
         {
             if (!_main.Ask(new(Texts.T("Visual C++ runtime"),
-                Texts.T("Xidi needs the Visual C++ runtime by Microsoft, which is missing on this computer.\n\nDownload it from Microsoft now? Microsoft’s own setup then opens, shows the terms and asks for administrator rights."),
+                Texts.F("{0} needs the Visual C++ runtime by Microsoft, which is missing or too old on this computer.\n\nDownload it from Microsoft now? Microsoft’s own setup then opens, shows the terms and asks for administrator rights.", lacking),
                 Texts.T("Download"), Texts.T("Cancel")) { IsDoDefault = true })) return;
             var runtime = _main.Updates.Runtime;
             if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])), canCancel: true)) return;
@@ -928,7 +933,7 @@ public sealed class GameViewModel : ObservableObject
         var (store, bits, exe, info, analysis, old) = (_main.Store, Analysis.Bits, Exe, _game.Info, Analysis, State.Wanted);
         engines &= Engines.Sound | Wrappers.Possible(bits);
         var (sound, hadSound) = ((engines & Engines.Sound) != 0, (old & Engines.Sound) != 0);
-        if (engines.HasFlag(Engines.Xidi)) VcRuntime.Check(bits);
+        VcRuntime.Check(engines, bits);
         foreach (var kind in Wrappers.Needed(engines, analysis)) await _main.EnsureAsync(kind, Job);
         foreach (var extra in Wrappers.NeededExtras(engines, analysis))
         {
@@ -982,6 +987,7 @@ public sealed class GameViewModel : ObservableObject
                     {
                         Wrappers = Wrappers.Files(engines, analysis, store),
                         Marks = engines & Engines.Marks,
+                        Tree = Wrappers.Tree(engines, analysis, store),
                     }, files, [.. delete.Concat(back).Select(f => Path.GetFileName(f)).Distinct(StringComparer.OrdinalIgnoreCase)], edits, fixes.Videos, _main.Settings.IsOwn);
                 }
                 finally { result = change.Settle(); }
