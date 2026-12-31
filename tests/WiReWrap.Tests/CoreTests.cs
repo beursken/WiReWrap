@@ -140,6 +140,24 @@ public class AnalyzerTests
     }
 
     [Fact]
+    public void WhatAStoreHasInstalledIsFoundUnderItsOwnTitle()
+    {
+        using var t = new TempDir();
+        t.Pe(@"TPH\TPH.exe");
+        t.Pe(@"TPH\EOSBootstrapper.exe", text: "dsound.dll");
+        t.Pe(@"Dos\DOSBOX\dosbox.exe");
+        t.Pe(@"Dos\DOSBOX\GOGDOSConfig.exe", text: "dsound.dll");
+        FoundGame? Find(string title, string folder, string source) => new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate(title, t[folder], source));
+        var g = Find("Two Point Hospital", "TPH", "Steam")!;
+        Assert.Equal(("Two Point Hospital", t[@"TPH\TPH.exe"], null), (g.Title, g.Exe, g.Info));
+        Assert.Equal("TPH", Find("", "TPH", "Steam")?.Title);
+        Assert.Null(Find("Two Point Hospital", "TPH", GameScanner.InstalledPrograms));
+        Assert.Null(Find("Two Point Hospital", "TPH", GameScanner.OwnFolder));
+        // (nothing here has an effect in a game for DOS)
+        Assert.Null(Find("Wizardry 6", "Dos", "GOG"));
+    }
+
+    [Fact]
     public void AnOldProgramLeftBesideTheGameIsNotTakenForIt()
     {
         using var t = new TempDir();
@@ -182,7 +200,8 @@ public class AnalyzerTests
         var games = new GameScanner(GameDatabase.LoadEmbedded());
         t.Pe(@"new\game.exe", x64: true);
         var old = t.Pe(@"old\game.exe");
-        Assert.Null(games.Resolve(new Candidate(title, t["new"], "Steam")));
+        // (a store has it all the same, only not as the game of the lists)
+        Assert.Equal((title, null), games.Resolve(new Candidate(title, t["new"], "Steam")) is { } later ? (later.Title, later.Info) : default);
         Assert.Null(games.FromExe(t[@"new\game.exe"], title).Info);
         Assert.Equal(old, games.Resolve(new Candidate(title, t["old"], "Steam"))?.Exe);
         Assert.NotNull(games.FromExe(old, title).Info);

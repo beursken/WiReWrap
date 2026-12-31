@@ -4,13 +4,13 @@ using Microsoft.Win32;
 
 namespace WiReWrap.Core;
 
-/// <summary>A game found on this computer. <see cref="Info"/> is null for one the user added that is in no list.</summary>
+/// <summary>A game found on this computer. <see cref="Info"/> is null for one that is in no list: the user added it, or a store has installed it.</summary>
 public sealed record FoundGame(string Title, string Folder, string Exe, IReadOnlyList<string> Executables, string Source, GameInfo? Info);
 
 /// <summary>A place where something is installed, with the title it goes by there.</summary>
 public sealed record Candidate(string Title, string Folder, string Source, string? Exe = null);
 
-/// <summary>Looks through the stores' libraries, the registry and the usual folders for games of the database.</summary>
+/// <summary>Looks through the stores' libraries, the registry and the usual folders for games of the database. What a store has installed is found in any case.</summary>
 public sealed partial class GameScanner(GameDatabase database)
 {
     public IReadOnlyList<FoundGame> Scan(IEnumerable<string> extraFolders, IProgress<double>? progress = null, CancellationToken stop = default)
@@ -28,7 +28,7 @@ public sealed partial class GameScanner(GameDatabase database)
                 var hits = Safe(s()).Where(c =>
                 {
                     stop.ThrowIfCancellationRequested();
-                    return Info(c) is not null;
+                    return Info(c) is not null || Stores.Contains(c.Source);
                 }).ToList();
                 progress?.Report(Interlocked.Increment(ref read) / 2.0 / sources.Length);
                 return hits;
@@ -48,14 +48,18 @@ public sealed partial class GameScanner(GameDatabase database)
             .OfType<FoundGame>().ToList();
 
         var found = new Dictionary<string, FoundGame>(StringComparer.OrdinalIgnoreCase);
-        foreach (var g in games)
+        // (a game of the lists first: a collection that holds one is no game of its own beside it)
+        foreach (var g in games.OrderBy(g => g.Info is null))
         {
             // the same folder under two names (store and registry, or a link to it): the first, better source stays
-            if (found.Values.Any(o => o.Info == g.Info && (Inside(o.Folder, g.Folder) || Inside(RealPath(o.Folder), RealPath(g.Folder))))) continue;
+            if (found.Values.Any(o => (g.Info is null || o.Info == g.Info) && (Inside(o.Folder, g.Folder) || Inside(RealPath(o.Folder), RealPath(g.Folder))))) continue;
             found.TryAdd(g.Exe, g);
         }
         return [.. found.Values.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase)];
     }
+
+    /// <summary>What these have installed is a game, whatever it is called. The registry and the disk are full of other programs.</summary>
+    private static readonly HashSet<string> Stores = ["Steam", "GOG", "Epic Games", "Ubisoft Connect", "Xbox", "itch.io", "EA app"];
 
     public const string PlainFolder = "Folder", OwnFolder = "Your folder", ByHand = "Added by hand", RegistryKeys = "Registry", InstalledPrograms = "Installed programs";
 
@@ -65,13 +69,17 @@ public sealed partial class GameScanner(GameDatabase database)
     {
         // (a store may name a folder without its drive)
         if (!Path.IsPathFullyQualified(c.Folder)) return null;
-        var info = Info(c);
-        if (info is null || !Directory.Exists(c.Folder) || IsShared(c.Folder)) return null;
-        var exes = GameAnalyzer.FindExecutables(c.Folder, info.Name, c.Exe);
+        var (info, isOfStore) = (Info(c), Stores.Contains(c.Source));
+        if (info is null && !isOfStore || !Directory.Exists(c.Folder) || IsShared(c.Folder)) return null;
+        var exes = GameAnalyzer.FindExecutables(c.Folder, info?.Name ?? c.Title, c.Exe);
         if (exes.Count == 0) return null;
         // a folder's name alone is weak: with a 64-bit program in it, it is a later game of the same name (of some, that is known)
-        if ((info.X86 || c.Source is PlainFolder or OwnFolder && info.Api != "openal") && PeFile.Read(exes[0]).Bits == Bits.X64) return null;
-        return new FoundGame(info.Name, Clean(c.Folder), exes[0], exes, c.Source, info);
+        if (info is not null && (info.X86 || c.Source is PlainFolder or OwnFolder && info.Api != "openal") && PeFile.Read(exes[0]).Bits == Bits.X64)
+        {
+            if (!isOfStore) return null;
+            info = null;
+        }
+        return new FoundGame(info?.Name ?? (c.Title.Trim() is { Length: > 0 } title ? title : TitleOf(exes[0])), Clean(c.Folder), exes[0], exes, c.Source, info);
     }
 
     private static readonly HashSet<string> SharedFolders = new(new[]
@@ -133,7 +141,8 @@ public sealed partial class GameScanner(GameDatabase database)
     private static IEnumerable<Candidate> SteamGames(string apps)
     {
         foreach (var acf in Directory.GetFiles(apps, "appmanifest_*.acf"))
-            if (SteamGame(apps, acf) is { } game) yield return game;
+            // (this number stands for the runtimes that all games share)
+            if (!acf.EndsWith("_228980.acf", StringComparison.OrdinalIgnoreCase) && SteamGame(apps, acf) is { } game) yield return game;
     }
 
     private static Candidate? SteamGame(string apps, string acf)
@@ -207,12 +216,15 @@ public sealed partial class GameScanner(GameDatabase database)
     private static IEnumerable<Candidate> Gog()
     {
         using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\GOG.com\Games");
+        var found = new List<(Candidate Game, bool IsAddition)>();
         foreach (var id in k?.GetSubKeyNames() ?? [])
         {
             using var g = Open(k!, id);
             if (g?.GetValue("path") is string path)
-                yield return new Candidate(g.GetValue("gameName") as string ?? "", path, "GOG", g.GetValue("exe") as string);
+                found.Add((new Candidate(g.GetValue("gameName") as string ?? "", path, "GOG", g.GetValue("exe") as string), g.GetValue("dependsOn") is string { Length: > 0 }));
         }
+        // (an addition lies in the folder of its game, which gives the name)
+        return found.OrderBy(f => f.IsAddition).Select(f => f.Game);
     }
 
     private static IEnumerable<Candidate> Epic()

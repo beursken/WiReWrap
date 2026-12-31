@@ -8,6 +8,26 @@ namespace WiReWrap.Tests;
 
 public class SuitabilityTests
 {
+    [Fact]
+    public void GamesAreSortedByWhatWrappersCanDoForThem()
+    {
+        var listed = new GameInfo { Name = "x" };
+        string For(GameAnalysis a, GameInfo? info = null, Engines advised = Engines.None) =>
+            string.Join(" ", new[] { GameFilter.Eax, GameFilter.Sound, GameFilter.Graphics, GameFilter.Other }.Where(f => Suitability.IsFor(f, a, info, advised)));
+        GameAnalysis old = new(Bits.X86, true, false, Engines.Real, ""), modern = new(Bits.X64, true, false, Engines.None, "") { Newer = NewDirect3D.Direct3D11 };
+        Assert.Equal("Eax Sound Graphics Other", For(old with { Graphics = Engines.DgDirectDraw, Input = InputApis.DirectInput }, listed));
+        Assert.Equal("Sound", For(old with { Graphics = Engines.DgDirect3D9, Input = InputApis.DirectInput8 }));
+        // the interface is only supposed: that counts for a game of the lists
+        Assert.Equal("", For(old with { DirectSound = false }));
+        Assert.Equal("Eax Sound", For(old with { DirectSound = false }, listed));
+        // OpenGL and newer Direct3D use the old names in passing
+        Assert.Equal("Sound", For(old with { Graphics = Engines.DgDirectDraw, OpenGl = true }));
+        Assert.Equal("Sound Graphics", For(old with { OpenGl = true }, advised: Engines.DgDirectDraw));
+        Assert.Equal("Other", For(modern with { Graphics = Engines.DgDirectDraw }));
+        Assert.Equal("Other", For(modern with { Newer = 0, Live = true }));
+        Assert.Equal("", For(old with { Recommended = Engines.None, Emulator = "DOSBox", Graphics = Engines.DgDirectDraw, Input = InputApis.DirectInput }));
+    }
+
     internal static readonly Computer Modern = new()
     {
         Cards = [new("A card", "1.0", 8L << 30, new(1, 4, 300), new(1, 4, 300))], Direct3D = new(12, 1),

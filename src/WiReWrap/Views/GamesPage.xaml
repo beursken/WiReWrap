@@ -62,6 +62,9 @@
                     </ScrollViewer>
                 </Expander>
                 <ContentControl DockPanel.Dock="Bottom" Content="{Binding Job}" Focusable="False" />
+                <ComboBox DockPanel.Dock="Top" Margin="0,0,0,8" ItemsSource="{Binding Choices}" SelectedItem="{Binding Show}" DisplayMemberPath="Label" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="{l:T 'Which games are shown'}"
+                          ToolTip="{l:T 'Sound: DirectSound or OpenAL. Graphics: a recommendation, or old interfaces such as DirectDraw, Direct3D 8 and Glide. Other: old controller interfaces, Games for Windows LIVE, and Special K for Direct3D 10 to 12.'}" />
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                     <TextBox x:Name="FilterBox" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnFilterKey"
                              ToolTip="{l:T 'Ctrl+F'}" AutomationProperties.Name="{l:T 'Filter games'}" AutomationProperties.AcceleratorKey="{l:T 'Ctrl+F'}" />
@@ -117,7 +120,7 @@
                     </ListBox>
                     <TextBlock Style="{StaticResource Subtle}" Margin="24" VerticalAlignment="Center" TextAlignment="Center"
                                Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}"
-                               Text="{l:T 'No game from the lists was found. You can add a game yourself or have another folder searched.'}" />
+                               Text="{l:T 'No game was found. You can add a game yourself or have another folder searched.'}" />
                     <TextBlock Style="{StaticResource Subtle}" Margin="24" VerticalAlignment="Center" TextAlignment="Center"
                                Visibility="{Binding HasNoMatch, Converter={StaticResource Visible}}"
                                Text="{l:T 'No game matches the filter.'}" />

@@ -48,7 +48,7 @@ Prüfsummen des Projekts und fragt nach, bevor es etwas Ungeprüftes übernimmt.
 Windows 10 oder 11, 64 Bit. Der kleine Download braucht die [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0),
 die Variante `standalone` läuft für sich. Die Sprache (Deutsch, Englisch, Französisch, Spanisch) lässt sich links unten umschalten.
 
-1. „Spiele“ zeigt, was gefunden wurde: Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, die Registrierung und übliche Spieleordner. Angeboten wird, was zum Spiel und zum Rechner passt; beim Rest steht, woran es scheitert. „Dieser PC“ zeigt, was am Rechner erkannt wurde.
+1. „Spiele“ zeigt, was gefunden wurde: Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, die Registrierung und übliche Spieleordner. Was ein Store sonst noch installiert hat, steht darunter. Die Auswahl über der Liste beschränkt sie auf Spiele mit EAX, auf solche, zu denen Audio-, Grafik- oder andere Wrapper passen, oder auf eingerichtete. Angeboten wird, was zum Spiel und zum Rechner passt; beim Rest steht, woran es scheitert. „Dieser PC“ zeigt, was am Rechner erkannt wurde.
 2. Spiel auswählen, „Einrichten“.
 3. Im Spiel EAX oder „3D-Hardware“ einschalten.
 4. Das Spiel aus WiReWrap heraus starten. „Protokolle“ zeigt danach unter „Letzter Spielstart“, ob es EAX wirklich verwendet hat.

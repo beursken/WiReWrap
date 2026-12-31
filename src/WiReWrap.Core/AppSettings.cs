@@ -17,6 +17,8 @@ public sealed class AppSettings
     /// <summary>Null follows Windows.</summary>
     public string? Language { get; set; }
     public WindowPlace? Window { get; set; }
+    /// <summary>Which games the list shows.</summary>
+    public GameFilter Show { get; set; }
     public bool CheckUpdatesOnStart { get; set; } = true;
     public List<string> ExtraFolders { get; set; } = [];
     public List<string> ManualGames { get; set; } = [];

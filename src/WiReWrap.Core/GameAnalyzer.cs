@@ -201,7 +201,11 @@ public static partial class GameAnalyzer
     private static readonly string[] Marks =
         [Ds, "directsoundcreate", Al, Wave, Joy, Fmod, "ddraw.dll", "d3d8.dll", "d3d9.dll", "glide.dll", "glide2x.dll", "glide3x.dll", "d3drm.dll", "opengl32.dll", "dinput.dll", "dinput8.dll",
          "d3d10.dll", "d3d10_1.dll", "d3d11.dll", "d3d12.dll", "xlive.dll"];
-    private static readonly (string Mark, byte[] Ansi, byte[] Wide)[] MarkBytes = [.. Marks.Select(m => (m, Encoding.ASCII.GetBytes(m), Encoding.Unicode.GetBytes(m)))];
+    private static readonly (string Mark, byte[] Ansi, byte[] Wide)[] MarkBytes = [.. Marks.Where(m => !m.EndsWith(".dll")).Select(m => (m, Encoding.ASCII.GetBytes(m), Encoding.Unicode.GetBytes(m)))];
+
+    /// <summary>Most marks are names of DLLs: one search for their common end replaces one for each.</summary>
+    private static readonly (byte[] End, (string Mark, byte[] Bytes)[] Names)[] DllBytes = [.. new[] { Encoding.ASCII, Encoding.Unicode }.Select(e =>
+        (e.GetBytes(".dll"), Marks.Where(m => m.EndsWith(".dll")).Select(m => (m, e.GetBytes(m))).ToArray()))];
 
     /// <summary>What a game names to ask for EAX: the identifiers of its property sets, and for OpenAL the names of the extensions.</summary>
     private static readonly (int Version, string Mark, byte[] Bytes)[] EaxMarks =
@@ -256,6 +260,13 @@ public static partial class GameAnalyzer
                         if (!seen.Contains(mark) && b.IndexOf(bytes) >= 0) seen.Add(mark);
                     foreach (var (mark, ansi, wide) in MarkBytes)
                         if (!seen.Contains(mark) && (b.IndexOf(ansi) >= 0 || b.IndexOf(wide) >= 0)) seen.Add(mark);
+                    foreach (var (end, names) in DllBytes)
+                        for (int at = 0, next; (next = b[at..].IndexOf(end)) >= 0;)
+                        {
+                            at += next + end.Length;
+                            foreach (var (mark, bytes) in names)
+                                if (b[..at].EndsWith(bytes)) seen.Add(mark);
+                        }
                     kept = Math.Min(Overlap, b.Length);
                     b[^kept..].CopyTo(buffer);
                 }
@@ -285,7 +296,7 @@ public static partial class GameAnalyzer
         }
     }
 
-    [GeneratedRegex(@"unins|uninst|^setup|^install|vc_?redist|dxsetup|dxwebsetup|directx|dotnet|crash|touchup|cleanup|^eareg|^ereg|physx|oalinst|punkbuster|pbsvc|gamespy|7z|register|^lotricon$|dosbox|gamelaunchhelper", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"unins|uninst|^setup|^install|vc_?redist|dxsetup|dxwebsetup|directx|dotnet|crash|touchup|cleanup|^eareg|^ereg|physx|oalinst|punkbuster|pbsvc|gamespy|7z|register|^lotricon$|dosbox|gogdosconfig|gamelaunchhelper|eosbootstrapper|binkplay", RegexOptions.IgnoreCase)]
     private static partial Regex Never();
     [GeneratedRegex(@"launch|config|setup|settings|editor|server|ded$|worldbuilder|builder|patch|updat|bench|tool|viewer|report|test|sdk|help|radeon|autorun|unrealed|syscheck|cdkey", RegexOptions.IgnoreCase)]
     private static partial Regex Seldom();

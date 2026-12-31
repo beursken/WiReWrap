@@ -393,8 +393,11 @@ public sealed class GameViewModel : ObservableObject
     public bool HasDxWnd => State.Engines.HasFlag(Engines.DxWnd);
     /// <summary>What replaces the sound leaves a log to look into; the wrappers do not.</summary>
     public bool HasLastRun => (State.Engines & Engines.Sound) != 0;
-    public string Group => IsInstalled ? Texts.T("Already set up") : Analysis.Supported ? Texts.T("Found") : Texts.T("Not suitable");
-    public int GroupOrder => IsInstalled ? 0 : Analysis.Supported ? 1 : 2;
+    /// <summary>A store has installed it, and it is in no list: nothing is set up there unasked.</summary>
+    internal bool IsUnlisted => _game.Info is null && !IsManual;
+    public string Group => IsInstalled ? Texts.T("Already set up") : IsUnlisted ? Texts.T("Other installed games") : Analysis.Supported ? Texts.T("Found") : Texts.T("Not suitable");
+    public int GroupOrder => IsInstalled ? 0 : IsUnlisted ? 3 : Analysis.Supported ? 1 : 2;
+    internal bool IsShownFor(GameFilter kind) => kind == GameFilter.SetUp ? IsInstalled : Suitability.IsFor(kind, Analysis, _game.Info, Recommended.Advised);
     public string BitsText => Analysis.Bits switch { Bits.X86 => Texts.T("32-bit"), Bits.X64 => Texts.T("64-bit"), _ => Texts.T("unknown") };
 
     public string Status

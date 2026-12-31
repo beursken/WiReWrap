@@ -4,6 +4,9 @@ namespace WiReWrap.Core;
 /// <param name="IsCertain">It cannot work. Otherwise it only makes no sense as far as can be told, and may be tried all the same.</param>
 public sealed record Obstacle(string Text, bool IsCertain);
 
+/// <summary>The games that the list can be limited to.</summary>
+public enum GameFilter { All, Eax, Sound, Graphics, Other, SetUp }
+
 /// <summary>Tells what makes sense for a game on this computer, from its program, its folder and what the computer has.</summary>
 public static class Suitability
 {
@@ -64,6 +67,22 @@ public static class Suitability
         a.OpenGl ? "OpenGL" : null, a.Newer.HasFlag(NewDirect3D.Direct3D10) ? "Direct3D 10" : null, a.Newer.HasFlag(NewDirect3D.Direct3D11) ? "Direct3D 11" : null, a.Newer.HasFlag(NewDirect3D.Direct3D12) ? "Direct3D 12" : null,
         a.Graphics.HasFlag(Engines.DgGlide) ? "Glide" : null,
     }.OfType<string>()));
+
+    /// <summary>Whether wrappers of this kind have something to do in the game, which is less than that they would run there.</summary>
+    /// <param name="advised">What the program's own list recommends for this game.</param>
+    public static bool IsFor(GameFilter kind, GameAnalysis a, GameInfo? info, Engines advised) => kind switch
+    {
+        GameFilter.All => true,
+        GameFilter.Eax => info is not null,
+        // (for a game in no list, that the interface is only supposed is not enough)
+        GameFilter.Sound => (advised & Engines.Sound) != 0 || a.Supported && (info is not null || a.DirectSound || a.OpenAl),
+        // (what draws with something newer as well, or with OpenGL, asks the old interfaces only about the graphics card)
+        GameFilter.Graphics => (advised & (Engines.DgVoodoo | Engines.D3drm | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk | Engines.DDrawCompat)) != 0
+            || a is { Emulator: null, Newer: 0, OpenGl: false } && (a.Graphics & (Engines.DgDirectDraw | Engines.DgDirect3D8 | Engines.DgGlide | Engines.D3drm)) != 0,
+        GameFilter.Other => (advised & (Engines.DInputTo8 | Engines.Xidi | Engines.SpecialK | Engines.XLiveLessNess)) != 0
+            || a.Live || a.Emulator is null && (a.Newer != 0 ? Wrappers.SpecialKNeeds(a) is not null : (a.Input & (InputApis.DirectInput | InputApis.WinMm)) != 0),
+        _ => false,
+    };
 
     // ---------------------------------------------------------------- single settings
 

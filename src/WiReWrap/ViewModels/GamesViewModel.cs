@@ -12,6 +12,19 @@ namespace WiReWrap.ViewModels;
 
 public enum GamePart { SetUp, Settings, Logs }
 
+/// <summary>One line of the list that tells which games are shown.</summary>
+public sealed class FilterChoice(GameFilter kind, Func<string> name) : ObservableObject
+{
+    public GameFilter Kind => kind;
+    public int Count { get; private set; }
+    public string Label => $"{name()} ({Count})";
+    public void Refresh(int count)
+    {
+        Count = count;
+        Raise(nameof(Label));
+    }
+}
+
 public sealed class GamesViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
@@ -36,7 +49,8 @@ public sealed class GamesViewModel : ObservableObject
         View.GroupDescriptions.Add(new PropertyGroupDescription(nameof(GameViewModel.Group)));
         View.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.GroupOrder), ListSortDirection.Ascending));
         View.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.Title), ListSortDirection.Ascending));
-        View.Filter = o => Filter.Length == 0 || ((GameViewModel)o).Title.Contains(Filter, StringComparison.CurrentCultureIgnoreCase);
+        View.Filter = o => (Show.Kind == GameFilter.All || ((GameViewModel)o).IsShownFor(Show.Kind)) && (Filter.Length == 0 || ((GameViewModel)o).Title.Contains(Filter, StringComparison.CurrentCultureIgnoreCase));
+        _show = Choices.FirstOrDefault(c => c.Kind == main.Settings.Show) ?? Choices[0];
         Scan = new Command(() => ScanAsync().Go(), () => Job.IsIdle);
         Add = new Command(() => AddGameAsync().Go(), () => Job.IsIdle);
         AddFolder = new Command(AddSearchFolder, () => Job.IsIdle);
@@ -70,13 +84,40 @@ public sealed class GamesViewModel : ObservableObject
         set
         {
             var last = Selected ?? _hidden;
-            if (!Set(ref _filter, value)) return;
-            View.Refresh();
-            // (the list drops a game that it no longer shows: it is chosen again as soon as it is back)
-            if (last is not null && View.Contains(last)) (Selected, _hidden) = (last, null);
-            else (Selected, _hidden) = (null, last);
-            Raise(nameof(HasNoMatch));
+            if (Set(ref _filter, value)) RefreshView(last);
         }
+    }
+
+    public IReadOnlyList<FilterChoice> Choices { get; } =
+    [
+        new(GameFilter.All, () => Texts.T("All games")),
+        new(GameFilter.Eax, () => Texts.T("Games with EAX")),
+        new(GameFilter.Sound, () => Texts.T("Sound wrappers suit")),
+        new(GameFilter.Graphics, () => Texts.T("Graphics wrappers suit")),
+        new(GameFilter.Other, () => Texts.T("Other wrappers suit")),
+        new(GameFilter.SetUp, () => Texts.T("Already set up")),
+    ];
+    private FilterChoice _show;
+    public FilterChoice Show
+    {
+        get => _show;
+        set
+        {
+            var last = Selected ?? _hidden;
+            if (value is null || !Set(ref _show, value)) return;
+            RefreshView(last);
+            _main.Settings.Show = value.Kind;
+            _main.SaveSettings();
+        }
+    }
+
+    private void RefreshView(GameViewModel? last)
+    {
+        View.Refresh();
+        // (the list drops a game that it no longer shows: it is chosen again as soon as it is back)
+        if (last is not null && View.Contains(last)) (Selected, _hidden) = (last, null);
+        else (Selected, _hidden) = (null, last);
+        Raise(nameof(HasNoMatch));
     }
     /// <summary>The game that was selected before the filter hid it.</summary>
     private GameViewModel? _hidden;
@@ -121,7 +162,7 @@ public sealed class GamesViewModel : ObservableObject
     public bool IsEmpty { get => _isEmpty; private set => Set(ref _isEmpty, value); }
 
     /// <summary>Games that can be set up without asking anything: not those that would need winmm.dll.</summary>
-    private IEnumerable<GameViewModel> Pending => Games.Where(g => !g.IsDecided && g.Analysis.Supported && !g.Analysis.Recommended.HasFlag(Engines.RealWinmm));
+    private IEnumerable<GameViewModel> Pending => Games.Where(g => !g.IsDecided && !g.IsUnlisted && g.Analysis.Supported && !g.Analysis.Recommended.HasFlag(Engines.RealWinmm));
 
     /// <summary>Games that are still there keep their place, so the list can be used while this runs.</summary>
     public Task ScanAsync() => Job.RunAsync(Texts.T("Looking for games …"), async () =>
@@ -243,6 +284,7 @@ public sealed class GamesViewModel : ObservableObject
     {
         var selected = Selected;
         foreach (var g in Games) g.RefreshLabel();
+        foreach (var c in Choices) c.Refresh(Games.Count(g => g.IsShownFor(c.Kind)));
         _isSorting = true;
         try
         {
@@ -284,6 +326,7 @@ public sealed class GamesViewModel : ObservableObject
         }
         else if (g.Job.IsIdle) g.Exe = g.Executables.First(x => x.Equals(exe, StringComparison.OrdinalIgnoreCase));
         if (!View.Contains(g)) Filter = "";
+        if (!View.Contains(g)) Show = Choices[0];
         Selected = g;
         Update();
     }

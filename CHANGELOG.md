@@ -6,7 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 First version.
 
-- Finds 517 games with EAX in Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, the registry and usual folders
+- Finds 517 games with EAX in Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, the registry and usual folders, and lists the other games that the stores have installed
+- Limits the list to games with EAX, to those that sound, graphics or other wrappers suit, or to those already set up
 - Sets up reAL or OpenAL Soft with backup and restore
 - DSOAL as another way for games with DirectSound, instead of reAL, where you tick it
 - Options of reAL and OpenAL Soft, for all games or a single one

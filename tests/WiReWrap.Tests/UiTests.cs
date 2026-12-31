@@ -347,6 +347,40 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task TheListCanBeLimitedToAKindOfWrapper() => ui.RunAsync(async (main, window, t) =>
+    {
+        var games = main.Games;
+        await games.AddAsync(t.Pe(@"Sound\sound.exe", text: "dsound.dll"));
+        await games.AddAsync(t.Pe(@"Draw\draw.exe", text: "ddraw.dll"));
+        var draw = games.Selected;
+        void Limit(GameFilter kind) => games.Show = games.Choices.Single(c => c.Kind == kind);
+        string[] Shown() => [.. games.View.Cast<GameViewModel>().Select(g => g.Title)];
+        Assert.Equal([2, 0, 1, 1, 0, 0], games.Choices.Select(c => c.Count));
+
+        Limit(GameFilter.Sound);
+        await Ui.ShownAsync();
+        Assert.Equal(["sound"], Shown());
+        Assert.Null(games.Selected);
+        Assert.Equal(GameFilter.Sound, main.Settings.Show);
+        Limit(GameFilter.Graphics);
+        await Ui.ShownAsync();
+        Assert.Equal(["draw"], Shown());
+        Assert.Same(draw, games.Selected);
+        games.Filter = "sound";
+        Assert.True(games.HasNoMatch);
+
+        // a game that is added is shown, whatever is chosen
+        await games.AddAsync(t.Pe(@"New\new.exe"));
+        await Ui.ShownAsync();
+        Assert.Equal((GameFilter.All, "", "new"), (games.Show.Kind, games.Filter, games.Selected?.Title));
+        var box = Ui.All<ComboBox>(window).Single(b => b.ItemsSource == games.Choices);
+        Assert.Equal(0, box.SelectedIndex);
+        // (the texts of the lines change with the language, the choice stays)
+        games.RefreshTexts();
+        Assert.Equal(0, box.SelectedIndex);
+    });
+
+    [Fact]
     public Task KeysLeadToTheFilterAndOutOfIt() => ui.RunAsync(async (main, window, t) =>
     {
         await AddGameAsync(main, t);

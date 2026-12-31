@@ -36,6 +36,9 @@ public sealed class RecommendationViewModel : ObservableObject
     private Recommendation? Shown => Loaded ?? Recommendation.For(_game.Title, _info);
     private Engines Engines => Shown?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
 
+    /// <summary>What the program's own list says, whatever file is loaded.</summary>
+    internal Engines Advised => Recommendation.For(_game.Title, _info)?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
+
     public IReadOnlyList<GameFix> Fixes => Shown?.Fixes ?? [];
 
     /// <summary>A game that has the 4 GB of its own, say, needs no such advice.</summary>

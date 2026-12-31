@@ -42,7 +42,8 @@ game that runs well worse:
 - Contains none of these projects: each is downloaded from the project itself, in its current version, only once you set it up for a game
 - Uses packages or unpacked folders that you already have instead of downloading them, compares them with the checksums
   of the project, and asks before it takes anything it cannot verify
-- Knows 517 games with EAX and looks for them in Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, the registry and usual game folders
+- Knows 517 games with EAX and looks for them in Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, the registry and usual game folders; what the stores have installed is listed as well, in a group of its own
+- Limits the list to games with EAX, to those that sound, graphics or other wrappers suit, or to those already set up
 - Shows the options of reAL and OpenAL Soft, for all games or a single one; those of OpenAL Soft also apply to DSOAL
 - Shows after a start from WiReWrap whether the game really used EAX
 - Shows which interfaces it recognised in a game: DirectSound, EAX and its version, OpenAL, Direct3D up to 12, Glide, OpenGL, DirectInput
