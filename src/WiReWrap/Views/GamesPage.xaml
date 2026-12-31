@@ -67,8 +67,8 @@
                           ToolTip="{l:T 'Sound: DirectSound or OpenAL. Graphics: a recommendation, or old interfaces such as DirectDraw, Direct3D 8 and Glide. Other: old controller interfaces, Games for Windows LIVE, and Special K for Direct3D 10 to 12.'}" />
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                     <TextBox x:Name="FilterBox" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnFilterKey"
-                             ToolTip="{l:T 'Ctrl+F'}" AutomationProperties.Name="{l:T 'Filter games'}" AutomationProperties.AcceleratorKey="{l:T 'Ctrl+F'}" />
-                    <TextBlock Text="{l:T 'Filter'}" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
+                             ToolTip="{l:T 'Ctrl+F'}" AutomationProperties.Name="{l:T 'Search games by name'}" AutomationProperties.AcceleratorKey="{l:T 'Ctrl+F'}" />
+                    <TextBlock Text="{l:T 'Search by name'}" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -78,6 +78,23 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <!-- (while something is written, the button that clears the field is in this place) -->
+                    <l:Icon Text="&#xE721;" FontSize="{l:Font 16}" Margin="12,0" HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <l:Icon.Style>
+                            <Style TargetType="l:Icon">
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=FilterBox}" Value="True" />
+                                            <Condition Binding="{Binding HasFilter}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </l:Icon.Style>
+                    </l:Icon>
                 </Grid>
                 <Grid>
                     <ListBox ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"

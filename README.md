@@ -105,7 +105,7 @@ Where there are widescreen fixes, fan patches or new engines for a game, “Set 
 “Last run” under “Logs” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft, also the one in DSOAL, then write a log, for that start
 only. A launcher that starts the game anew can prevent it.
 
-You can also drag program files, shortcuts and folders into the window. Ctrl+F leads to the filter, F5 searches for games again,
+You can also drag program files, shortcuts and folders into the window. Ctrl+F leads to the search field, F5 searches for games again,
 or for new versions under “Updates”.
 
 A game is changed as a whole or not at all: if a file is in the way, because the game is still running for example, WiReWrap takes back what it has done so far.

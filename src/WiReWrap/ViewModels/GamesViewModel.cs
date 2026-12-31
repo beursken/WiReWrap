@@ -84,9 +84,12 @@ public sealed class GamesViewModel : ObservableObject
         set
         {
             var last = Selected ?? _hidden;
-            if (Set(ref _filter, value)) RefreshView(last);
+            if (!Set(ref _filter, value)) return;
+            Raise(nameof(HasFilter));
+            RefreshView(last);
         }
     }
+    public bool HasFilter => Filter.Length > 0;
 
     public IReadOnlyList<FilterChoice> Choices { get; } =
     [
