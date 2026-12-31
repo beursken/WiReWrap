@@ -23,7 +23,8 @@ denn ein Wrapper kann ein gut laufendes Spiel auch verschlechtern:
 | Problem mit | Einrichten lässt sich |
 |---|---|
 | Grafik: Glide, DirectDraw, Direct3D bis 9 | [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2) mit seinen wichtigsten Optionen. Bei Darstellungsfehlern zuerst die virtuelle GeForce 9800 GT mit passendem Grafikspeicher probieren |
-| Dasselbe bis Direct3D 9, wenn dgVoodoo 2 nicht hilft | [dxwrapper](https://github.com/elishacloud/dxwrapper) mit seinen wichtigsten Optionen und eingebautem DDrawCompat, nur nach Rückfrage |
+| Dasselbe bis Direct3D 9, wenn dgVoodoo 2 nicht hilft | [dxwrapper](https://github.com/elishacloud/dxwrapper) mit seinen wichtigsten Optionen und einem eingebauten, älteren DDrawCompat, nur nach Rückfrage |
+| DirectDraw und Direct3D 1 bis 7, wenn dgVoodoo 2 langsam ist oder falsch zeichnet | [DDrawCompat](https://github.com/narzoul/DDrawCompat) mit seinen wichtigsten Optionen. Es korrigiert diese Teile von Windows, statt sie zu ersetzen; der Autor kennzeichnet jede Version als Vorabversion und hat es nicht für das Spielen im Internet gedacht |
 | Direct3D 8 und 9, wenn beide nicht helfen | [DXVK](https://github.com/doitsujin/dxvk) mit seinen wichtigsten Optionen, über Vulkan. Es braucht eine Grafikkarte mit Vulkan 1.4; unter Windows leisten die Autoren keine Hilfe. Nicht für Mehrspieler, wo ersetzte Grafikdateien als Schummeln gelten können |
 | Kein HDR, ungleichmäßige Bildrate, kein Fenster ohne Rahmen | [Special K](https://github.com/SpecialKO/SpecialK) mit einigen seiner Optionen, für Spiele mit Direct3D 10 bis 12 und für ältere hinter dgVoodoo 2. Nicht für Mehrspieler: Es kann als Schummeln gelten, und WiReWrap warnt, wenn es im Spiel einen Schutz dagegen findet |
 | Maus, Tastatur, Controller bei DirectInput 1 bis 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
@@ -65,6 +66,15 @@ schreibt alles in eine Datei zum Weitergeben. Eine Datei von anderen kann nichts
 Angeboten werden nur Dateien, die ihrem Inhalt nach wirklich Videos sind. Ein angekreuztes Video bekommt einen anderen Namen, sodass das Spiel es nicht findet; gelöscht wird nichts.
 Startet ein Spiel ohne seine Videos nicht, entferne die Häkchen oder wähle „Original wiederherstellen“. Spiele, die ihre Videos bekanntermaßen brauchen, sind ausgenommen.
 
+„Einstellungen“ enthält auch die Kompatibilitätseinstellungen von Windows für die Programmdatei, dieselben wie in ihren Eigenschaften: Kompatibilitätsmodus,
+hohe DPI-Skalierung, reduzierte Farben, Vollbildoptimierungen, 640 × 480 und Administratorrechte. Sie gelten ab dem nächsten
+Start, und „Original wiederherstellen“ setzt zurück, was vorher dort stand, außer du hast es seitdem anderswo geändert. Was für alle Benutzer eingestellt ist, wird gezeigt, aber nicht geändert.
+
+Verlangt ein Spiel Bestandteile von Microsoft, die auf dem Computer fehlen (Visual C++ 2005 bis heute, die DirectX-Dateien vom Juni 2010 oder DirectPlay, das in Windows ausgeschaltet ist),
+steht das beim Spiel. Auf Wunsch lädt WiReWrap sie bei Microsoft, prüft die Signatur und startet das Installationsprogramm von Microsoft; DirectPlay wird in
+Windows selbst eingeschaltet. Diese Bestandteile gehören zu Windows und bleiben, wenn du ein Spiel zurücksetzt. Beim Spiel steht auch, wenn ein Programm für MS-DOS oder
+16-Bit-Windows gemacht ist, das 64-Bit-Windows nicht starten kann, und wenn ein altes Spiel unter „Programme“ liegt, wo es nicht schreiben darf.
+
 „Einrichten“ zeigt, welche Schnittstellen im Spiel erkannt wurden: DirectSound, EAX und seine Version, OpenAL, Direct3D bis 12, Glide, OpenGL und DirectInput.
 Bei 83 Spielen stehen dort auch Links zu Breitbild-Korrekturen, Fan-Patches und neuen Engines. WiReWrap lädt und installiert davon nichts.
 
@@ -101,7 +111,7 @@ Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper brauch
 
 ## Wenn etwas nicht klappt
 
-„Protokolle“ beim Spiel zeigt, was reAL, OpenAL Soft, dinputto8, Xidi, DxWnd, dxwrapper, DXVK, Special K und das Spiel selbst aufgeschrieben haben,
+„Protokolle“ beim Spiel zeigt, was reAL, OpenAL Soft, dinputto8, Xidi, DxWnd, dxwrapper, DDrawCompat, DXVK, Special K und das Spiel selbst aufgeschrieben haben,
 und verschiebt sie auf Wunsch in den Papierkorb. Die Protokolle von Xidi liegen sonst auf dem Desktop.
 
 
@@ -118,10 +128,11 @@ Nach Updates der verwendeten Projekte und von WiReWrap selbst sieht das Programm
 | Komponenten, Protokolle von OpenAL Soft, eigene Fehler (`WiReWrap.log`), der letzte Bericht und Einstellungen des Programms | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, alle Spiele | `%APPDATA%\reAL\reAL.ini` (dieselbe Datei wie bei `reALcfg.exe`) |
 | OpenAL Soft und DSOAL, alle Spiele | `%APPDATA%\alsoft.ini` |
-| Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini`, `dxvk.conf` und `dxgi.ini` (Special K) neben der Programmdatei |
+| Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini`, `dxvk.conf`, `DDrawCompat.ini` und `dxgi.ini` (Special K) neben der Programmdatei |
 | Was XLiveLessNess selbst ablegt | `%LOCALAPPDATA%\XLiveLessNess`, für alle Spiele; WiReWrap ergänzt dort die Standardwerte aus dem Paket und löscht nichts |
 | Kopien der Spielstände, bevor XLiveLessNess eingerichtet wird | `%LOCALAPPDATA%\WiReWrap\saves` |
 | Was Special K selbst ablegt | `logs` im Spielordner und `My Mods\SpecialK` in deinen Dokumenten; WiReWrap löscht das nicht |
+| Kompatibilitätseinstellungen von Windows | `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`; was vorher dort stand, merkt sich das Programm in seinen Einstellungen |
 | Übersprungene Videos | `*.WiReWrap-skipped`, dort, wo das Video lag |
 
 Mit der Umgebungsvariable `WIREWRAP_HOME` liegt alles, was nicht zu einem Spiel gehört, in einem eigenen Ordner.

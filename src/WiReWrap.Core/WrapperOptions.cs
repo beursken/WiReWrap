@@ -246,6 +246,40 @@ public static class DxvkOptions
     ];
 }
 
+/// <summary>The settings of DDrawCompat that players need, from its documentation. The game's own window for them (Shift+F11) has more.</summary>
+public static class DDrawCompatOptions
+{
+    private const string Picture = "Picture", Window = "Screen and window", Compat = "Compatibility", Log = "Log";
+    // (the file has no sections)
+    private const string S = "";
+
+    public static Option FrameLimit { get; } = new(S, "FpsLimiter", Picture, "Highest frame rate", "From 10 to 200, only in full screen. 0 means no limit.", OptionType.Number, "0") { Max = 200, Least = 10, Mode = "flipstart" };
+
+    public static IReadOnlyList<Option> All { get; } =
+    [
+        FrameLimit,
+        Pick(S, "ResolutionScale", Picture, "Resolution", "Draws 3D graphics in more detail than the game knows.", "app(1)", ("app(1)", "As the game asks"), ("app(2)", "2x"), ("app(4)", "4x"), ("display(1)", "As the desktop")),
+        Pick(S, "Antialiasing", Picture, "Edge smoothing (MSAA)", "Some games draw wrongly with it.", "off", ("off", "Off"), ("msaa2x", "2x"), ("msaa4x", "4x"), ("msaa8x", "8x")),
+        Pick(S, "TextureFilter", Picture, "Texture filtering", "", "app",
+            ("app", "As the game asks"), ("point", "None"), ("bilinear", "Bilinear"), ("trilinear", "Trilinear"), ("af4x", "Anisotropic 4x"), ("af8x", "Anisotropic 8x"), ("af16x", "Anisotropic 16x")),
+        Pick(S, "VSync", Picture, "Vertical sync", "Against torn images.", "app", ("app", "As the game asks"), ("off", "Off"), ("on", "On")),
+
+        Pick(S, "FullscreenMode", Window, "Full screen", "A window without a frame makes switching to other programs easier.", "borderless", ("borderless", "Window without a frame"), ("exclusive", "Real fullscreen")),
+        Pick(S, "DisplayAspectRatio", Window, "Aspect ratio of the picture", "", "app", ("app", "As the game asks"), ("display", "Fills the screen"), ("4:3", "4:3"), ("16:9", "16:9")),
+        Pick(S, "DisplayFilter", Window, "Enlarge the picture", "", "bilinear(0)", ("bilinear(0)", "Smooth"), ("point", "Sharp pixels"), ("integer", "Sharp pixels, whole steps only")),
+        Pick(S, "DesktopColorDepth", Window, "Colour depth in a window", "For games that refuse to run in a window with 32 bits.", "initial", ("initial", "As the desktop"), ("8", "8 bits (256 colours)"), ("16", "16 bits"), ("32", "32 bits")),
+
+        Pick(S, "AltTabFix", Compat, "Switching to other programs", "If parts of the picture are missing after coming back to the game.", "off",
+            ("off", "As the game does it"), ("keepvidmem", "Keep the video memory"), ("noactivateapp", "Do not tell DirectDraw")),
+        Pick(S, "CpuAffinity", Compat, "Processor cores", "Old games often have trouble with several cores.", "1", ("1", "One"), ("all", "All")),
+        Pick(S, "SupportedResolutions", Compat, "Offered resolutions", "Some games crash when there are too many.", "native, 640x480, 800x600, 1024x768", ("native, 640x480, 800x600, 1024x768", "All"), ("640x480, 800x600, 1024x768", "Classic ones only")),
+        Pick(S, "AlternatePixelCenter", Compat, "Shift the picture by half a pixel", "Against thin lines between tiles and blurred text.", "off", ("off", "Off"), ("on", "On")) with { Advanced = true },
+        Pick(S, "SoftwareDevice", Compat, "Software drawing", "Lets the graphics card do what the game would work out itself.", "rgb", ("rgb", "As the game does it"), ("hal", "Through the graphics card")) with { Advanced = true },
+
+        Pick(S, "LogLevel", Log, "Write a log", "", "info", ("info", "On"), ("none", "Off")),
+    ];
+}
+
 /// <summary>The settings of Special K that players need, for its dxgi.ini. It has many more, in a window of its own inside the game.</summary>
 public static class SpecialKOptions
 {

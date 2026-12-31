@@ -12,6 +12,9 @@ public sealed record FixPlan(IReadOnlyList<GameFix> On, IReadOnlyList<AppliedFix
     /// <summary>Films to bring back.</summary>
     public IReadOnlyList<VideoMove> Videos { get; init; } = [];
 
+    /// <summary>Whether the compatibility settings of Windows go back as well.</summary>
+    public bool Compatibility { get; init; }
+
     /// <summary>What was taken back earlier and is to be carried out again.</summary>
     public IReadOnlyList<AppliedFix> Again { get; init; } = [];
 }

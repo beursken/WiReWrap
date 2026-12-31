@@ -43,6 +43,9 @@ public sealed class AppSettings
     /// <summary>Program files of games, with what was set up before the last change.</summary>
     public Dictionary<string, Engines> Before { get; set => field = AnyCase(value); } = AnyCase<Engines>([]);
 
+    /// <summary>Program files of games whose compatibility settings of Windows were changed here.</summary>
+    public Dictionary<string, CompatibilityChange> Compatibility { get; set => field = AnyCase(value); } = AnyCase<CompatibilityChange>([]);
+
     /// <summary>For paths, which may be written otherwise the next time.</summary>
     private static Dictionary<string, T> AnyCase<T>(Dictionary<string, T> from)
     {

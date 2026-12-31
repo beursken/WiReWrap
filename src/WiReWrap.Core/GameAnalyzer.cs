@@ -47,6 +47,8 @@ public enum Engines
     SpecialK = 1048576,
     /// <summary>XLiveLessNess in place of Games for Windows LIVE (32-bit games).</summary>
     XLiveLessNess = 2097152,
+    /// <summary>DDrawCompat on its own: DirectDraw and Direct3D 1 to 7 stay, and it corrects them.</summary>
+    DDrawCompat = 4194304,
 
     /// <summary>What is changed in the program file itself.</summary>
     Marks = LargeAddress | OneCore,
@@ -91,7 +93,7 @@ public static partial class GameAnalyzer
     private const int MaxDepth = 4, MaxDirs = 600, MaxDlls = 80;
 
     // replacements themselves name each other: they say nothing about the game
-    private static readonly HashSet<string> Replacements = new(
+    internal static readonly HashSet<string> Replacements = new(
         ["dsound.dll", "winmm.dll", "openal32.dll", "defopenal32.dll", "soft_oal.dll", "wrap_oal.dll", "ct_oal.dll", .. Wrappers.FileNames],
         StringComparer.OrdinalIgnoreCase);
 

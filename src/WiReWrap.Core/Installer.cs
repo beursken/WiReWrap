@@ -33,6 +33,7 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     public string? DxvkVersion { get; init; }
     public string? SpecialKVersion { get; init; }
     public string? XLiveLessNessVersion { get; init; }
+    public string? DDrawCompatVersion { get; init; }
     /// <summary>Files under a wrapper's name that are not ours, separated by "|".</summary>
     public string ForeignWrappers { get; init; } = "";
     /// <summary>Names under which a mod loader is there that lets a wrapper work behind it, separated by "|".</summary>
@@ -58,6 +59,7 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
         ComponentKind.Dxvk => DxvkVersion,
         ComponentKind.SpecialK => SpecialKVersion,
         ComponentKind.XLiveLessNess => XLiveLessNessVersion,
+        ComponentKind.DDrawCompat => DDrawCompatVersion,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -125,7 +127,7 @@ public static class Installer
             ForeignDsound(dir, loaders.Contains("dsound.dll"), manifest.GetValueOrDefault("dsound.dll")?.Sha256))
         {
             Wrappers = ours.Where(IsHere).Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
-            DsoalVersion = Version(Engines.Dsoal), DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper), DxvkVersion = Version(Engines.Dxvk), SpecialKVersion = Version(Engines.SpecialK), XLiveLessNessVersion = Version(Engines.XLiveLessNess),
+            DsoalVersion = Version(Engines.Dsoal), DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper), DxvkVersion = Version(Engines.Dxvk), SpecialKVersion = Version(Engines.SpecialK), XLiveLessNessVersion = Version(Engines.XLiveLessNess), DDrawCompatVersion = Version(Engines.DDrawCompat),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
                 && !(n == "winmm.dll" && FileMarks.RealVersion(mm) is not null))),
             Loaders = string.Join('|', loaders),

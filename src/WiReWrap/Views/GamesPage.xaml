@@ -125,7 +125,7 @@
                             <Run Text="{Binding Eax, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding BitsText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Source, Mode=OneWay}" />
                         </TextBlock>
                         <!-- (what is to be noticed stays in view, whatever is scrolled below) -->
-                        <ScrollViewer MaxHeight="{l:Fit 230}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <ScrollViewer Style="{StaticResource Notices}" MaxHeight="{l:Fit 230}">
                             <StackPanel>
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding IsInstalling, Converter={StaticResource Visible}}">
                                     <TextBlock TextWrapping="Wrap" Text="{Binding InstallingText}" />
@@ -153,6 +153,21 @@
                                 </ContentControl>
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding HasSafeDisc, Converter={StaticResource Visible}}">
                                     <TextBlock TextWrapping="Wrap" Text="{l:T 'This program is protected with SafeDisc, which no longer runs since Windows 10. It most likely does not start, whatever is set up here. The versions sold by GOG or Steam do without it.'}" />
+                                </ContentControl>
+                                <ContentControl Style="{StaticResource Failure}" Margin="0,12,0,0" DataContext="{Binding Parts}" Visibility="{Binding IsBygone, Converter={StaticResource Visible}}">
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding BygoneText}" />
+                                </ContentControl>
+                                <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" DataContext="{Binding Parts}" Visibility="{Binding HasMissing, Converter={StaticResource Visible}}">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" Text="{Binding MissingText}" />
+                                        <Button Command="{Binding Install}" Content="{l:T 'Install what is missing'}" Margin="0,8,0,0" />
+                                    </StackPanel>
+                                </ContentControl>
+                                <ContentControl Style="{StaticResource Hint}" Margin="0,12,0,0" DataContext="{Binding Parts}" Visibility="{Binding IsGuarded, Converter={StaticResource Visible}}">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" Text="{l:T 'This game may not write to “Program Files”, so Windows may keep its saves in another folder. If saves get lost, install the game elsewhere.'}" />
+                                        <Button Style="{StaticResource LinkButton}" Command="{Binding OpenStand}" Content="{l:T 'Open the folder with the saves'}" Visibility="{Binding HasStand, Converter={StaticResource Visible}}" />
+                                    </StackPanel>
                                 </ContentControl>
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding HasForeign, Converter={StaticResource Visible}}">
                                     <TextBlock TextWrapping="Wrap" Text="{Binding Foreign}" />
@@ -257,10 +272,12 @@
                                                           ToolTip="{l:T 'If dgVoodoo 2 does not help. Not together with dgVoodoo 2 or DxWnd.'}" /></ContentControl>
                                                 <StackPanel Margin="24,0,0,0" Visibility="{Binding UseDxWrapper, Converter={StaticResource Visible}}">
                                                     <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDirectDraw}" Content="{l:T 'DirectDraw and Direct3D 1 to 7'}" />
-                                                    <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDDrawCompat}" Content="{l:T 'the same with DDrawCompat'}" ToolTip="{l:T 'Leaves DirectDraw in place and corrects its errors. Try this if the first way does not work.'}" />
+                                                    <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDDrawCompat}" Content="{l:T 'the same with its own, older DDrawCompat'}" ToolTip="{l:T 'Leaves DirectDraw in place and corrects its errors. Try this if the first way does not work.'}" />
                                                     <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDirect3D8}" Content="Direct3D 8" />
                                                     <RadioButton GroupName="DxWrapper" IsChecked="{Binding UseDxDirect3D9}" Content="Direct3D 9" />
                                                 </StackPanel>
+                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[DDrawCompat]}"><CheckBox IsChecked="{Binding UseDDrawCompat}" Content="{l:T 'DDrawCompat for DirectDraw and Direct3D 1 to 7'}"
+                                                          ToolTip="{l:T 'If the game is slow or draws wrongly with dgVoodoo 2. Not together with the wrappers above, and not for playing over the internet.'}" /></ContentControl>
                                                 <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Dxvk]}"><CheckBox IsChecked="{Binding UseDxvk}" Content="{l:T 'DXVK for Direct3D 8 and 9 through Vulkan'}"
                                                           ToolTip="{l:T 'If nothing else helps, on graphics cards with Vulkan 1.4 and a current driver. Not together with the wrappers above. Not for multiplayer: replaced graphics files can count as cheating.'}" /></ContentControl>
                                                 <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[SpecialK]}"><CheckBox IsChecked="{Binding UseSpecialK}" Content="{l:T 'Special K for HDR and a steady frame rate'}"
@@ -350,9 +367,31 @@
                                         </StackPanel>
                                     </StackPanel>
 
+                                    <StackPanel DataContext="{Binding Compatibility}" Margin="0,16,0,0" IsEnabled="{Binding DataContext.Job.IsIdle, RelativeSource={RelativeSource AncestorType=TabItem}}">
+                                        <TextBlock Text="{l:T 'Compatibility settings of Windows'}" Style="{StaticResource SmallTitle}" />
+                                        <TextBlock Style="{StaticResource Subtle}" Margin="0,2,0,8" Text="{l:T 'As in the properties of the program file. Saved at once, used from the next start.'}" />
+                                        <TextBlock Text="{l:T 'Compatibility mode'}" Margin="0,0,0,4" />
+                                        <ComboBox ItemsSource="{Binding Versions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Version}"
+                                                  AutomationProperties.Name="{l:T 'Compatibility mode'}" ToolTip="{l:T 'For games that refuse to start on a newer Windows or crash there.'}" />
+                                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{l:T 'Windows then also gives the game administrator rights, and its logs may be missing.'}" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding BringsAdministrator}"
+                                                   Visibility="{Binding BringsAdministrator, Converter={StaticResource Visible}}" />
+                                        <TextBlock Text="{l:T 'High DPI scaling performed by'}" Margin="0,8,0,4" />
+                                        <ComboBox ItemsSource="{Binding Dpi}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding DpiWay}"
+                                                  AutomationProperties.Name="{l:T 'High DPI scaling performed by'}" ToolTip="{l:T 'If the picture is cut off or blurred, or the mouse does not hit what it points at.'}" />
+                                        <TextBlock Text="{l:T 'Reduced colour mode'}" Margin="0,8,0,4" />
+                                        <ComboBox ItemsSource="{Binding Colours}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Colour}"
+                                                  AutomationProperties.Name="{l:T 'Reduced colour mode'}" ToolTip="{l:T 'For very old games that ask for few colours.'}" />
+                                        <CheckBox IsChecked="{Binding HasNoOptimisations}" Content="{l:T 'Disable fullscreen optimisations'}" ToolTip="{l:T 'If the game flickers, stutters or shows a wrong picture in full screen.'}" Margin="0,8,0,0" />
+                                        <CheckBox IsChecked="{Binding IsSmall}" Content="{l:T 'Run in 640 × 480 screen resolution'}" />
+                                        <CheckBox IsChecked="{Binding IsAdministrator}" Content="{l:T 'Run as administrator'}" AutomationProperties.HelpText="{l:T 'Only if the game cannot save or start otherwise. Its logs may then be missing.'}" />
+                                        <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'Only if the game cannot save or start otherwise. Its logs may then be missing.'}" />
+                                        <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding ForAll}" Visibility="{Binding HasForAll, Converter={StaticResource Visible}}" />
+                                        <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding Others}" Visibility="{Binding HasOthers, Converter={StaticResource Visible}}" />
+                                    </StackPanel>
+
                                     <StackPanel DataContext="{Binding Intros}" Margin="0,16,0,0" Visibility="{Binding HasRows, Converter={StaticResource Visible}}">
                                         <TextBlock Text="{l:T 'Skip videos at the start'}" Style="{StaticResource SmallTitle}" />
-                                        <TextBlock Style="{StaticResource Subtle}" Margin="0,2,0,8" Text="{l:T 'What you tick gets another name, so the game no longer finds it. Takes effect at once; “Restore original” brings everything back.'}" />
+                                        <TextBlock Style="{StaticResource Subtle}" Margin="0,2,0,8" Text="{l:T 'What you tick gets another name, so the game no longer finds it. Takes effect at once.'}" />
                                         <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" IsEnabled="{Binding DataContext.Job.IsIdle, RelativeSource={RelativeSource AncestorType=TabItem}}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>

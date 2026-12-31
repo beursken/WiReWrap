@@ -22,7 +22,7 @@ public sealed record GameFolders(string Exe, string Roaming, string PublicDocume
         if (string.IsNullOrEmpty(folder)) return null;
         var file = Path.GetFullPath(folder + place[name.Length..]);
         // (what an old game without administrator's rights has written into Program Files, Windows keeps here and shows to the game)
-        return Local.Length > 0 && name == "{exe}" && Path.Combine(Local, "VirtualStore", file[Path.GetPathRoot(file)!.Length..]) is var own && File.Exists(own) ? own : file;
+        return Local.Length > 0 && name == "{exe}" && GuardedFolder.Stand(file, Local) is { } own && File.Exists(own) ? own : file;
     }
 
     /// <summary>The place of a file, in words that hold on other computers as well, or null if it lies elsewhere.</summary>

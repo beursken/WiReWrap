@@ -5,6 +5,9 @@ namespace WiReWrap.Core;
 
 public enum Bits { Unknown, X86, X64, Other }
 
+/// <summary>Kinds of programs that 64-bit Windows cannot start.</summary>
+public enum BygoneProgram { None, Dos, Windows16 }
+
 /// <summary>What a program file says about itself: its architecture and the DLLs it asks Windows for.</summary>
 public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
 {
@@ -36,6 +39,24 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
         {
             return None;
         }
+    }
+
+    /// <summary>Whether it is a program for MS-DOS or 16-bit Windows. Those have no part that <see cref="Read"/> knows.</summary>
+    public static BygoneProgram BygoneKind(string path)
+    {
+        try
+        {
+            using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var head = new byte[64];
+            if (s.ReadAtLeast(head, 28, false) < 28 || head[0] != 'M' || head[1] != 'Z') return BygoneProgram.None;
+            var at = BitConverter.ToInt32(head, 60);
+            var mark = new byte[2];
+            if (at < 64 || at > s.Length - 2) return BygoneProgram.Dos;
+            s.Position = at;
+            s.ReadExactly(mark);
+            return mark switch { [(byte)'P', (byte)'E'] => BygoneProgram.None, [(byte)'N', (byte)'E'] => BygoneProgram.Windows16, _ => BygoneProgram.Dos };
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return BygoneProgram.None; }
     }
 
     private static string? ProtectionOf(IEnumerable<string> sections) => sections.Select(s => s.ToLowerInvariant() switch

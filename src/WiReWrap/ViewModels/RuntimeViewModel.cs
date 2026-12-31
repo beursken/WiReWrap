@@ -38,12 +38,13 @@ public sealed class RuntimeViewModel : ObservableObject
             {
                 var (store, progress, stop) = (_main.Store, Job.Reporter, Job.Stop);
                 (Job.Text, Job.Progress, Job.CanCancel) = (JobText, 0, true);
-                var setup = await Task.Run(() => store.FetchRuntimeAsync(bits, progress, stop), stop);
+                var setup = await Task.Run(() => store.FetchSetupAsync(OldPart.CppNow, bits, progress, stop), stop);
                 Job.CanCancel = false;
                 (Job.Text, Job.Progress) = (Texts.T("Microsoft’s setup is running …"), 0);
-                restart |= await Task.Run(() => VcRuntime.InstallAsync(bits, setup));
+                restart |= await Task.Run(() => OldParts.InstallAsync(OldPart.CppNow, setup));
             }
         }
+        catch (Exception e) when (restart && !Job.IsUsersWish(e)) { throw new UserException(_main.TextOf(e) + "\n" + Texts.T("Please restart Windows before you play."), e); }
         finally { Refresh(); }
         _main.Tell(restart ? Texts.T("The Visual C++ runtime is installed. Please restart Windows before you play.") : Texts.T("The Visual C++ runtime is installed."));
     });

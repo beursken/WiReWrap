@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
 
-public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK, XLiveLessNess }
+public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK, XLiveLessNess, DDrawCompat }
 
 public enum ExtraKind { D3drm, GlideSplash }
 
@@ -74,9 +74,12 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         ComponentKind.Dxvk => new("DXVK", "doitsujin/dxvk", "dxvk", a => DxvkTar().IsMatch(a), [@"x32\d3d9.dll", @"x32\d3d8.dll", @"x64\d3d9.dll"]),
         ComponentKind.SpecialK => new("Special K", "SpecialKO/SpecialK", "SpecialK", a => a.Equals("SpecialK.7z", StringComparison.OrdinalIgnoreCase), ["SpecialK32.dll", "SpecialK64.dll"]),
         ComponentKind.XLiveLessNess => new("XLiveLessNess", "GlitchyScripts/xlivelessness", "XLiveLessNess", a => XllnZip().IsMatch(a), ["xlive.dll", LiveGames.Defaults + @"\10040002.dat"]),
+        // (not the packages for debugging and those for early builds of Windows 11 24H2)
+        ComponentKind.DDrawCompat => new("DDrawCompat", "narzoul/DDrawCompat", "DDrawCompat", a => DDrawCompatZip().IsMatch(a), ["ddraw.dll"]),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
+    [GeneratedRegex(@"^DDrawCompat-v\d+(\.\d+)+\.zip$", RegexOptions.IgnoreCase)] private static partial Regex DDrawCompatZip();
     [GeneratedRegex(@"^v(\d+)_(\d+)_(\d+)(_fx\d+)?_build\.rar$", RegexOptions.IgnoreCase)] private static partial Regex DxWndRar();
     [GeneratedRegex(@"^XLiveLessNess-v\d+(\.\d+)+-Release\.zip$", RegexOptions.IgnoreCase)] private static partial Regex XllnZip();
     // (the package lies on a server of the author's, and the text of the release on GitLab names it with its checksum)
@@ -141,9 +144,16 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         if (kind == ComponentKind.DxWnd) return PickDxWnd(await AskAsync<SfAnswer>($"https://sourceforge.net/projects/{Repository(kind)}/best_release.json", stop));
         if (kind == ComponentKind.Dsoal) return (await DsoalBuildsAsync(stop)).MaxBy(r => r.Version, VersionComparer.Instance) ?? throw new UserException(Texts.T("GitHub gave an empty answer."));
         if (kind == ComponentKind.XLiveLessNess) return (await XllnReleasesAsync(stop)).MaxBy(r => r.Version, VersionComparer.Instance) ?? throw new UserException(Texts.T("GitLab offers no suitable package of XLiveLessNess at the moment."));
+        // (all its versions are marked as prereleases, so there is no "latest" one)
+        if (kind == ComponentKind.DDrawCompat) return (await ReleasesAsync(kind, stop)).MaxBy(r => r.Version, VersionComparer.Instance) ?? throw new UserException(Texts.T("GitHub gave an empty answer."));
         // (GitHub leaves drafts and prereleases out here, so OpenAL Soft's nightly builds are never offered)
         return Pick(kind, await AskGitHubAsync(Repository(kind), stop));
     }
+
+    /// <summary>The releases of a project on GitHub that have a package for here, the newest hundred.</summary>
+    private async Task<List<Release>> ReleasesAsync(ComponentKind kind, CancellationToken stop) =>
+        [.. (await AskAsync<GhRelease[]>($"https://api.github.com/repos/{Repository(kind)}/releases?per_page=100", stop) ?? [])
+            .Where(r => r is { Tag: not null, Assets: not null } && (!r.IsPrerelease || kind == ComponentKind.DDrawCompat) && r.Assets.Any(a => Of(kind).IsAsset(a.Name))).Select(r => Pick(kind, r))];
 
     /// <summary>DSOAL has no releases but this one, to which each build is added under its number.</summary>
     private async Task<List<Release>> DsoalBuildsAsync(CancellationToken stop)
@@ -463,7 +473,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
             return parts is ["MS", "x86" or "x64", _] or ["3Dfx", "x86", _] or ["dgVoodoo.conf"] ? Path.Combine(parts) : null;
         if (kind == ComponentKind.DxWrapper)
             return parts is ["Stub", "ddraw.dll" or "d3d8.dll" or "d3d9.dll"] or ["dxwrapper.dll" or "dxwrapper.ini" or "License.txt"] ? Path.Combine(parts) : null;
-        if (kind is ComponentKind.DxWnd or ComponentKind.DInputTo8 or ComponentKind.SpecialK)
+        if (kind is ComponentKind.DxWnd or ComponentKind.DInputTo8 or ComponentKind.SpecialK or ComponentKind.DDrawCompat)
             return Of(kind).Needed.FirstOrDefault(n => n.Equals(string.Join('\\', parts), StringComparison.OrdinalIgnoreCase));
         if (parts.Length < 2) return null;
         // (not the modules for single games: some take away protection, one opens ports in the router; nor the settings, which name the author's server)
@@ -487,9 +497,10 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         };
     }
 
-    /// <summary>Microsoft's setup of the Visual C++ runtime. Its signature is checked before it is run.</summary>
-    public async Task<byte[]> FetchRuntimeAsync(Bits bits, IProgress<double>? progress = null, CancellationToken stop = default) =>
-        (await FetchAsync(VcRuntime.Url(bits), "vc_redist", null, progress, stop)).ToArray();
+    /// <summary>Microsoft's setup of a part. Its signature is checked before it is run.</summary>
+    /// <returns>Null for what needs none.</returns>
+    public async Task<byte[]?> FetchSetupAsync(OldPart part, Bits bits, IProgress<double>? progress = null, CancellationToken stop = default) =>
+        OldParts.Url(part, bits) is { } url ? (await FetchAsync(url, OldParts.NameOf(part), null, progress, stop)).ToArray() : null;
 
     private async Task<MemoryStream> FetchAsync(string url, string name, string? sha256, IProgress<double>? progress, CancellationToken stop)
     {

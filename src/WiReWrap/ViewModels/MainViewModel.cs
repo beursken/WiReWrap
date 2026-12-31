@@ -6,7 +6,7 @@ using WiReWrap.Core;
 
 namespace WiReWrap.ViewModels;
 
-public enum Page { Games, Sound, Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK, Computer, Updates, About }
+public enum Page { Games, Sound, Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper, DDrawCompat, Dxvk, SpecialK, Computer, Updates, About }
 
 public sealed class MainViewModel : ObservableObject
 {
@@ -14,6 +14,7 @@ public sealed class MainViewModel : ObservableObject
     public AppSettings Settings { get; }
     public ComponentStore Store { get; }
     public SystemIntegration Registered { get; }
+    public CompatibilityStore CompatibilityStore { get; }
 
     public ComputerViewModel Computer { get; }
     public GamesViewModel Games { get; }
@@ -24,19 +25,21 @@ public sealed class MainViewModel : ObservableObject
     public OptionsViewModel Xidi { get; }
     public OptionsViewModel DxWnd { get; }
     public OptionsViewModel DxWrapper { get; }
+    public OptionsViewModel DDrawCompat { get; }
     public OptionsViewModel Dxvk { get; }
     public OptionsViewModel SpecialK { get; }
     public IReadOnlyList<OptionsViewModel> OptionPages { get; }
     public UpdatesViewModel Updates { get; }
     public AboutViewModel About { get; }
 
-    public MainViewModel(AppPaths paths, ComponentStore? store = null, SystemIntegration? registered = null)
+    public MainViewModel(AppPaths paths, ComponentStore? store = null, SystemIntegration? registered = null, CompatibilityStore? compatibility = null)
     {
         Paths = paths;
         Settings = AppSettings.Load(paths);
         Texts.Current.Use(Settings.Language);
         Store = store ?? new ComponentStore(paths);
         Registered = registered ?? new SystemIntegration(paths);
+        CompatibilityStore = compatibility ?? new CompatibilityStore();
         Computer = new ComputerViewModel(this);
         Games = new GamesViewModel(this);
         Real = new OptionsViewModel(this, ComponentKind.Real);
@@ -45,9 +48,10 @@ public sealed class MainViewModel : ObservableObject
         Xidi = new OptionsViewModel(this, ComponentKind.Xidi);
         DxWnd = new OptionsViewModel(this, ComponentKind.DxWnd);
         DxWrapper = new OptionsViewModel(this, ComponentKind.DxWrapper);
+        DDrawCompat = new OptionsViewModel(this, ComponentKind.DDrawCompat);
         Dxvk = new OptionsViewModel(this, ComponentKind.Dxvk);
         SpecialK = new OptionsViewModel(this, ComponentKind.SpecialK);
-        OptionPages = [Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK];
+        OptionPages = [Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper, DDrawCompat, Dxvk, SpecialK];
         Updates = new UpdatesViewModel(this);
         Profiles = new ProfilesViewModel(this);
         About = new AboutViewModel(this);
@@ -114,7 +118,7 @@ public sealed class MainViewModel : ObservableObject
 
     public object CurrentPage => (Page)PageIndex switch
     {
-        Page.Sound => Profiles, Page.Real => Real, Page.Alsoft => Alsoft, Page.DgVoodoo => DgVoodoo, Page.Xidi => Xidi, Page.DxWnd => DxWnd, Page.DxWrapper => DxWrapper, Page.Dxvk => Dxvk, Page.SpecialK => SpecialK, Page.Computer => Computer, Page.Updates => Updates, Page.About => About, _ => Games,
+        Page.Sound => Profiles, Page.Real => Real, Page.Alsoft => Alsoft, Page.DgVoodoo => DgVoodoo, Page.Xidi => Xidi, Page.DxWnd => DxWnd, Page.DxWrapper => DxWrapper, Page.DDrawCompat => DDrawCompat, Page.Dxvk => Dxvk, Page.SpecialK => SpecialK, Page.Computer => Computer, Page.Updates => Updates, Page.About => About, _ => Games,
     };
 
     // ---------------------------------------------------------------- what came of it

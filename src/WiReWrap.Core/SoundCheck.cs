@@ -34,8 +34,7 @@ public static partial class SoundLog
     {
         var file = Path.Combine(Path.GetDirectoryName(exe)!, "reAL.log");
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var redirected = Path.Combine(local, "VirtualStore", file[Path.GetPathRoot(file)!.Length..]);
-        return new[] { file, redirected }.Where(File.Exists);
+        return new[] { file, GuardedFolder.Stand(file, local) }.OfType<string>().Where(File.Exists);
     }
 
     public static string AlsoftFile(AppPaths paths, string exe) =>

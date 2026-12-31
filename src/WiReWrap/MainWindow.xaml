@@ -49,7 +49,7 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                         </Grid>
                     </ItemsPanelTemplate>
@@ -81,16 +81,19 @@
                 <ListBoxItem Grid.Row="8" Tag="{x:Static vm:Page.DxWrapper}" AutomationProperties.Name="dxwrapper">
                     <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE8B9;" /><TextBlock Text="dxwrapper" /></DockPanel>
                 </ListBoxItem>
-                <ListBoxItem Grid.Row="9" Tag="{x:Static vm:Page.Dxvk}" AutomationProperties.Name="DXVK">
+                <ListBoxItem Grid.Row="9" Tag="{x:Static vm:Page.DDrawCompat}" AutomationProperties.Name="DDrawCompat">
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE90F;" /><TextBlock Text="DDrawCompat" /></DockPanel>
+                </ListBoxItem>
+                <ListBoxItem Grid.Row="10" Tag="{x:Static vm:Page.Dxvk}" AutomationProperties.Name="DXVK">
                     <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE950;" /><TextBlock Text="DXVK" /></DockPanel>
                 </ListBoxItem>
-                <ListBoxItem Grid.Row="10" Tag="{x:Static vm:Page.SpecialK}" AutomationProperties.Name="Special K">
+                <ListBoxItem Grid.Row="11" Tag="{x:Static vm:Page.SpecialK}" AutomationProperties.Name="Special K">
                     <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE706;" /><TextBlock Text="Special K" /></DockPanel>
                 </ListBoxItem>
-                <ListBoxItem Grid.Row="12" Tag="{x:Static vm:Page.Computer}" AutomationProperties.Name="{l:T 'This PC'}">
+                <ListBoxItem Grid.Row="13" Tag="{x:Static vm:Page.Computer}" AutomationProperties.Name="{l:T 'This PC'}">
                     <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE977;" /><TextBlock Text="{l:T 'This PC'}" /></DockPanel>
                 </ListBoxItem>
-                <ListBoxItem Grid.Row="13" Tag="{x:Static vm:Page.Updates}" AutomationProperties.Name="{l:T 'Updates'}" AutomationProperties.HelpText="{Binding Updates.NewsText}">
+                <ListBoxItem Grid.Row="14" Tag="{x:Static vm:Page.Updates}" AutomationProperties.Name="{l:T 'Updates'}" AutomationProperties.HelpText="{Binding Updates.NewsText}">
                     <DockPanel>
                         <l:Icon Style="{StaticResource NavIcon}" Text="&#xE895;" />
                         <TextBlock Text="{l:T 'Updates'}" />
@@ -98,7 +101,7 @@
                                  ToolTip="{l:T 'There is a new version'}" Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}" />
                     </DockPanel>
                 </ListBoxItem>
-                <ListBoxItem Grid.Row="14" Tag="{x:Static vm:Page.About}" AutomationProperties.Name="{l:T 'About'}">
+                <ListBoxItem Grid.Row="15" Tag="{x:Static vm:Page.About}" AutomationProperties.Name="{l:T 'About'}">
                     <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE946;" /><TextBlock Text="{l:T 'About'}" /></DockPanel>
                 </ListBoxItem>
             </ListBox>
@@ -110,7 +113,7 @@
         <ContentControl x:Name="PageHost" Grid.Column="1" Grid.Row="1" Content="{Binding CurrentPage}" l:Motion.EnterOn="{Binding CurrentPage}" Focusable="False" Margin="24,16,24,16" />
 
         <!-- (at the top, where reading begins; a long list of trouble must not push the page out of the window) -->
-        <ScrollViewer Grid.Column="1" l:Motion.FadeOn="{Binding Message}" MaxHeight="{l:Fit 220}" Margin="24,16,24,0" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
+        <ScrollViewer Style="{StaticResource Notices}" Grid.Column="1" l:Motion.FadeOn="{Binding Message}" MaxHeight="{l:Fit 220}" Margin="24,16,24,0" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
             <ContentControl>
                 <ContentControl.Style>
                     <Style TargetType="ContentControl" BasedOn="{StaticResource Hint}">
@@ -126,7 +129,18 @@
                 </ContentControl.Style>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CloseMessage}" Content="&#xE711;" ToolTip="{l:T 'Close'}" AutomationProperties.Name="{l:T 'Close'}" Background="Transparent" BorderBrush="Transparent" Margin="12,-7,0,-7" />
-                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" l:Speech.SayOn="{Binding Message}" />
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" l:Speech.SayOn="{Binding Message}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsError}" Value="True">
+                                        <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </DockPanel>
             </ContentControl>
         </ScrollViewer>

@@ -228,9 +228,9 @@ public class CareTests
     [Fact]
     public void KnowsTheNamesOfSettingsFiles()
     {
-        Assert.All(["reAL.ini", "alsoft.ini", "dgVoodoo.conf", "XIDI.INI", "dxwnd.dxw", "dxwrapper.ini", "dxvk.conf", "dxgi.ini"], n => Assert.True(OptionFile.IsName(n)));
+        Assert.All(["reAL.ini", "alsoft.ini", "dgVoodoo.conf", "XIDI.INI", "dxwnd.dxw", "dxwrapper.ini", "dxvk.conf", "dxgi.ini", "DDrawCompat.ini"], n => Assert.True(OptionFile.IsName(n)));
         Assert.All(["", "game.exe", "WiReWrap.json", @"..\reAL.ini", "reAL.ini.bak"], n => Assert.False(OptionFile.IsName(n)));
-        Assert.Equal(8, OptionFile.Kinds.Count);
+        Assert.Equal(9, OptionFile.Kinds.Count);
     }
 
     [Fact]

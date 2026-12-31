@@ -69,7 +69,7 @@ public sealed class Ui : IDisposable
             var paths = new AppPaths(games["data"], games["roaming"]);
             // (what is registered here has no effect on Windows)
             var classes = $@"Software\WiReWrapTest-{Guid.NewGuid():N}";
-            var main = new MainViewModel(paths, new ComponentStore(paths, new Fake(_ => null)), new SystemIntegration(paths, classes)) { Ask = q => throw new InvalidOperationException("Not expected: " + q.Text), AskOrBack = q => throw new InvalidOperationException("Not expected: " + q.Text) };
+            var main = new MainViewModel(paths, new ComponentStore(paths, new Fake(_ => null)), new SystemIntegration(paths, classes), new CompatibilityStore(classes + @"\Layers")) { Ask = q => throw new InvalidOperationException("Not expected: " + q.Text), AskOrBack = q => throw new InvalidOperationException("Not expected: " + q.Text) };
             main.Language = main.Languages.First(l => l.Code == "en");
             var window = new MainWindow { DataContext = main, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = -8000 };
             Application.Current.MainWindow = window;

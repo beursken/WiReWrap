@@ -730,6 +730,58 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task CompatibilitySettingsAreWrittenAtOnceAndRestoringTakesThemBack() => ui.RunAsync(async (main, window, t) =>
+    {
+        var exe = t.Pe(@"Old\game.exe");
+        main.CompatibilityStore.Write(exe, "HIGHDPIAWARE Other");
+        var game = new GameViewModel(main, new FoundGame("Old", t["Old"], exe, [exe], "Steam", null), null);
+        main.Games.Games.Add(game);
+        main.Games.Selected = game;
+        main.Games.Part = GamePart.Settings;
+        await game.LookAsync();
+        Assert.Equal(("HIGHDPIAWARE", true, false), (game.Compatibility.DpiWay, game.Compatibility.HasOthers, game.IsInstalled));
+        // (changed elsewhere since it was read: that is not lost)
+        main.CompatibilityStore.Write(exe, "HIGHDPIAWARE Other 640X480");
+        main.Settings.Before[exe] = Engines.None;
+        async Task Until(Func<bool> done) { for (var i = 0; i < 200 && !(done() && game.Job.IsIdle); i++) await Task.Delay(20); Assert.True(done()); }
+        // (one straight after the other, as with the arrow keys)
+        game.Compatibility.Version = "WIN98";
+        game.Compatibility.Version = "WINXPSP3";
+        game.Compatibility.HasNoOptimisations = true;
+        await Until(() => main.CompatibilityStore.Read(exe) == "~ DISABLEDXMAXIMIZEDWINDOWEDMODE HIGHDPIAWARE WINXPSP3 640X480 Other" && game.Compatibility.IsSmall);
+        // (it was the last change, so there is no other one to undo; and it does not decide about the wrappers)
+        Assert.Equal((true, true, false, false), (game.IsInstalled, game.Compatibility.BringsAdministrator, game.CanUndo, game.IsDecided));
+        // (they belong to this program alone: with another one chosen, it keeps an entry of its own)
+        var other = t.Pe(@"Old\other.exe");
+        var both = new GameViewModel(main, new FoundGame("Old", t["Old"], exe, [exe, other], "Steam", null), null);
+        main.Games.Games[main.Games.Games.IndexOf(game)] = both;
+        main.Games.Selected = both;
+        await both.LookAsync();
+        var asked = 0;
+        main.AskOrBack = _ => { asked++; return false; };
+        both.Exe = other;
+        await Until(() => both.Exe == other && main.Games.Games.Count == 2);
+        game = main.Games.Games.Single(g => g != both);
+        Assert.Equal((1, exe, true, false), (asked, game.Exe, game.IsInstalled, both.IsInstalled));
+        await DoAsync(game, game.Remove);
+        Assert.Equal(("HIGHDPIAWARE Other 640X480", false, 0), (main.CompatibilityStore.Read(exe), game.IsInstalled, main.Settings.Compatibility.Count));
+        Assert.Equal("", game.Compatibility.Version);
+    });
+
+    [Fact]
+    public Task A16BitProgramIsToldAsSuch() => ui.RunAsync(async (main, window, t) =>
+    {
+        var b = new byte[200];
+        (b[0], b[1], b[60], b[128], b[129]) = ((byte)'M', (byte)'Z', 128, (byte)'N', (byte)'E');
+        Directory.CreateDirectory(t["Disc"]);
+        File.WriteAllBytes(t[@"Disc\setup.exe"], b);
+        await main.Games.AddAsync(t[@"Disc\setup.exe"]);
+        var game = main.Games.Selected!;
+        await game.LookAsync();
+        Assert.Equal((true, false, false), (game.Parts.IsBygone, game.Parts.HasMissing, game.Parts.IsGuarded));
+    });
+
+    [Fact]
     public Task ARecommendationThatIsUntickedAgainIsNoLongerPlanned() => ui.RunAsync(async (main, window, t) =>
     {
         const string Title = "Star Wars: Republic Commando";

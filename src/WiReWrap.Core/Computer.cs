@@ -20,6 +20,9 @@ public sealed record SoundOutput(string Name, int Channels, int Rate, bool IsHea
     public string? Encoding { get; init; }
 }
 
+/// <summary>An older part by Microsoft, and for which kinds of programs it is installed.</summary>
+public sealed record InstalledPart(OldPart Part, bool X86, bool X64);
+
 /// <summary>What this computer has, as far as it decides what the wrappers can do. It is only read, never changed.</summary>
 public sealed record Computer
 {
@@ -35,6 +38,7 @@ public sealed record Computer
     public SoundOutput? Sound { get; init; }
     /// <summary>Whether the sound could be asked for at all.</summary>
     public bool KnowsSound { get; init; }
+    public IReadOnlyList<InstalledPart> Parts { get; init; } = [];
     /// <summary>Controllers that answer as Xbox controllers.</summary>
     public int Controllers { get; init; }
 
@@ -51,8 +55,11 @@ public sealed record Computer
             Cards = Try(ReadCards, []), Direct3D = Try(ReadDirect3D, null),
         };
         var (knows, sound) = Try(() => (true, ReadSound()), (false, null));
-        return pc with { Screens = Try(ReadScreens, []), KnowsSound = knows, Sound = sound, Controllers = Try(ReadControllers, 0) };
+        return pc with { Screens = Try(ReadScreens, []), KnowsSound = knows, Sound = sound, Controllers = Try(ReadControllers, 0), Parts = Try(ReadParts, []) };
     }
+
+    private static IReadOnlyList<InstalledPart> ReadParts() =>
+        [.. Enum.GetValues<OldPart>().Where(p => p != OldPart.DirectPlay).Select(p => new InstalledPart(p, OldParts.IsInstalled(p, Bits.X86), OldParts.IsInstalled(p, Bits.X64)))];
 
     /// <summary>What cannot be told is left open: it must not stop anything.</summary>
     private static T Try<T>(Func<T> read, T otherwise)

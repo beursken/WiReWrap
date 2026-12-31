@@ -88,6 +88,22 @@
                 <Setter Property="Tag" Value="&#xE7BA;" />
                 <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}" />
             </Style>
+            <Style x:Key="Failure" TargetType="ContentControl" BasedOn="{StaticResource Hint}">
+                <Setter Property="Tag" Value="&#xE783;" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            </Style>
+            <!-- notices of any length: where they do not fit, the keyboard can scroll them as well -->
+            <Style x:Key="Notices" TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                <Setter Property="Focusable" Value="True" />
+                <Setter Property="IsTabStop" Value="True" />
+                <Setter Property="AutomationProperties.Name" Value="{l:T 'Notices'}" />
+                <Style.Triggers>
+                    <Trigger Property="ComputedVerticalScrollBarVisibility" Value="Collapsed">
+                        <Setter Property="Focusable" Value="False" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
             <!-- something that may not suit the game (Tag: an Offer): then with the reason below it -->
             <Style x:Key="Offer" TargetType="ContentControl">
                 <Style.Resources>

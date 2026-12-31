@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using static WiReWrap.Core.Make;
 
 namespace WiReWrap.Core;
@@ -23,6 +24,10 @@ public sealed record Option(string Section, string Key, string Group, string Tit
     public uint Bit { get; init; }
     /// <summary>Bits under other keys that have to be on for any value but the default.</summary>
     public IReadOnlyList<(string Key, uint Bit)> With { get; init; } = [];
+    /// <summary>The least value of a number whose 0 means that it is off.</summary>
+    public double Least { get; init; }
+    /// <summary>How a number other than 0 stands in the file: "flipstart" for "flipstart(60)", and "off" for 0.</summary>
+    public string? Mode { get; init; }
     /// <summary>Meant for one game's file only.</summary>
     public bool PerGameOnly { get; init; }
 
@@ -39,9 +44,9 @@ public sealed record Option(string Section, string Key, string Group, string Tit
         if (Type != OptionType.Number) return null;
         if (Choices.Any(c => c.Value.Equals(value, StringComparison.OrdinalIgnoreCase))) return null;
         var ok = double.TryParse(value, NumberStyles.Float & ~NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out var n)
-                 && n >= Min && n <= Max && (!Integer || n == Math.Floor(n));
+                 && n >= Min && n <= Max && (n == 0 || n >= Least) && (!Integer || n == Math.Floor(n));
         if (ok) return null;
-        var (min, max) = (Min.ToString(CultureInfo.InvariantCulture), Max.ToString(CultureInfo.InvariantCulture));
+        var (min, max) = (Math.Max(Min, Least).ToString(CultureInfo.InvariantCulture), Max.ToString(CultureInfo.InvariantCulture));
         return Integer ? Texts.F("Please enter a whole number from {0} to {1}.", min, max) : Texts.F("Please enter a number (with a decimal point) from {0} to {1}.", min, max);
     }
 }
@@ -232,12 +237,12 @@ public static class AlsoftOptions
 }
 
 /// <summary>The settings of one ini file, for every game or for one.</summary>
-public sealed class OptionFile
+public sealed partial class OptionFile
 {
     public ComponentKind Kind { get; }
     public string Path { get; }
     private readonly IniFile _ini;
-    // reAL also takes keys above the first section, and DXVK's file has no sections
+    // reAL also takes keys above the first section, and the files of DXVK and DDrawCompat have no sections
     private readonly bool _headless;
 
     // the files of dgVoodoo, DxWnd and dxwrapper always hold every key: there the default is written instead of nothing
@@ -248,12 +253,12 @@ public sealed class OptionFile
     {
         Kind = kind;
         Path = path;
-        _headless = kind is ComponentKind.Real or ComponentKind.Dxvk;
+        _headless = kind is ComponentKind.Real or ComponentKind.Dxvk or ComponentKind.DDrawCompat;
         var (ignoreCase, encoding, alsoft) = kind switch
         {
             ComponentKind.OpenAlSoft => (false, IniFile.Utf8, true),
             ComponentKind.Dxvk => (false, IniFile.Utf8, false),
-            ComponentKind.SpecialK => (true, IniFile.Utf8, false),
+            ComponentKind.SpecialK or ComponentKind.DDrawCompat => (true, IniFile.Utf8, false),
             _ => (true, IniFile.Ansi, false),
         };
         IniFile? ini = null;
@@ -273,6 +278,7 @@ public sealed class OptionFile
         ComponentKind.DxWrapper => DxWrapperOptions.All,
         ComponentKind.Dxvk => DxvkOptions.All,
         ComponentKind.SpecialK => SpecialKOptions.All,
+        ComponentKind.DDrawCompat => DDrawCompatOptions.All,
         _ => [],
     };
 
@@ -303,6 +309,7 @@ public sealed class OptionFile
         ComponentKind.Dxvk => "dxvk.conf",
         // (it is named after the DLL)
         ComponentKind.SpecialK => "dxgi.ini",
+        ComponentKind.DDrawCompat => "DDrawCompat.ini",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     });
 
@@ -313,6 +320,7 @@ public sealed class OptionFile
     public string? Get(Option o)
     {
         var v = _ini.Get(o.Section, o.Key, _headless);
+        if (o.Mode is not null) return InMode().Match(v ?? "") is { Success: true } m ? m.Groups[2].Value : v is null or "" || v.Equals("off", StringComparison.OrdinalIgnoreCase) ? null : v;
         if (o.Bit != 0 && v is not null) v = (Number(v) & o.Bit) != 0 ? "true" : "false";
         if (o.With.Any(w => (Number(_ini.Get(o.Section, w.Key)) & w.Bit) == 0)) return null;
         // (it writes down every setting itself, a limit of 60 as "60.000000", and one that is off as 0 or less)
@@ -333,6 +341,15 @@ public sealed class OptionFile
             SetBit(o.Section, o.Key, o.Bit, (value ?? o.Default) == "true");
             return;
         }
+        if (o.Mode is { } mode)
+        {
+            // (another way to do it that somebody has chosen in the file stays)
+            if (InMode().Match(_ini.Get(o.Section, o.Key, _headless) ?? "") is { Success: true } now) mode = now.Groups[1].Value;
+            // (written as "60", also where "60.0" was entered)
+            var number = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n : 0;
+            _ini.Set(o.Section, o.Key, number == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{mode}({number:0})"), _headless);
+            return;
+        }
         if (o.With.Count > 0)
         {
             var on = value is not null && value != o.Default;
@@ -342,6 +359,8 @@ public sealed class OptionFile
         }
         _ini.Set(o.Section, o.Key, value ?? (Complete ? o.Default : null), _headless);
     }
+
+    [GeneratedRegex(@"^(\w+)\s*\(\s*(\d+)\s*\)$")] private static partial Regex InMode();
 
     // (DxWnd writes these numbers with a sign)
     private static uint Number(string? v) => long.TryParse(v, out var n) ? unchecked((uint)n) : 0;

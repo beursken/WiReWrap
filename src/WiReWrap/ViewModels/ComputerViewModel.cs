@@ -90,6 +90,8 @@ public sealed class ComputerViewModel : ObservableObject
                     .. pc.Sound is { Channels: > 0 } o ? new Fact[] { new(Texts.T("Set up as"), $"{(o.IsHeadphones ? Texts.T("Headphones") : Suitability.SpeakersOf(o.Channels))}{(o.Encoding is { } e ? $" ({e})" : "")}, {o.Rate} Hz") } : [],
                     new(Texts.T("Xbox controllers"), pc.Controllers > 0 ? $"{pc.Controllers}" : Texts.T("none connected")),
                 ]),
+                new(Texts.T("Parts by Microsoft for older games"),
+                    [.. pc.Parts.Select(p => new Fact(OldParts.NameOf(p.Part), (p.X86, p.X64) switch { (true, true) => Texts.T("installed"), (true, false) => Texts.T("only for 32-bit games"), (false, true) => Texts.T("only for 64-bit games"), _ => Texts.T("not installed") }))]),
             ];
         }
     }

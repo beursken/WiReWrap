@@ -35,27 +35,27 @@ public static class VcRuntime
         if (!IsInstalled(bits)) throw new UserException(Texts.F("Xidi needs the Visual C++ runtime by Microsoft ({0}). It can be installed under “Updates”.", NameOf(bits)));
     }
 
-    /// <summary>Runs Microsoft's setup and waits for it.</summary>
-    /// <returns>True if Windows has to be restarted.</returns>
-    public static async Task<bool> InstallAsync(Bits bits, byte[] setup, CancellationToken stop = default)
+    internal static UserException Cancelled(string name, Exception? e = null) => new(Texts.F("{0}: The installation was cancelled.", name), e);
+
+    /// <summary>Runs a setup by Microsoft, if it is one, and waits for it.</summary>
+    /// <returns>Its exit code.</returns>
+    internal static async Task<int> RunSetupAsync(string name, byte[] setup, string arguments)
     {
         var dir = Directory.CreateTempSubdirectory("WiReWrap-").FullName;
-        var file = Path.Combine(dir, $"vc_redist.{NameOf(bits)}.exe");
+        var file = Path.Combine(dir, "setup.exe");
         try
         {
-            await File.WriteAllBytesAsync(file, setup, stop);
+            await File.WriteAllBytesAsync(file, setup);
             // (kept open until the end, so that nobody can put another file there after it was checked)
             using var hold = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (!IsFromMicrosoft(file)) throw new UserException(Texts.T("The downloaded runtime does not carry a valid signature by Microsoft. It was thrown away."));
-            using var p = Process.Start(new ProcessStartInfo(file, "/install /norestart") { UseShellExecute = true })!;
-            await p.WaitForExitAsync(stop);
-            return Judge(p.ExitCode) ?? throw new UserException(p.ExitCode is 1602 or Elevation.Declined
-                ? Texts.T("The installation of the Visual C++ runtime was cancelled.")
-                : Texts.F("Microsoft’s setup reports an error ({0}). The Visual C++ runtime was not installed.", p.ExitCode));
+            if (!IsFromMicrosoft(file)) throw new UserException(Texts.F("The downloaded setup of {0} does not carry a valid signature by Microsoft. It was thrown away.", name));
+            using var p = Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true })!;
+            await p.WaitForExitAsync();
+            return p.ExitCode;
         }
         catch (Win32Exception e) when (e.NativeErrorCode == Elevation.Declined)
         {
-            throw new UserException(Texts.T("The installation of the Visual C++ runtime was cancelled."), e);
+            throw Cancelled(name, e);
         }
         finally { ErrorLog.TryDelete(dir); }
     }

@@ -46,6 +46,8 @@ public sealed class GameViewModel : ObservableObject
         State = Installer.GetState(_exe);
         Fixes = new FixesViewModel(main, this, game.Info);
         Intros = new IntrosViewModel(main, this, game);
+        Compatibility = new CompatibilityViewModel(main, this);
+        Parts = new PartsViewModel(main, this);
         (_choice, _showWrappers) = (Usual, NeedsWrappers(Usual));
         Job = new Job(main);
         Recommended = new RecommendationViewModel(main, this, game.Info);
@@ -135,6 +137,7 @@ public sealed class GameViewModel : ObservableObject
                     lacks && !SoundLog.ShowsRealAlone(log, started), isAdminGame, lacks && !isAdminGame && Gothic.LosesInstruments(exe, real),
                     installing, wasInstalling && installing is null ? GameAnalyzer.Analyze(exe, info) : null);
             });
+            await Compatibility.LookAsync();
             var show = await fixes;
             if (id != _look) return;
             show();
@@ -186,6 +189,7 @@ public sealed class GameViewModel : ObservableObject
                 await ShowLogAsync(logs.Any(l => l.Log.File == ShownLog) ? ShownLog : null);
             }
             await LookForAntiCheatAsync(exe);
+            await Parts.LookAsync();
         }
         finally { _looking--; }
     }
@@ -352,7 +356,7 @@ public sealed class GameViewModel : ObservableObject
     public string Reason => Texts.T(Analysis.Reason);
     public bool HasReason => Reason.Length > 0;
     public InstallState State { get; private set; }
-    public bool IsInstalled => State.Wanted != Engines.None || Fixes.Applied.Count > 0 || Intros.Skipped.Count > 0;
+    public bool IsInstalled => State.Wanted != Engines.None || Fixes.Applied.Count > 0 || Intros.Skipped.Count > 0 || Compatibility.IsChanged;
     internal void RefreshInstalled()
     {
         Raise("");
@@ -363,6 +367,7 @@ public sealed class GameViewModel : ObservableObject
     public bool HasDgVoodoo => (State.Engines & Engines.DgVoodoo) != 0;
     public bool HasXidi => State.Engines.HasFlag(Engines.Xidi);
     public bool HasDxWrapper => (State.Engines & Engines.DxWrapper) != 0;
+    public bool HasDDrawCompat => State.Engines.HasFlag(Engines.DDrawCompat);
     public bool HasDxvk => State.Engines.HasFlag(Engines.Dxvk);
     public bool HasSpecialK => State.Engines.HasFlag(Engines.SpecialK);
     public bool HasXLiveLessNess => State.Engines.HasFlag(Engines.XLiveLessNess);
@@ -391,6 +396,7 @@ public sealed class GameViewModel : ObservableObject
             if (State.XidiVersion is { } x) parts.Add($"Xidi {x}");
             if (State.DxWndVersion is { } w) parts.Add($"DxWnd {w}");
             if (State.DxWrapperVersion is { } p) parts.Add($"dxwrapper {p}");
+            if (State.DDrawCompatVersion is { } c) parts.Add($"DDrawCompat {c}");
             if (State.DxvkVersion is { } v) parts.Add($"DXVK {v}");
             if (State.SpecialKVersion is { } k) parts.Add($"Special K {k}");
             if (State.XLiveLessNessVersion is { } z) parts.Add($"XLiveLessNess {z}");
@@ -399,13 +405,14 @@ public sealed class GameViewModel : ObservableObject
             if (State.Engines.HasFlag(Engines.OneCore)) parts.Add(Texts.T("one core"));
             if (Fixes.Applied.Count is > 0 and var n) parts.Add(Texts.N(n, "{0} setting", "{0} settings"));
             if (Intros.Skipped.Count is > 0 and var skipped) parts.Add(Texts.N(skipped, "{0} video skipped", "{0} videos skipped"));
+            if (Compatibility.IsChanged) parts.Add(Texts.T("compatibility settings"));
             if (HasLost) parts.Add(Texts.T("incomplete"));
             return parts.Count > 0 ? string.Join(" + ", parts) : Analysis.Supported ? Texts.F("{0} recommended", Name(Analysis.Recommended)) : BitsText;
         }
     }
 
     public bool HasLost => State.Lost != Engines.None;
-    public string LostText => Texts.F("These files of WiReWrap are gone or were replaced: {0}. An update or a repair of the game can do that, or a virus scanner.", string.Join(", ", Parts(State.LostFiles)));
+    public string LostText => Texts.F("These files of WiReWrap are gone or were replaced: {0}. An update or a repair of the game can do that, or a virus scanner.", string.Join(", ", Names(State.LostFiles)));
 
     public string Foreign => State.ForeignDsound is { } f && (UseReal || UseDsoal) && (State.Lost & (Engines.Real | Engines.Dsoal)) == 0 ? Texts.F("The folder already contains another dsound.dll ({0}). It does not work as long as {1} is set up: it is backed up and put back when you restore the original.", Texts.T(f), UseReal ? "reAL" : "DSOAL") : "";
     public bool HasForeign => Foreign.Length > 0;
@@ -431,7 +438,7 @@ public sealed class GameViewModel : ObservableObject
     private async Task ChooseAsync(string exe)
     {
         string? kept = null;
-        if (IsInstalled && (!Folder.Equals(Path.GetDirectoryName(exe), StringComparison.OrdinalIgnoreCase) || (State.Engines & Engines.Marks) != 0 || Fixes.Applied.Count > 0))
+        if (IsInstalled && (!Folder.Equals(Path.GetDirectoryName(exe), StringComparison.OrdinalIgnoreCase) || (State.Engines & Engines.Marks) != 0 || Fixes.Applied.Count > 0 || Compatibility.IsChanged))
         {
             // (the list closes first)
             await System.Windows.Threading.Dispatcher.Yield();
@@ -472,6 +479,8 @@ public sealed class GameViewModel : ObservableObject
     public RecommendationViewModel Recommended { get; }
     public FixesViewModel Fixes { get; }
     public IntrosViewModel Intros { get; }
+    public CompatibilityViewModel Compatibility { get; }
+    public PartsViewModel Parts { get; }
 
     // ---------------------------------------------------------------- what is to be there
 
@@ -485,7 +494,7 @@ public sealed class GameViewModel : ObservableObject
             if (Limiter is null) ForgetLimit();
             if (UseDxWnd && _canWrite is null) LookAsync().Go();
             RaiseAll(nameof(IsLocked), nameof(Offers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(ShowAllText), nameof(CanShowAll), nameof(UseReal), nameof(UseWinmm), nameof(UseDsoal), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
-                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseXLiveLessNess), nameof(IsLive), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
+                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDDrawCompat), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseXLiveLessNess), nameof(IsLive), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
             RefreshLimit();
             Recommended.RefreshPlan();
         }
@@ -512,6 +521,7 @@ public sealed class GameViewModel : ObservableObject
     public bool UseDxWnd { get => Has(Engines.DxWnd); set => Take(Engines.DxWnd, value); }
     public bool UseDxWrapper { get => Has(Engines.DxWrapper); set { if (value != UseDxWrapper) Choice = Wrappers.Adjust(value ? Choice | Wrappers.DxWrapperFor(Analysis) : Choice & ~Engines.DxWrapper, Engines.DxWrapper, Analysis); } }
     public bool CanUseOpenAl => Analysis.Bits is Bits.X86 or Bits.X64;
+    public bool UseDDrawCompat { get => Has(Engines.DDrawCompat); set => Take(Engines.DDrawCompat, value); }
     public bool UseDxvk { get => Has(Engines.Dxvk); set => Take(Engines.Dxvk, value); }
     public bool UseSpecialK { get => Has(Engines.SpecialK); set => Take(Engines.SpecialK, value); }
     public bool UseXLiveLessNess { get => Has(Engines.XLiveLessNess); set => Take(Engines.XLiveLessNess, value); }
@@ -575,13 +585,14 @@ public sealed class GameViewModel : ObservableObject
         }
     }
     // (a value that already stands there may be one that only the wrapper itself knows)
-    public bool HasLimitError => IsLimited && LimitWanted != LimitNow && !(int.TryParse(LimitWanted, out var n) && n is >= 1 and <= 1000);
+    public bool HasLimitError => IsLimited && LimitWanted != LimitNow && !(int.TryParse(LimitWanted, out var n) && n >= LimitRange.Least && n <= LimitRange.Most);
+    private (int Least, int Most) LimitRange => Limiter is { } l ? (Math.Max(1, (int)l.Option.Least), (int)l.Option.Max) : (1, 1000);
     public string LimitHint
     {
         get
         {
             if (!CanLimit) return Texts.T("No wrapper can do this for the game as it is ticked here. Set the highest frame rate in the settings of the graphics driver instead.");
-            if (HasLimitError) return Texts.F("Please enter a whole number from {0} to {1}.", 1, 1000);
+            if (HasLimitError) return Texts.F("Please enter a whole number from {0} to {1}.", LimitRange.Least, LimitRange.Most);
             var text = Limiter is { } l && IsLimited ? Texts.F("{0} does this.", ComponentStore.NameOf(l.Kind)) : Texts.T("For games that run too fast, or whose mouse does.");
             return Analysis.OpenGl ? text + " " + Texts.T("It has no effect while the game draws through OpenGL.") : text;
         }
@@ -597,7 +608,7 @@ public sealed class GameViewModel : ObservableObject
     private static List<(ComponentKind, string)> LimitsOf(string exe)
     {
         var found = new List<(ComponentKind, string)>();
-        foreach (var e in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxDirect3D9, Engines.Dxvk, Engines.SpecialK })
+        foreach (var e in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxDirect3D9, Engines.DDrawCompat, Engines.Dxvk, Engines.SpecialK })
         {
             var (kind, option) = Wrappers.FrameLimitOf(e)!.Value;
             try { if (File.Exists(OptionFile.PathOf(kind, exe)) && OptionFile.ForGame(kind, exe).Get(option) is { } value) found.Add((kind, value)); }
@@ -639,7 +650,7 @@ public sealed class GameViewModel : ObservableObject
     /// <summary>What does not suit the game is only in the way. What this computer lacks is shown with the reason: that can change.</summary>
     private bool IsHidden(Engines part) => ((Choice | State.Engines) & part) == 0 && Suitability.Of(part, Analysis, null, AntiCheats) is not null;
 
-    private static readonly Engines[] WrapperParts = [Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.Dxvk, Engines.SpecialK, Engines.D3drm, Engines.DInputTo8, Engines.Xidi];
+    private static readonly Engines[] WrapperParts = [Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk, Engines.SpecialK, Engines.D3drm, Engines.DInputTo8, Engines.Xidi];
     private static readonly Engines[] SubParts = [Engines.DgDirectDraw, Engines.DgDirect3D8, Engines.DgDirect3D9, Engines.DgGlide];
     private int HiddenCount => WrapperParts.Concat([Engines.Real, Engines.Dsoal, Engines.OpenAlSoft]).Concat(Is32Bit ? [Engines.LargeAddress, Engines.OneCore] : []).Concat(UseDgVoodoo ? SubParts : []).Count(IsHidden);
 
@@ -695,11 +706,11 @@ public sealed class GameViewModel : ObservableObject
     {
         get
         {
-            var hit = Wrappers.Names(Choice & ~Engines.Dsoal, Analysis).Intersect(Parts(State.ForeignWrappers), StringComparer.OrdinalIgnoreCase).Except(Parts(State.LostFiles), StringComparer.OrdinalIgnoreCase).Except(BehindLoader, StringComparer.OrdinalIgnoreCase).ToList();
+            var hit = Wrappers.Names(Choice & ~Engines.Dsoal, Analysis).Intersect(Names(State.ForeignWrappers), StringComparer.OrdinalIgnoreCase).Except(Names(State.LostFiles), StringComparer.OrdinalIgnoreCase).Except(BehindLoader, StringComparer.OrdinalIgnoreCase).ToList();
             if (hit.Count == 0) return "";
             // (only this way round: the mod gets what is left over by Xidi)
             var xidi = UseXidi ? hit.Where(n => n.StartsWith("dinput", StringComparison.OrdinalIgnoreCase)).ToList() : [];
-            var loader = UseDxWrapper ? hit.Intersect(Parts(State.Loaders), StringComparer.OrdinalIgnoreCase).ToList() : [];
+            var loader = UseDxWrapper ? hit.Intersect(Names(State.Loaders), StringComparer.OrdinalIgnoreCase).ToList() : [];
             var idle = hit.Except(xidi).Except(loader).ToList();
             var texts = new List<string>();
             if (idle.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. It may belong to a mod, which then does not work as long as the wrapper is set up. It is backed up and put back when you restore the original.", string.Join(", ", idle)));
@@ -711,10 +722,10 @@ public sealed class GameViewModel : ObservableObject
     }
     public bool HasReplaced => Replaced.Length > 0;
 
-    private static string[] Parts(string names) => names.Split('|', StringSplitOptions.RemoveEmptyEntries);
+    private static string[] Names(string names) => names.Split('|', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>What of the choice goes behind a mod loader, so that both work.</summary>
-    private List<string> BehindLoader => [.. Wrappers.NamesBehindLoader(Choice, Analysis).Concat(UseReal && !UseWinmm ? ["dsound.dll"] : []).Intersect(Parts(State.Loaders), StringComparer.OrdinalIgnoreCase)];
+    private List<string> BehindLoader => [.. Wrappers.NamesBehindLoader(Choice, Analysis).Concat(UseReal && !UseWinmm ? ["dsound.dll"] : []).Intersect(Names(State.Loaders), StringComparer.OrdinalIgnoreCase)];
     public string Together => BehindLoader is { Count: > 0 } names ? Texts.F("A mod loader (Ultimate ASI Loader) is in the folder as {0}. It stays: WiReWrap puts its file behind it, so the mods go on working.", string.Join(", ", names)) : "";
     public bool HasTogether => Together.Length > 0;
 
@@ -728,7 +739,9 @@ public sealed class GameViewModel : ObservableObject
 
     public string ApplyText => IsInstalled ? Texts.T("Apply changes") : Texts.T("Set up");
 
-    private Engines Usual => IsInstalled ? State.Wanted : Analysis.Recommended;
+    /// <summary>Whether the user has already decided what is set up here. Films and compatibility settings, which are changed at once, say nothing about that.</summary>
+    internal bool IsDecided => State.Wanted != Engines.None || Fixes.Applied.Count > 0;
+    private Engines Usual => IsDecided ? State.Wanted : Analysis.Recommended;
     internal static bool NeedsWrappers(Engines e) => (e & ~(Engines.Sound | Engines.Marks | Engines.XLiveLessNess)) != 0;
 
     private void ResetChoice()
@@ -850,7 +863,7 @@ public sealed class GameViewModel : ObservableObject
         [.. OptionFile.Kinds.Select(k => OptionFile.PathOf(k, Exe)).Where(f => _main.Settings.IsOwn(f) && File.Exists(f))];
 
     /// <summary>For the original state: everything is taken back.</summary>
-    private FixPlan All => new([], Fixes.Applied) { Videos = Intros.BringingBack };
+    private FixPlan All => new([], Fixes.Applied) { Videos = Intros.BringingBack, Compatibility = true };
 
     internal Task RestoreAsync() => RunAsync(Engines.None, All);
 
@@ -951,6 +964,7 @@ public sealed class GameViewModel : ObservableObject
                 finally { result = change.Settle(); }
                 (made, eax) = (isNew, turned);
             });
+            if (fixes.Compatibility) await Compatibility.RestoreAsync();
             foreach (var f in delete) _main.Settings.SetOwn(f, false);
             if (undo || engines == Engines.None && fixes.On.Count == 0) _main.Settings.Before.Remove(exe);
             else if (engines != old || !result.IsEmpty) _main.Settings.Before[exe] = old;
@@ -982,6 +996,8 @@ public sealed class GameViewModel : ObservableObject
         Raise("");
         Fixes.Refresh();
         Intros.Refresh();
+        Compatibility.Refresh();
+        Parts.Refresh();
         Recommended.Refresh();
         LookAsync().Go();
     }
@@ -1028,6 +1044,12 @@ public sealed class GameViewModel : ObservableObject
         ? Texts.T("If you did not quit it yourself, the last change here may be the reason.")
         : Texts.T("If you did not quit it yourself, try it without what is set up here: “Restore original” brings back the original files."));
 
+    /// <summary>After a change that is made at once, the one before it is no longer the last.</summary>
+    internal void ForgetUndo(string exe)
+    {
+        if (_main.Settings.Before.Remove(exe)) RaiseAll(nameof(CanUndo), nameof(FailedText));
+    }
+
     private async Task UndoAsync()
     {
         if (_main.Settings.Before.TryGetValue(Exe, out var before)) await RunAsync(before, Fixes.Undoing, undo: true);
@@ -1042,7 +1064,7 @@ public sealed class GameViewModel : ObservableObject
         }
     }
 
-    public Task<string?> CreateReportAsync() => _main.CreateReportAsync(Job, new Report.Game(Title, Exe, Analysis) { Fixes = Fixes.Applied });
+    public Task<string?> CreateReportAsync() => _main.CreateReportAsync(Job, new Report.Game(Title, Exe, Analysis) { Fixes = Fixes.Applied, Compatibility = Compatibility.Line });
 
     // ---------------------------------------------------------------- a game that is not complete yet
 

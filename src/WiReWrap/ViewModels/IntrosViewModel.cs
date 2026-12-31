@@ -60,6 +60,7 @@ public sealed class IntrosViewModel : ObservableObject
     {
         var folder = _game.Folder;
         var ok = await _game.Job.RunAsync(Texts.T("Saving …"), () => _main.WriteAsync(() => Elevation.Edit(folder, [], moves)));
+        if (ok) _game.ForgetUndo(_game.Exe);
         await LookAsync();
         // (a tick that did not take effect goes back)
         foreach (var r in Rows) r.Refresh();

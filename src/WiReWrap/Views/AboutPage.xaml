@@ -28,6 +28,7 @@
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/dege-diosg/dgVoodoo2" Content="{l:T 'dgVoodoo 2 by Dege (own terms)'}" />
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/elishacloud/dinputto8" Content="{l:T 'dinputto8 by Elisha Riedlinger (zlib)'}" />
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/elishacloud/dxwrapper" Content="{l:T 'dxwrapper by Elisha Riedlinger (zlib)'}" />
+            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/narzoul/DDrawCompat" Content="{l:T 'DDrawCompat by narzoul (0BSD)'}" />
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/doitsujin/dxvk" Content="{l:T 'DXVK by Philip Rebohle and others (zlib)'}" />
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/SpecialKO/SpecialK" Content="{l:T 'Special K by Andon Coleman and others (GPL)'}" />
             <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://gitlab.com/GlitchyScripts/xlivelessness" Content="{l:T 'XLiveLessNess by Glitchy Scripts (LGPL)'}" />

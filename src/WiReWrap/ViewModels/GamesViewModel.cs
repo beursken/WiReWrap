@@ -117,7 +117,7 @@ public sealed class GamesViewModel : ObservableObject
     public bool IsEmpty { get => _isEmpty; private set => Set(ref _isEmpty, value); }
 
     /// <summary>Games that can be set up without asking anything: not those that would need winmm.dll.</summary>
-    private IEnumerable<GameViewModel> Pending => Games.Where(g => !g.IsInstalled && g.Analysis.Supported && !g.Analysis.Recommended.HasFlag(Engines.RealWinmm));
+    private IEnumerable<GameViewModel> Pending => Games.Where(g => !g.IsDecided && g.Analysis.Supported && !g.Analysis.Recommended.HasFlag(Engines.RealWinmm));
 
     /// <summary>Games that are still there keep their place, so the list can be used while this runs.</summary>
     public Task ScanAsync() => Job.RunAsync(Texts.T("Looking for games …"), async () =>
@@ -125,7 +125,8 @@ public sealed class GamesViewModel : ObservableObject
         var s = _main.Settings;
         string[] extra = [.. s.ExtraFolders], manual = [.. s.ManualGames];
         var titles = new Dictionary<string, string>(s.ManualTitles, s.ManualTitles.Comparer);
-        var fixes = s.Fixes;
+        // (what belongs to one program alone)
+        var own = s.Fixes.Select(f => f.Exe).Concat(s.Compatibility.Keys).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var chosen = new Dictionary<string, string>(s.ChosenExe, s.ChosenExe.Comparer);
         var known = Games.ToList();
         var (progress, stop) = (Job.Reporter, Job.Stop);
@@ -147,7 +148,7 @@ public sealed class GamesViewModel : ObservableObject
             foreach (var exe in manual.Where(File.Exists))
                 if (list.Find(g => Covers(chosen.GetValueOrDefault(g.Folder) ?? g.Exe, g.Executables, exe)) is not { } same) list.Add(_scanner.Value.FromExe(exe, titles.GetValueOrDefault(exe)));
                 // (what is set up for that program has to stay in view)
-                else if (!chosen.TryAdd(same.Folder, exe) && !exe.Equals(chosen[same.Folder], StringComparison.OrdinalIgnoreCase) && HasOwn(exe, fixes)) list.Add(_scanner.Value.FromExe(exe, titles.GetValueOrDefault(exe)));
+                else if (!chosen.TryAdd(same.Folder, exe) && !exe.Equals(chosen[same.Folder], StringComparison.OrdinalIgnoreCase) && HasOwn(exe, own)) list.Add(_scanner.Value.FromExe(exe, titles.GetValueOrDefault(exe)));
             list.AddRange(LeftBeside(list, chosen));
             return list.AsParallel().AsOrdered().WithCancellation(stop)
                 .Select(g => known.FirstOrDefault(k => k.IsFor(g)) ?? Make(g)).OfType<GameViewModel>().ToList();
@@ -184,8 +185,8 @@ public sealed class GamesViewModel : ObservableObject
         || executables.Contains(exe, StringComparer.OrdinalIgnoreCase) && string.Equals(Path.GetDirectoryName(exe), Path.GetDirectoryName(chosen), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether something is set up for this very program, and not for all in its folder.</summary>
-    private static bool HasOwn(string exe, IReadOnlyList<AppliedFix> fixes) =>
-        fixes.Any(f => f.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)) || (Installer.GetState(exe).Engines & Engines.Marks) != 0;
+    private static bool HasOwn(string exe, IReadOnlySet<string> own) =>
+        own.Contains(exe) || (Installer.GetState(exe).Engines & Engines.Marks) != 0;
 
     /// <summary>What is set up for a program gets an entry of its own when another one is chosen, or nobody could restore it.</summary>
     internal async Task KeepAsync(string exe, string title)

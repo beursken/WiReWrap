@@ -384,7 +384,7 @@ public class WrapperTests
         using var t = new TempDir();
         var unsigned = t.Pe("setup.exe");
         Assert.False(VcRuntime.IsFromMicrosoft(unsigned));
-        await Assert.ThrowsAsync<UserException>(() => VcRuntime.InstallAsync(Bits.X86, File.ReadAllBytes(unsigned)));
+        await Assert.ThrowsAsync<UserException>(() => OldParts.InstallAsync(OldPart.CppNow, File.ReadAllBytes(unsigned)));
         // (a file of the .NET runtime carries the signature in itself)
         var signed = Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "coreclr.dll");
         Assert.True(VcRuntime.IsFromMicrosoft(signed));

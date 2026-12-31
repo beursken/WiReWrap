@@ -23,7 +23,8 @@ game that runs well worse:
 | Trouble with | What can be set up |
 |---|---|
 | Graphics: Glide, DirectDraw, Direct3D up to 9 | [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2), with its main options. On rendering errors, first try the virtual GeForce 9800 GT with suitable video memory |
-| The same up to Direct3D 9, if dgVoodoo 2 does not help | [dxwrapper](https://github.com/elishacloud/dxwrapper), with its main options and DDrawCompat built in, only after asking |
+| The same up to Direct3D 9, if dgVoodoo 2 does not help | [dxwrapper](https://github.com/elishacloud/dxwrapper), with its main options and an older DDrawCompat built in, only after asking |
+| DirectDraw and Direct3D 1 to 7, if dgVoodoo 2 is slow or draws wrongly | [DDrawCompat](https://github.com/narzoul/DDrawCompat), with its main options. It corrects these parts of Windows instead of replacing them; its author marks every version as a preview and does not mean it for playing over the internet |
 | Direct3D 8 and 9, if neither helps | [DXVK](https://github.com/doitsujin/dxvk), with its main options, through Vulkan. It needs a graphics card with Vulkan 1.4; its authors do not support it on Windows. Not for multiplayer, where replaced graphics files can count as cheating |
 | No HDR, an unsteady frame rate, no window without a frame | [Special K](https://github.com/SpecialKO/SpecialK), with some of its options, for games with Direct3D 10 to 12, and for older ones behind dgVoodoo 2. Not for multiplayer: it can count as cheating, and WiReWrap warns if it finds anti-cheat software in the game |
 | Mouse, keyboard, controllers in DirectInput 1 to 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
@@ -80,6 +81,15 @@ somebody else can change nothing that does not seem to belong to the game.
 WiReWrap offers only files that really are videos by their content. A ticked one gets another name, so the game no longer finds it; nothing is deleted. Should a game not start
 without its videos, untick them or choose “Restore original”. Games known to need them are left out.
 
+“Settings” also holds the compatibility settings of Windows for the program of the game, the same as in its file properties: compatibility
+mode, high DPI scaling, reduced colours, fullscreen optimisations, 640 × 480 and administrator rights. They take
+effect at the next start, and “Restore original” puts back what stood there, except where you have changed it elsewhere since. What is set for all users is shown but not changed.
+
+If a game asks for parts by Microsoft that this computer lacks (Visual C++ 2005 to today, the DirectX files of June 2010, or DirectPlay, which Windows has turned off),
+its page says so. On your request WiReWrap downloads them from Microsoft, checks the signature and starts Microsoft's own setup; DirectPlay is turned on
+in Windows itself. These parts belong to Windows and stay when you restore a game. The page also tells you when a program is made for MS-DOS or
+16-bit Windows, which 64-bit Windows cannot start, and when an old game lies under “Program Files”, where it may not write.
+
 Where there are widescreen fixes, fan patches or new engines for a game, “Set up” links to them. WiReWrap neither downloads nor installs any of them.
 
 “Last run” under “Logs” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft, also the one in DSOAL, then write a log, for that start
@@ -112,11 +122,12 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 | Downloaded components, logs of OpenAL Soft and reDM, errors of WiReWrap (`WiReWrap.log`), the last report and the program's settings | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, all games | `%APPDATA%\reAL\reAL.ini` (the same file `reALcfg.exe` uses) |
 | OpenAL Soft and DSOAL, all games | `%APPDATA%\alsoft.ini` |
-| A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini`, `dxvk.conf` and `dxgi.ini` (Special K) next to its program file |
+| A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini`, `dxvk.conf`, `DDrawCompat.ini` and `dxgi.ini` (Special K) next to its program file |
 | Special K, what it keeps itself | `logs` in the game's folder and `My Mods\SpecialK` in your documents; WiReWrap does not delete them |
 | XLiveLessNess, what it keeps itself | `%LOCALAPPDATA%\XLiveLessNess`, for all games; WiReWrap adds the package's default values there and does not delete anything |
 | Copies of saves, made before XLiveLessNess is set up | `%LOCALAPPDATA%\WiReWrap\saves` |
 | Backups | `*.reAL-backup` and `*.WiReWrap-backup` in the game's folder |
+| Compatibility settings of Windows | `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`; what stood there before is in the program's settings |
 | Skipped videos | `*.WiReWrap-skipped`, where the video was |
 
 If an update or a repair of a game has replaced these files, or a virus scanner has removed them, the game's page says

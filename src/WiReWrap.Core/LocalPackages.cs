@@ -172,6 +172,7 @@ public sealed partial class ComponentStore
             ComponentKind.Dxvk when info.ProductName == "DXVK" => "",
             ComponentKind.SpecialK when info.ProductName == "Special K" => info.FileVersion,
             ComponentKind.XLiveLessNess when info.ProductName == "XLiveLessNess" => info.FileVersion,
+            ComponentKind.DDrawCompat when info.ProductName == "DDrawCompat" => info.FileVersion,
             // (says nothing about itself, but nothing else comes with these files)
             ComponentKind.DxWnd => "",
             _ => null,
@@ -191,9 +192,7 @@ public sealed partial class ComponentStore
         if (package.Kind == ComponentKind.DxWnd) releases = [await GetLatestAsync(package.Kind, stop)];
         else if (package.Kind == ComponentKind.Dsoal) releases = await DsoalBuildsAsync(stop);
         else if (package.Kind == ComponentKind.XLiveLessNess) releases = await XllnReleasesAsync(stop);
-        else
-            releases = [.. (await AskAsync<GhRelease[]>($"https://api.github.com/repos/{Repository(package.Kind)}/releases?per_page=100", stop) ?? [])
-                .Where(r => r is { IsPrerelease: false, Tag: not null, Assets: not null } && r.Assets.Any(a => Of(package.Kind).IsAsset(a.Name))).Select(r => Pick(package.Kind, r))];
+        else releases = await ReleasesAsync(package.Kind, stop);
         return releases.Find(r => sha.Equals(r.Sha256, StringComparison.OrdinalIgnoreCase)) is { } own ? new(own)
             : new(null, IsChanged: releases.Exists(r => r.Sha256 is not null && r.Version == package.Version));
     }

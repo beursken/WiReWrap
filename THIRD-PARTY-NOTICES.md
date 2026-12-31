@@ -14,6 +14,7 @@ WiReWrap's own code is under the [MIT License](LICENSE). It contains no code of 
 | [Xidi](https://github.com/samuelgr/Xidi) by Samuel Grossman | BSD-3-Clause | `Xidi.32.dll`, `Xidi.64.dll`, its `dinput.dll`, `dinput8.dll`, `winmm.dll` |
 | [DxWnd](https://sourceforge.net/projects/dxwnd/) by gho, only on request | GPL-3.0, whose text is kept beside it | `dxwnd.dll`, its loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll`, `opengl32.dll` |
 | [dxwrapper](https://github.com/elishacloud/dxwrapper) by Elisha Riedlinger, only on request | zlib, with parts under other licences; its `License.txt` is kept beside it | `dxwrapper.dll`, `dxwrapper.ini`, its loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll` |
+| [DDrawCompat](https://github.com/narzoul/DDrawCompat) by narzoul, only on request | 0BSD | `ddraw.dll` |
 | [DXVK](https://github.com/doitsujin/dxvk) by Philip Rebohle and others, only on request | zlib | `d3d8.dll`, `d3d9.dll` |
 | [Special K](https://github.com/SpecialKO/SpecialK) by Andon M. Coleman and others, only on request | GPL-3.0, whose text is in its repository | `SpecialK32.dll` or `SpecialK64.dll`, installed as `dxgi.dll` |
 | [XLiveLessNess](https://gitlab.com/GlitchyScripts/xlivelessness) by Glitchy Scripts, only on request | LGPL-2.1, whose text is kept beside it | `xlive.dll` and the default values for its profiles |
@@ -31,8 +32,9 @@ Only when chosen for a game, from the website of dgVoodoo's author (<https://deg
 | `d3drm.dll` | Microsoft, Direct3D Retained Mode, formerly part of Windows |
 | `3dfxspl2.dll`, `3dfxspl3.dll` | 3dfx Interactive, start screen and watermark for Glide |
 
-The [Visual C++ runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) is downloaded from Microsoft
-only when the user asks for it. Microsoft's own setup shows its licence terms and installs it.
+The [Visual C++ runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) in its versions since 2005
+and the DirectX files of June 2010 are downloaded from Microsoft only when the user asks for them. Microsoft's own setup
+shows its licence terms and installs them.
 
 ## Game list
 

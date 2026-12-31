@@ -33,7 +33,7 @@ public static class Suitability
 
         // ---- what makes no sense
         if (a.Emulator is { } emulator) return Hardly(Texts.F("The game runs in {0}, which does this itself.", emulator));
-        if (antiCheat.Count > 0 && (isMark || part is Engines.Dxvk or Engines.SpecialK or Engines.XLiveLessNess)) return Hardly(Texts.F("The game has protection against cheating ({0}), which can take this for cheating.", string.Join(", ", antiCheat)));
+        if (antiCheat.Count > 0 && (isMark || part is Engines.Dxvk or Engines.SpecialK or Engines.XLiveLessNess or Engines.DDrawCompat)) return Hardly(Texts.F("The game has protection against cheating ({0}), which can take this for cheating.", string.Join(", ", antiCheat)));
         if (isMark && a.Protection is { } protection) return Hardly(Texts.F("The program is copy-protected ({0}) and may not start once it is changed.", protection));
 
         var old = a.Graphics & (Engines.DgVoodoo | Engines.D3drm);
@@ -51,6 +51,7 @@ public static class Suitability
             Engines.DgDirectDraw or Engines.DgDirect3D8 or Engines.DgDirect3D9 or Engines.DgGlide or Engines.D3drm when drawsKnown && (old & part) == 0 => Absent(),
             Engines.DxWnd when modern && !a.OpenGl => Hardly(DrawsWith(a)),
             Engines.DxWrapper when drawsKnown && (old & direct) == 0 => old == Engines.DgGlide ? Absent() : Hardly(DrawsWith(a)),
+            Engines.DDrawCompat when drawsKnown && !old.HasFlag(Engines.DgDirectDraw) => Hardly(Texts.T("Only for games with DirectDraw or Direct3D 1 to 7.")),
             Engines.DInputTo8 when a.Input != 0 && !a.Input.HasFlag(InputApis.DirectInput) => Hardly(Texts.T("The game does not use DirectInput 1 to 7.")),
             Engines.Xidi when drawsKnown && a.Input == 0 => Hardly(Texts.T("The game asks for no controller that Xidi could stand in for.")),
             Engines.OneCore when a.Newer != 0 && (old & direct & ~Engines.DgDirect3D9) == 0 => Hardly(Texts.T("Only useful for much older games.")),

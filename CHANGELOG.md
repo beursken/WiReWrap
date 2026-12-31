@@ -49,6 +49,7 @@ First version.
 - The page of a game has three parts: setting it up, its settings, and its logs with what the last run has shown
 - Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request
 - Sets up dxwrapper, with its main options, as another way for games with DirectDraw or Direct3D up to 9; only after asking
+- Sets up DDrawCompat, with its main options, for games with DirectDraw or Direct3D 1 to 7 that dgVoodoo 2 does not suit; never by itself
 - Sets up DXVK, with its main options, as a further way for games with Direct3D 8 or 9; never by itself, and it says so if Vulkan is missing
 - Offers only what suits the game and the computer and says why for the rest: “This PC” shows the graphics card, Direct3D, Vulkan, the screens with HDR, and the speakers set up in Windows; what cannot work with them is turned off
 - Recognises DOSBox and ScummVM, copy protection (SafeDisc, SecuROM, StarForce) and anti-cheat software in a game’s files
@@ -59,6 +60,9 @@ First version.
 - Links to widescreen fixes, fan patches and new engines for 83 games
 - Recommended configurations for 87 games, with their source; configurations can be saved, passed on and loaded
 - Changes single values in the settings files and registry keys of games, from the list or entries of your own, shows them before and puts back what stood there
+- Shows and changes the compatibility settings of Windows for a game (compatibility mode, high DPI scaling, reduced colours, fullscreen optimisations, 640 × 480, administrator rights) and puts back what stood there
+- Says which parts by Microsoft a game lacks (Visual C++ since 2005, DirectX files of June 2010, DirectPlay) and installs them on request with Microsoft's own setup, after checking its signature
+- Recognises programs for MS-DOS and 16-bit Windows, and old games under “Program Files” that may not write there
 - A note of your own for every game
 - Opens a form on GitHub in which you can say how a game works; it is only sent once you submit it there
 - Waits until the next day with its own update check when GitHub takes no more requests from your internet connection

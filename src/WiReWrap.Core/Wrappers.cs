@@ -19,7 +19,7 @@ public static class Wrappers
     /// <summary>What a program of this architecture can use.</summary>
     public static Engines Possible(Bits bits) => bits switch
     {
-        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK | Engines.XLiveLessNess,
+        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK | Engines.XLiveLessNess | Engines.DDrawCompat,
         Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK,
         _ => Engines.None,
     };
@@ -59,6 +59,7 @@ public static class Wrappers
         ComponentKind.DxWrapper => Engines.DxWrapper,
         ComponentKind.Dxvk => Engines.Dxvk,
         ComponentKind.SpecialK => Engines.SpecialK,
+        ComponentKind.DDrawCompat => Engines.DDrawCompat,
         _ => Engines.None,
     };
 
@@ -66,8 +67,9 @@ public static class Wrappers
     public static (ComponentKind Kind, Option Option)? FrameLimitOf(Engines choice) =>
         (choice & Engines.DgVoodoo) != 0 ? (ComponentKind.DgVoodoo, DgVoodooOptions.FrameLimit)
         : choice.HasFlag(Engines.DxWnd) ? (ComponentKind.DxWnd, DxWndOptions.FrameLimit)
-        // (DDrawCompat leaves the drawing to DirectDraw, which this setting does not reach)
+        // (the DDrawCompat in dxwrapper leaves the drawing to DirectDraw, which this setting does not reach)
         : (choice & Engines.DxWrapper & ~Engines.DxDDrawCompat) != 0 ? (ComponentKind.DxWrapper, DxWrapperOptions.FrameLimit)
+        : choice.HasFlag(Engines.DDrawCompat) ? (ComponentKind.DDrawCompat, DDrawCompatOptions.FrameLimit)
         : choice.HasFlag(Engines.Dxvk) ? (ComponentKind.Dxvk, DxvkOptions.FrameLimit)
         : choice.HasFlag(Engines.SpecialK) ? (ComponentKind.SpecialK, SpecialKOptions.FrameLimit)
         : null;
@@ -95,8 +97,8 @@ public static class Wrappers
         if (changed == Engines.Xidi && choice.HasFlag(Engines.Xidi)) choice &= ~Engines.DInputTo8;
         if (changed == Engines.DInputTo8 && choice.HasFlag(Engines.DInputTo8)) choice &= ~Engines.Xidi;
         // only one can be the game's graphics interface
-        const Engines graphics = Engines.DgVoodoo | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk;
-        foreach (var one in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.Dxvk })
+        const Engines graphics = Engines.DgVoodoo | Engines.DxWnd | Engines.DxWrapper | Engines.DDrawCompat | Engines.Dxvk;
+        foreach (var one in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk })
             if ((changed & one) != 0 && (choice & one) != 0) choice &= ~graphics | one;
         // (Special K sits behind dgVoodoo, but the others do not draw with what it knows)
         const Engines others = graphics & ~Engines.DgVoodoo;
@@ -156,6 +158,7 @@ public static class Wrappers
             .. Of(ComponentKind.DxWrapper, Engines.DxDirect3D8, "Stub", "D3D8.dll"),
             .. Of(ComponentKind.DxWrapper, Engines.DxDirect3D9, "Stub", "D3D9.dll"),
             .. Of(ComponentKind.DxWrapper, can & Engines.DxWrapper, "", "dxwrapper.dll"),
+            .. Of(ComponentKind.DDrawCompat, Engines.DDrawCompat, "", "DDraw.dll"),
             .. Of(ComponentKind.Dxvk, Engines.Dxvk, x64 ? "x64" : "x32", vulkan),
             .. Of(ComponentKind.SpecialK, Engines.SpecialK, "", "dxgi.dll").Select(p => p with { From = x64 ? "SpecialK64.dll" : "SpecialK32.dll" }),
             .. Of(ComponentKind.XLiveLessNess, Engines.XLiveLessNess, "", "xlive.dll"),
@@ -170,8 +173,8 @@ public static class Wrappers
     /// <summary>Of these, the ones that can work behind a mod loader.</summary>
     public static IEnumerable<string> NamesBehindLoader(Engines engines, GameAnalysis a) => Plan(engines, a).Where(p => MayFollow(p.Engine) && ModLoader.CanCarry(p.Name)).Select(p => p.Name);
 
-    /// <summary>DxWnd's loaders have to be loaded by the game itself, and dxwrapper's tell from their own names what they stand for.</summary>
-    internal static bool MayFollow(Engines engine) => (engine & (Engines.DxWnd | Engines.DxWrapper)) == 0;
+    /// <summary>DxWnd's loaders have to be loaded by the game itself, dxwrapper's tell from their own names what they stand for, and DDrawCompat is to be there before the game draws.</summary>
+    internal static bool MayFollow(Engines engine) => (engine & (Engines.DxWnd | Engines.DxWrapper | Engines.DDrawCompat)) == 0;
 
     private static string PlaceOf(Engines dxWrapper) => dxWrapper switch { Engines.DxDirect3D8 => "D3D8.dll", Engines.DxDirect3D9 => "D3D9.dll", _ => "DDraw.dll" };
 

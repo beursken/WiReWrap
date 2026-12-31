@@ -6,8 +6,6 @@ namespace WiReWrap.Core;
 /// <summary>Games that Windows only starts with administrator rights. They get no environment variables from here.</summary>
 public static class AdminStart
 {
-    private const string Layers = @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
-
     /// <summary>Whether Windows would have to ask. Not if this program has these rights itself.</summary>
     public static bool IsNeeded(string exe) => !Environment.IsPrivilegedProcess && IsUsual(exe);
 
@@ -18,13 +16,13 @@ public static class AdminStart
         var dir = Path.GetDirectoryName(exe)!;
         return new[] { Registry.CurrentUser, Registry.LocalMachine }.Any(root =>
         {
-            using var k = root.OpenSubKey(Layers);
+            using var k = root.OpenSubKey(CompatibilityStore.Layers);
             return k?.GetValueNames().Any(n => dir.Equals(Path.GetDirectoryName(n), StringComparison.OrdinalIgnoreCase) && IsAdmin(k.GetValue(n) as string)) == true;
         }) || AsksItself(exe) || IsRaised(exe);
     }
 
     /// <summary>Besides the mark for it, the compatibility modes for Windows 95, 98 and XP bring it with them.</summary>
-    internal static bool IsAdmin(string? layers) => (layers ?? "").Split(' ').Any(l => l is "RUNASADMIN" or "WIN95" or "WIN98" || l.StartsWith("WINXP", StringComparison.Ordinal));
+    internal static bool IsAdmin(string? layers) => Compatibility.Parse(layers) is { IsAdministrator: true } or { BringsAdministrator: true };
 
     internal static bool AsksItself(string exe) => PeFile.HasInResources(exe, "requireAdministrator"u8);
 

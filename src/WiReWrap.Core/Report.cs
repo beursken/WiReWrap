@@ -15,6 +15,8 @@ public static partial class Report
     public sealed record Game(string Title, string Exe, GameAnalysis Analysis)
     {
         public IReadOnlyList<AppliedFix> Fixes { get; init; } = [];
+        /// <summary>The line of Windows with its compatibility settings for the user.</summary>
+        public string? Compatibility { get; init; }
     }
 
     private static readonly string[] SoundFiles = ["dsound.dll", "winmm.dll", "OpenAL32.dll", "DefOpenAL32.dll", "soft_oal.dll"];
@@ -57,6 +59,7 @@ public static partial class Report
             Line("Recommended", a.Recommended);
             Line("Set up", s.Engines);
             if (s.Lost != Engines.None) Line("Gone or replaced", $"{s.Lost} ({s.LostFiles})");
+            Line("Compatibility settings", game.Compatibility);
             Line("Folder can be written to", Installer.CanWrite(dir));
 
             if (game.Fixes.Count > 0) Head("Changed in the game's own settings");
