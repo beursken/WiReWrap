@@ -330,14 +330,19 @@ public sealed class GameViewModel : ObservableObject
     public ICommand MakeReport { get; }
     public ICommand OpenFolder { get; }
     public ICommand OpenSavesBackup { get; }
-    /// <summary>What others have made for this game.</summary>
-    public IReadOnlyList<LinkLine> Links => [.. (GameExtras.For(_game.Info)?.Links ?? []).Select(l => new LinkLine(l.Kind switch
+    /// <summary>What others have made for this game, without the extension that is already there.</summary>
+    private IEnumerable<GameLink> Others => (GameExtras.For(_game.Info)?.Links ?? []).Where(l => l.Kind != LinkKind.Extension || !Gothic.HasUnion(Folder));
+    public IReadOnlyList<LinkLine> Links => [.. Others.Select(l => new LinkLine(l.Kind switch
     {
         LinkKind.Widescreen => Texts.F("Widescreen fix: {0}", l.Name),
         LinkKind.Engine => Texts.F("New engine: {0}", l.Name),
+        LinkKind.Extension => Texts.F("Extension: {0}", l.Name),
+        LinkKind.Renderer => Texts.F("Renderer: {0}", l.Name),
+        LinkKind.NormalMaps => Texts.F("Normal maps for {0}", l.Name),
+        LinkKind.ModManager => Texts.F("Mod manager: {0}", l.Name),
         _ => Texts.F("Fan patch: {0}", l.Name),
     }, new Command(() => _main.Open(l.Url))))];
-    public bool HasLinks => GameExtras.For(_game.Info)?.Links.Length > 0;
+    public bool HasLinks => Others.Any();
     public ICommand OpenWiki { get; }
     public ICommand Forget { get; }
 

@@ -922,6 +922,19 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task UnionIsPointedToOnlyWhereItIsMissing() => ui.RunAsync((main, _, t) =>
+    {
+        var exe = t.Pe(@"Gothic\System\Gothic2.exe", text: "dsound.dll");
+        t.Pe(@"Gothic\System\vdfs32g.dll");
+        var game = new GameViewModel(main, new FoundGame("Gothic 2", t["Gothic"], exe, [exe], "GOG", GameDatabase.LoadEmbedded().Match("Gothic 2 Gold")), null);
+        Assert.Equal(["Extension: Union", "Renderer: GD3D11", "Normal maps for GD3D11", "Renderer: LegacyAltRenderer", "Mod manager: Spine"], game.Links.Select(l => l.Text));
+        File.WriteAllText(t[@"Gothic\System\Union.patch"], "");
+        Assert.DoesNotContain(game.Links, l => l.Text.Contains("Union"));
+        Assert.True(game.HasLinks);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task VideosAreSkippedAtOnceAndRestoringBringsThemBack() => ui.RunAsync(async (main, window, t) =>
     {
         const string Title = "Star Wars: Republic Commando";

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace WiReWrap.Core;
 
-public enum LinkKind { Widescreen, Patch, Engine }
+public enum LinkKind { Widescreen, Patch, Engine, Extension, Renderer, NormalMaps, ModManager }
 
 /// <summary>Something by others that helps a game. It is only pointed to: this program neither downloads nor installs it.</summary>
 public sealed record GameLink(LinkKind Kind, string Name, string Url);
