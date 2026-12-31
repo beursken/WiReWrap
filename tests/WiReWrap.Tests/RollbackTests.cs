@@ -9,7 +9,7 @@ public class RollbackTests
 
     /// <summary>All that is in a folder: names, contents, dates and marks.</summary>
     private static string[] Look(string dir) => [.. Directory.GetFileSystemEntries(dir, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).Select(f =>
-        Directory.Exists(f) ? f : $"{f} {Installer.Hash(File.ReadAllBytes(f))} {File.GetLastWriteTimeUtc(f):O} {File.GetAttributes(f)}")];
+        Directory.Exists(f) ? f : $"{f} {Installer.Hash(File.ReadAllBytes(f))} {File.GetLastWriteTimeUtc(f):O} {File.GetAttributes(f).ToString().Replace(" ", "")}")];
 
     private static (string Exe, InstallRequest Full, InstallRequest Other, InstallRequest Nothing) Game(TempDir t)
     {
@@ -60,9 +60,10 @@ public class RollbackTests
             last = step;
         }
         Assert.Equal(original.Select(Name), Look(t["g"]).Select(Name));
+        Assert.True(new FileInfo(t[@"g\dsound.dll"]).IsReadOnly);
         File.SetAttributes(t[@"g\dsound.dll"], FileAttributes.Normal);
 
-        // (a file that was read-only may be written from then on, and a changed program has another date)
+        // (Windows marks what has been moved for the next backup, and a changed program has another date)
         static string Name(string line) => string.Join(' ', line.Split(' ')[..^2].DefaultIfEmpty(line));
     }
 

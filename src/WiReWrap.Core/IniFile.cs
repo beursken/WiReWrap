@@ -10,6 +10,8 @@ public sealed class IniFile
     private readonly Encoding _encoding;
     private readonly bool _alsoft;
     private bool _wasUnicode;
+    /// <summary>Lines that are not in the encoding of the file, with the bytes they stand there with.</summary>
+    private Dictionary<string, byte[]> _odd = [];
 
     private IniFile(IEnumerable<string> lines, bool ignoreCase, Encoding encoding, bool alsoft)
     {
@@ -48,9 +50,35 @@ public sealed class IniFile
             [0xFE, 0xFF, ..] => (Encoding.BigEndianUnicode, 2),
             _ => (encoding, 0),
         };
-        var ini = Parse(saved.GetString(bytes, mark, bytes.Length - mark), ignoreCase, encoding, alsoft);
+        var odd = new Dictionary<string, byte[]>();
+        var ini = Parse(mark == 0 && encoding.CodePage == Utf8.CodePage ? Decode(bytes, odd) : saved.GetString(bytes, mark, bytes.Length - mark), ignoreCase, encoding, alsoft);
         ini._wasUnicode = mark > 0;
+        ini._odd = odd;
         return ini;
+    }
+
+    /// <summary>Reads UTF-8. An old editor may have saved single lines, or all of them, in the code page of the system: those keep their bytes.</summary>
+    private static string Decode(byte[] bytes, Dictionary<string, byte[]> odd)
+    {
+        var strict = new UTF8Encoding(false, true);
+        try { return strict.GetString(bytes); }
+        catch (DecoderFallbackException) { }
+        var text = new StringBuilder();
+        for (var at = 0; at < bytes.Length;)
+        {
+            var end = bytes.AsSpan(at).IndexOfAny((byte)'\n', (byte)'\r') is >= 0 and var n ? at + n : bytes.Length;
+            var raw = bytes[at..end];
+            try { text.Append(strict.GetString(raw)); }
+            catch (DecoderFallbackException)
+            {
+                var line = Ansi.GetString(raw);
+                odd[line] = raw;
+                text.Append(line);
+            }
+            if (end < bytes.Length) text.Append((char)bytes[end++]);
+            at = end;
+        }
+        return text.ToString();
     }
 
     /// <summary>
@@ -112,6 +140,7 @@ public sealed class IniFile
     /// </summary>
     public byte[] ToBytes()
     {
+        if (_odd.Count > 0) return [.. _lines.SelectMany(l => (byte[])[.. _odd.GetValueOrDefault(l) ?? _encoding.GetBytes(l), .. "\r\n"u8])];
         return _wasUnicode ? [.. _lines.SelectMany(l => (IsComment(l) || !Fits(l) ? Utf8 : _encoding).GetBytes(l + "\r\n"))] : _encoding.GetBytes(ToString());
 
         bool Fits(string line) => _encoding.GetString(_encoding.GetBytes(line)) == line;

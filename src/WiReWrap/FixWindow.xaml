@@ -22,12 +22,12 @@
                         <TextBlock Text="{l:T 'File'}" Margin="0,12,0,4" />
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding Browse}" Content="&#xE838;" Margin="8,0,0,0" ToolTip="{l:T 'Browse'}" AutomationProperties.Name="{l:T 'Browse'}" />
-                            <ComboBox ItemsSource="{Binding Files}" Text="{Binding Place, UpdateSourceTrigger=LostFocus}" IsEditable="True" AutomationProperties.Name="{l:T 'File'}" />
+                            <ComboBox x:Name="FileBox" ItemsSource="{Binding Files}" Text="{Binding Place, UpdateSourceTrigger=LostFocus}" IsEditable="True" AutomationProperties.Name="{l:T 'File'}" />
                         </DockPanel>
                     </StackPanel>
                     <StackPanel Visibility="{Binding IsRegistry, Converter={StaticResource Visible}}">
                         <TextBlock Text="{l:T 'Key'}" Margin="0,12,0,4" />
-                        <TextBox Text="{Binding Place, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{l:T 'Key'}" />
+                        <TextBox x:Name="RegistryBox" Text="{Binding Place, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{l:T 'Key'}" />
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding HasSections, Converter={StaticResource Visible}}">

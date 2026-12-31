@@ -13,8 +13,13 @@ public sealed record CheckLine(string Text, bool IsGood = false, bool IsWarning 
 }
 
 /// <summary>A log in the list of a game.</summary>
-public sealed record LogLine(GameLog Log)
+public sealed class LogLine(GameLog log) : ObservableObject
 {
+    public GameLog Log
+    {
+        get => log;
+        internal set { if (Set(ref log, value)) Raise(nameof(Details)); }
+    }
     public string Name => Path.GetFileName(Log.File);
     public override string ToString() => Name;
     public string Details => $"{(Log.IsMusic ? Texts.T("reAL, music") : Log.Source is { } s ? ComponentStore.NameOf(s) : Texts.T("by the game itself"))} · {Math.Max(1, Log.Size / 1024):n0} KB · {Log.When:g}";
@@ -65,8 +70,8 @@ public sealed class GameViewModel : ObservableObject
         Forget = new Command(() => main.Games.ForgetAsync(this).Go(), () => Job.IsIdle);
         ShowLog = new Command(p => ShowLogAsync(((LogLine)p!).Log.File == ShownLog ? null : ((LogLine)p).Log.File).Go());
         OpenLog = new Command(() => main.Open(ShownLog!), () => ShownLog is not null);
-        DeleteLog = new Command(p => DeleteLogsAsync([((LogLine)p!).Log]).Go());
-        DeleteLogs = new Command(() => DeleteLogsAsync([.. Logs.Select(l => l.Log).Where(l => l.Source is not null)]).Go());
+        DeleteLog = new Command(p => DeleteLogsAsync([((LogLine)p!).Log]).Go(), () => Job.IsIdle);
+        DeleteLogs = new Command(() => DeleteLogsAsync([.. Logs.Select(l => l.Log).Where(l => l.Source is not null)]).Go(), () => Job.IsIdle);
     }
 
     // ---------------------------------------------------------------- EAX in the game's own settings
@@ -107,7 +112,8 @@ public sealed class GameViewModel : ObservableObject
     public IReadOnlyList<CheckLine> Checks { get => _checks; private set { if (!_checks.SequenceEqual(value)) Set(ref _checks, value); } }
 
     /// <summary>Reads them again, and the logs. Where this is called again before it is done, the last call counts.</summary>
-    public async Task LookAsync()
+    /// <param name="isRepeat">While the game is starting: only what a start changes, and not what the whole folder is read for.</param>
+    public async Task LookAsync(bool isRepeat = false)
     {
         var id = ++_look;
         var real = _main.Store.InstalledVersion(ComponentKind.Real);
@@ -131,7 +137,7 @@ public sealed class GameViewModel : ObservableObject
                 if (openAl.Count > 0) lines.Add(Describe(ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe), started, string.Join(" / ", openAl), () =>
                     engines.HasFlag(Engines.Dsoal) && Gothic.OpensMusicFirst(exe) ? WhyNoLog.MusicFirst : WhyNotPassedOn(exe)));
                 return (EaxSwitch.Find(exe, info), lines, probe ? Installer.CanWrite(Path.GetDirectoryName(exe)!) : (bool?)null,
-                    GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).Select(l => new LogLine(l)).ToList(),
+                    GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).ToList(),
                     OptionFile.Kinds.Where(k => (engines & Wrappers.EnginesOf(k)) != 0).Select(k => new WrapperLine(ComponentStore.NameOf(k), ChangesOf(k, exe), _editWrapper[k])).ToList(),
                     LimitsOf(exe),
                     lacks && !SoundLog.ShowsRealAlone(log, started), isAdminGame, lacks && !isAdminGame && Gothic.LosesInstruments(exe, real),
@@ -180,16 +186,24 @@ public sealed class GameViewModel : ObservableObject
                 RefreshLimit();
             }
             await Recommended.LookAsync();
-            await Intros.LookAsync();
+            if (!isRepeat) await Intros.LookAsync();
             if (id != _look) return;
-            if (!logs.SequenceEqual(Logs))
+            if (!logs.SequenceEqual(Logs.Select(l => l.Log)))
             {
-                Logs = logs;
-                RaiseAll(nameof(Logs), nameof(HasLogs), nameof(HasNoLogs), nameof(LogsText), nameof(HasOwnLogs));
-                await ShowLogAsync(logs.Any(l => l.Log.File == ShownLog) ? ShownLog : null);
+                var shown = logs.Find(l => l.File == ShownLog);
+                var isOld = shown is null || !Logs.Any(l => l.Log == shown);
+                // (lines made anew would lose the keyboard focus, and a log grows while the game runs)
+                if (logs.Select(l => l.File).SequenceEqual(Logs.Select(l => l.Log.File)))
+                    foreach (var (line, log) in Logs.Zip(logs)) line.Log = log;
+                else
+                {
+                    Logs = [.. logs.Select(l => new LogLine(l))];
+                    RaiseAll(nameof(Logs), nameof(HasLogs), nameof(HasNoLogs), nameof(LogsText), nameof(HasOwnLogs));
+                }
+                if (isOld) await ShowLogAsync(shown?.File);
             }
             await LookForAntiCheatAsync(exe);
-            await Parts.LookAsync();
+            if (!isRepeat) await Parts.LookAsync();
         }
         finally { _looking--; }
     }
@@ -932,6 +946,7 @@ public sealed class GameViewModel : ObservableObject
             {
                 if (isLive) LiveGames.PutDefaults(store, paths);
                 var files = Wrappers.Settings(exe, old, engines, store, wanted ?? []);
+                var back = Wrappers.SettingsToBringBack(exe, engines).ToList();
                 var isNew = files.Select(f => f.Path).Where(f => !File.Exists(f)).ToList();
                 var change = new FixChange(exe, bits, fixes.On, fixes.Off, fixes.Again);
                 var (edits, turned) = (change.Edits, eax);
@@ -951,7 +966,7 @@ public sealed class GameViewModel : ObservableObject
                 try
                 {
                     // (for the game's own settings alone, its folder may stay locked)
-                    if ((engines | old) == Engines.None && delete.Count == 0 && files.Count == 0) Elevation.Edit(Path.GetDirectoryName(exe)!, edits, fixes.Videos);
+                    if ((engines | old) == Engines.None && delete.Count + back.Count + files.Count == 0) Elevation.Edit(Path.GetDirectoryName(exe)!, edits, fixes.Videos);
                     else Elevation.Install(new InstallRequest(exe,
                         engines.HasFlag(Engines.Real) ? SourceFile.Of(store.RealDsound) : null,
                         engines.HasFlag(Engines.RealWinmm) ? SourceFile.Of(store.RealWinmm) : null,
@@ -959,7 +974,7 @@ public sealed class GameViewModel : ObservableObject
                     {
                         Wrappers = Wrappers.Files(engines, analysis, store),
                         Marks = engines & Engines.Marks,
-                    }, files, [.. delete.Select(f => Path.GetFileName(f))], edits, fixes.Videos);
+                    }, files, [.. delete.Concat(back).Select(f => Path.GetFileName(f)).Distinct(StringComparer.OrdinalIgnoreCase)], edits, fixes.Videos, _main.Settings.IsOwn);
                 }
                 finally { result = change.Settle(); }
                 (made, eax) = (isNew, turned);
@@ -999,17 +1014,25 @@ public sealed class GameViewModel : ObservableObject
         Compatibility.Refresh();
         Parts.Refresh();
         Recommended.Refresh();
-        LookAsync().Go();
+        // (the others are looked at once they are chosen)
+        if (_main.Games.Selected == this) LookAsync().Go();
     }
 
     /// <summary>Reads anew what is in the game's folder. What the user has ticked stays, unless something else is installed now.</summary>
+    private readonly SemaphoreSlim _refreshing = new(1);
     public async Task RefreshAsync(bool resetChoice = false)
     {
-        var exe = Exe;
-        var state = await Task.Run(() => Installer.GetState(exe));
-        if (exe != Exe) return;
-        resetChoice |= state != State;
-        State = state;
+        // (one after the other, or an older look could come last)
+        await _refreshing.WaitAsync();
+        try
+        {
+            var exe = Exe;
+            var state = await Task.Run(() => Installer.GetState(exe));
+            if (exe != Exe) return;
+            resetChoice |= state != State;
+            State = state;
+        }
+        finally { _refreshing.Release(); }
         _canWrite = null;
         if (resetChoice)
         {

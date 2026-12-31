@@ -90,7 +90,8 @@ public partial class App : Application
     private void ShowWindow()
     {
         if (MainWindow is not { } w) return;
-        if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+        // (a window that filled the screen does so again)
+        if (w.WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(w);
         w.Activate();
     }
 }

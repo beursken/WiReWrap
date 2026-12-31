@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -98,6 +99,8 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     {
         var c = handler is null ? new HttpClient() : new HttpClient(handler);
         c.Timeout = TimeSpan.FromMinutes(1);
+        // (packages are read piece by piece; what is taken as a whole are lists of releases)
+        c.MaxResponseContentBufferSize = 16 << 20;
         c.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("WiReWrap", "1.0"));
         return c;
     }
@@ -202,7 +205,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         var entry = zip.Entries.FirstOrDefault(e => e.FullName.Equals("WiReWrap.exe", StringComparison.OrdinalIgnoreCase))
                     ?? throw new UserException(Texts.F("The package {0} lacks {1}.", release.AssetName, "WiReWrap.exe"));
         var data = new MemoryStream();
-        await using (var s = entry.Open()) await s.CopyToAsync(data, stop);
+        await using (var s = entry.Open()) await Task.Run(() => CopyLimited(s, data, release.AssetName), stop);
         return data.ToArray();
     }
 
@@ -252,7 +255,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         var temp = NewFolder();
         try
         {
-            await Task.Run(() => Unpack(kind, release, data, temp), stop);
+            await Task.Run(() => Unpack(kind, release, data, temp, stop), stop);
             await MoveAsync(kind, temp, target, stop);
         }
         finally { ErrorLog.TryDelete(temp); }
@@ -277,23 +280,35 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     /// <summary>
     /// DxWnd comes as RAR and Special K as 7z, which .NET cannot read but Windows' own tar can. Only the named files are taken out.
     /// </summary>
-    private static void UnpackWithTar(ComponentKind kind, MemoryStream data, string temp)
+    private static void UnpackWithTar(ComponentKind kind, MemoryStream data, string temp, CancellationToken stop)
     {
         const string Name = "package.bin";
         var package = Path.Combine(temp, Name);
-        Guard(Name, () => File.WriteAllBytes(package, data.ToArray()));
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "tar.exe")) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = temp };
+        Guard(Name, () => File.WriteAllBytes(package, All(data)));
+        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "tar.exe")) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = temp, RedirectStandardError = true };
         // (from within the folder: tar does not understand every letter in a path)
         foreach (var a in (string[])["-x", "-f", Name, "--", .. Of(kind).Needed.Select(f => f.Replace('\\', '/'))]) start.ArgumentList.Add(a);
         try
         {
             using var p = Process.Start(start)!;
-            if (!p.WaitForExit(TimeSpan.FromMinutes(2)))
+            var said = new StringBuilder();
+            p.ErrorDataReceived += (_, e) => { lock (said) if (said.Length < 2000) said.AppendLine(e.Data); };
+            p.BeginErrorReadLine();
+            var end = Environment.TickCount64 + 120_000;
+            while (!p.WaitForExit(200))
             {
+                // (a small package may unpack to a huge one)
+                var isTooLarge = new DirectoryInfo(temp).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) > 2 * MaxPackage;
+                if (!isTooLarge && Environment.TickCount64 < end && !stop.IsCancellationRequested) continue;
                 p.Kill();
                 // (until then it keeps the package open)
                 p.WaitForExit();
+                stop.ThrowIfCancellationRequested();
+                throw new UserException(isTooLarge ? TooLarge(NameOf(kind)) : Texts.F("{0} could not be unpacked in time.", NameOf(kind)));
             }
+            p.WaitForExit();
+            // (it also ends so after a mere warning: whether all is there is looked at below)
+            if (p.ExitCode != 0) ErrorLog.Note(new IOException($"tar {p.ExitCode}: {said}"), "Unpacking " + NameOf(kind));
         }
         catch (System.ComponentModel.Win32Exception e) { throw new UserException(Texts.T("Windows cannot unpack this package (tar.exe is missing)."), e); }
         File.Delete(package);
@@ -302,15 +317,31 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
             throw new UserException(Texts.F("{0} could not be unpacked completely. Either antivirus software has blocked a file, or this version of Windows cannot read the archive.", NameOf(kind)));
     }
 
-    private static void Unpack(ComponentKind kind, Release release, MemoryStream data, string temp)
+    private static string TooLarge(string name) => Texts.F("{0} is far larger than expected. The download was thrown away.", name);
+
+    /// <summary>What is in there, without another copy of it.</summary>
+    private static ReadOnlySpan<byte> All(MemoryStream data) => data.GetBuffer().AsSpan(0, (int)data.Length);
+
+    /// <summary>What a package says about its size need not be true.</summary>
+    private static void CopyLimited(Stream from, Stream to, string name)
     {
-        if (kind is ComponentKind.DxWnd or ComponentKind.SpecialK) UnpackWithTar(kind, data, temp);
+        var buffer = new byte[81920];
+        for (var all = 0L; from.Read(buffer) is > 0 and var n;)
+        {
+            if ((all += n) > MaxPackage) throw new UserException(TooLarge(name));
+            to.Write(buffer, 0, n);
+        }
+    }
+
+    private static void Unpack(ComponentKind kind, Release release, MemoryStream data, string temp, CancellationToken stop)
+    {
+        if (kind is ComponentKind.DxWnd or ComponentKind.SpecialK) UnpackWithTar(kind, data, temp, stop);
         else if (IsTar(release.AssetName))
         {
             foreach (var (name, content) in ReadTar(release.AssetName, data, n => Wanted(kind, n) is not null))
                 if (Wanted(kind, name) is { } to) WriteTo(Path.Combine(temp, to), content);
         }
-        else if (!release.AssetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) Guard(release.AssetName, () => File.WriteAllBytes(Path.Combine(temp, Of(kind).Needed[0]), data.ToArray()));
+        else if (!release.AssetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) Guard(release.AssetName, () => File.WriteAllBytes(Path.Combine(temp, Of(kind).Needed[0]), All(data)));
         else
         {
             using var zip = OpenZip(data);
@@ -364,7 +395,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         if (zip.Entries is not [var only] || !IsPackage(only.Name) || only.Length > MaxPackage) return zip;
         var inner = new MemoryStream();
         using (zip)
-        using (var s = only.Open()) s.CopyTo(inner);
+        using (var s = only.Open()) CopyLimited(s, inner, only.Name);
         return new ZipArchive(inner, ZipArchiveMode.Read);
     }
 
@@ -440,7 +471,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
             Installer.WriteWhole(to, s =>
             {
                 using var from = e.Open();
-                from.CopyTo(s);
+                CopyLimited(from, s, e.Name);
             });
         }
         // (antivirus software may take the file away before it has its name)
@@ -506,7 +537,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     {
         using var r = await SendAsync(url, stop);
         var size = r.Content.Headers.ContentLength ?? 0;
-        var data = new MemoryStream();
+        var data = new MemoryStream((int)Math.Clamp(size, 0, MaxPackage));
         // (the client's own time limit ends with the first answer)
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         try
@@ -518,7 +549,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
                 limit.CancelAfter(Patience);
                 var n = await s.ReadAsync(buffer, limit.Token);
                 if (n == 0) break;
-                if (data.Length + n > MaxPackage) throw new UserException(Texts.F("{0} is far larger than expected. The download was thrown away.", name));
+                if (data.Length + n > MaxPackage) throw new UserException(TooLarge(name));
                 data.Write(buffer, 0, n);
                 if (size > 0) progress?.Report((double)data.Length / size);
             }

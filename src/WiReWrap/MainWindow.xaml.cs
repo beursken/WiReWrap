@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
+using WiReWrap.Core;
 using WiReWrap.ViewModels;
 using WiReWrap.Views;
 
@@ -99,6 +100,17 @@ public partial class MainWindow
             // (a window cannot be closed anew while it is closing)
             await Dispatcher.Yield();
             if (await main.SettleOptionsAsync()) Close();
+            return;
+        }
+        if (main.Games.IsChangingMany)
+        {
+            e.Cancel = true;
+            await Dispatcher.Yield();
+            if (main.Games.IsChangingMany && !main.Ask(new(Texts.T("Close WiReWrap?"), Texts.T("Several games are being changed one after the other. The one in progress will be finished, the others stay as they are."),
+                Texts.T("Close"), Texts.T("Go on")))) return;
+            IsEnabled = false;
+            await main.Games.StopManyAsync();
+            Close();
             return;
         }
         if (!main.IsWriting) return;

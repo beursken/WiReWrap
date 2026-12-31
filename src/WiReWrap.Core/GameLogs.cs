@@ -24,7 +24,7 @@ public static partial class GameLogs
         if (SoundLog.MusicOf(paths, exe) is not null) logs.Add((ComponentKind.Real, paths.MusicLog));
         logs.Add((ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe)));
         // Xidi names its log after the program and the number of the process: Xidi.dinput8_game_1234.log
-        var xidi = new Regex($@"^Xidi(\.\w+)?_{Regex.Escape(Path.GetFileNameWithoutExtension(exe))}(\.exe)?_\d+\.log$", RegexOptions.IgnoreCase);
+        var xidi = new Regex($@"^Xidi(\.\w+)?_{Regex.Escape(Path.GetFileNameWithoutExtension(exe))}(\.exe)?_\d+\.log$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         Add(ComponentKind.Xidi, Files(desktop, "Xidi*.log").Where(f => xidi.IsMatch(Path.GetFileName(f))));
         Add(ComponentKind.DxWnd, Files(dir, "dxwnd*.log").Where(f => DxWndLog().IsMatch(Path.GetFileName(f))));
         logs.Add((ComponentKind.DxWrapper, Path.Combine(dir, $"dxwrapper-{Path.GetFileNameWithoutExtension(exe)}.log")));

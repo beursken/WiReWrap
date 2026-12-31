@@ -261,6 +261,7 @@ public sealed partial class OptionFile
     private readonly IniFile _ini;
     // reAL also takes keys above the first section, and the files of DXVK and DDrawCompat have no sections
     private readonly bool _headless;
+    private readonly bool _isUtf8;
 
     // the files of dgVoodoo, DxWnd and dxwrapper always hold every key: there the default is written instead of nothing
     private bool Complete => Kind is ComponentKind.DgVoodoo or ComponentKind.DxWnd or ComponentKind.DxWrapper;
@@ -278,6 +279,7 @@ public sealed partial class OptionFile
             ComponentKind.SpecialK or ComponentKind.DDrawCompat => (true, IniFile.Utf8, false),
             _ => (true, IniFile.Ansi, false),
         };
+        _isUtf8 = encoding == IniFile.Utf8;
         IniFile? ini = null;
         Patience.Try(() => ini = File.Exists(path) ? IniFile.Load(path, ignoreCase, encoding, alsoft)
             : kind == ComponentKind.DxWnd ? IniFile.Parse(DxWndOptions.Template, ignoreCase, encoding)
@@ -349,8 +351,8 @@ public sealed partial class OptionFile
 
     public void Set(Option o, string? value)
     {
-        if (value is not null && Kind == ComponentKind.Real && IniFile.Ansi.GetString(IniFile.Ansi.GetBytes(value)) != value)
-            throw new UserException(Texts.F("{0}: This path contains characters that reAL cannot read.", Texts.T(o.Title)));
+        if (value is not null && !_isUtf8 && IniFile.Ansi.GetString(IniFile.Ansi.GetBytes(value)) != value)
+            throw new UserException(Texts.F("“{0}” contains characters that {1} cannot read.", value, ComponentStore.NameOf(Kind)));
         if (value?.Contains('#') == true && Kind == ComponentKind.OpenAlSoft)
             throw new UserException(Texts.F("{0}: OpenAL Soft cannot read a value with “#”, since a comment begins there.", Texts.T(o.Title)));
         if (o.Bit != 0)
@@ -380,7 +382,7 @@ public sealed partial class OptionFile
     [GeneratedRegex(@"^(\w+)\s*\(\s*(\d+)\s*\)$")] private static partial Regex InMode();
 
     // (DxWnd writes these numbers with a sign)
-    private static uint Number(string? v) => long.TryParse(v, out var n) ? unchecked((uint)n) : 0;
+    private static uint Number(string? v) => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? unchecked((uint)n) : 0;
 
     private void SetBit(string section, string key, uint bit, bool on)
     {

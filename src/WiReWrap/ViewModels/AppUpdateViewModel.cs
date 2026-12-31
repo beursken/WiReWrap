@@ -58,6 +58,8 @@ public sealed class AppUpdateViewModel : ObservableObject
             var (store, progress, stop) = (_main.Store, Job.Reporter, Job.Stop);
             var program = await Task.Run(() => store.FetchAppAsync(release, progress, stop), stop);
             Job.CanCancel = false;
+            // (something may have been set during the download, and the new program is not to start beside this one)
+            if (!await _main.SettleOptionsAsync()) throw new DeclinedException("");
             await _main.WriteAsync(() => SelfUpdate.Replace(_build.Exe, program));
             // (the new one would otherwise find this one still running, and end)
             WiReWrap.App.Release();

@@ -29,6 +29,8 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
             if (h.PEHeader is null) return None;
             var bits = h.CoffHeader.Machine switch
             {
+                // (a .NET program for every processor: Windows runs it with 64 bits)
+                Machine.I386 when h.CorHeader is { } net && net.Flags.HasFlag(CorFlags.ILOnly) && !net.Flags.HasFlag(CorFlags.Requires32Bit) => Bits.X64,
                 Machine.I386 => Bits.X86,
                 Machine.Amd64 => Bits.X64,
                 _ => Bits.Other,
@@ -89,7 +91,7 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
         try
         {
             var table = pe.GetSectionData(dir.RelativeVirtualAddress).GetReader();
-            while (table.RemainingBytes >= 20 && names.Count < 512)
+            for (var n = 0; table.RemainingBytes >= 20 && n < 512; n++)
             {
                 table.Offset += 12;
                 var name = table.ReadInt32();

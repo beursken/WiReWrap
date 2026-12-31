@@ -26,6 +26,8 @@ public sealed class AppPaths(string dataDir, string roamingDir, Func<Environment
     public string ComponentsDir => Path.Combine(DataDir, "components");
     /// <summary>A fixed place for the DLLs the registry points at, which must not move with a new version.</summary>
     public string RegisteredDir => Path.Combine(DataDir, "registered");
+    /// <summary>Speaker decoders for OpenAL Soft that were chosen from its package.</summary>
+    public string DecodersDir => Path.Combine(DataDir, "decoders");
     /// <summary>Copies of saves, made before a game loses Games for Windows LIVE.</summary>
     public string SavesDir => Path.Combine(DataDir, "saves");
     /// <summary>What OpenAL Soft and reDM write.</summary>

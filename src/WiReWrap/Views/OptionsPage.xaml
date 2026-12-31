@@ -72,12 +72,12 @@
             <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked}" DisplayMemberPath="Label" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
         </DataTemplate>
         <DataTemplate x:Key="Text">
-            <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
+            <TextBox LostKeyboardFocus="OnFieldLeft" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
         </DataTemplate>
         <DataTemplate x:Key="Number">
             <!-- (the arrow keys do in the field what the two buttons do, so Tab passes over these) -->
             <Grid>
-                <l:NumberBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Step="{Binding Step}" Padding="11,5,80,6" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
+                <l:NumberBox LostKeyboardFocus="OnFieldLeft" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Step="{Binding Step}" Padding="11,5,80,6" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Background="Transparent">
                     <RepeatButton Style="{StaticResource StepButton}" Command="{Binding Step}" CommandParameter="1" Margin="4" ToolTip="{l:T 'Increase'}" AutomationProperties.Name="{l:T 'Increase'}" AutomationProperties.HelpText="{Binding Title}"><l:Icon Text="&#xE70E;" FontSize="{l:Font 12}" /></RepeatButton>
                     <RepeatButton Style="{StaticResource StepButton}" Command="{Binding Step}" CommandParameter="-1" Margin="0,4,4,4" ToolTip="{l:T 'Decrease'}" AutomationProperties.Name="{l:T 'Decrease'}" AutomationProperties.HelpText="{Binding Title}"><l:Icon Text="&#xE70D;" FontSize="{l:Font 12}" /></RepeatButton>
@@ -85,7 +85,7 @@
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="Editable">
-            <ComboBox IsEditable="True" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
+            <ComboBox IsEditable="True" LostKeyboardFocus="OnFieldLeft" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
         </DataTemplate>
         <DataTemplate x:Key="Path">
             <DockPanel>
@@ -96,7 +96,7 @@
         <DataTemplate x:Key="EditablePath">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding Browse}" Content="&#xE838;" Margin="8,0,0,0" ToolTip="{l:T 'Browse'}" AutomationProperties.Name="{l:T 'Browse'}" AutomationProperties.HelpText="{Binding Title}" />
-                <ComboBox IsEditable="True" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
+                <ComboBox IsEditable="True" LostKeyboardFocus="OnFieldLeft" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
             </DockPanel>
         </DataTemplate>
         <Style x:Key="Editor" TargetType="ContentControl">
@@ -137,7 +137,7 @@
                     <TextBlock Text="{Binding Title}" Style="{StaticResource OptionTitle}" Margin="0,0,0,4" Visibility="{Binding HasTitleAbove, Converter={StaticResource Visible}}" />
                     <DockPanel LastChildFill="False" MinHeight="{l:Fit 34}">
                         <ContentControl Style="{StaticResource Editor}" Content="{Binding}" IsEnabled="{Binding IsPossible}" VerticalAlignment="Center" />
-                        <Button Command="{Binding Reset}" Style="{StaticResource IconButton}" Content="&#xE7A7;" VerticalAlignment="Center" Margin="8,0,0,0"
+                        <Button Command="{Binding Reset}" Click="OnReset" Style="{StaticResource IconButton}" Content="&#xE7A7;" VerticalAlignment="Center" Margin="8,0,0,0"
                                 ToolTip="{Binding DefaultText}" AutomationProperties.Name="{Binding DefaultText}" AutomationProperties.HelpText="{Binding Title}" Visibility="{Binding IsSet, Converter={StaticResource Visible}}" />
                     </DockPanel>
                     <TextBlock Text="{Binding Help}" Visibility="{Binding HasHelp, Converter={StaticResource Visible}}" Style="{StaticResource BelowOption}" />
@@ -187,7 +187,7 @@
 
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource SubtleProse}" Text="{l:T 'Nothing is changed here.'}" Margin="0,4" Visibility="{Binding IsNothingChanged, Converter={StaticResource Visible}}" />
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" IsEnabled="{Binding Job.IsIdle}" IsHitTestVisible="{Binding IsLoaded}" Visibility="{Binding HasOptions, Converter={StaticResource Visible}}">
+        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False" IsEnabled="{Binding Job.IsIdle}" IsHitTestVisible="{Binding IsLoaded}" Visibility="{Binding HasOptions, Converter={StaticResource Visible}}">
             <StackPanel Margin="0,0,16,0">
                 <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource OptionGroup}" Focusable="False">
                     <ItemsControl.ItemsPanel>

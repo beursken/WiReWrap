@@ -198,6 +198,11 @@
                     <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
                         <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
                         <Setter Property="AutomationProperties.HelpText" Value="{Binding Tag.Why, RelativeSource={RelativeSource AncestorType=ContentControl}, TargetNullValue=''}" />
+                        <Setter Property="ContentTemplate">
+                            <Setter.Value>
+                                <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
+                            </Setter.Value>
+                        </Setter>
                     </Style>
                 </Style.Resources>
                 <Setter Property="Focusable" Value="False" />

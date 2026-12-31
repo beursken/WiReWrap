@@ -135,6 +135,9 @@ public static partial class IntroVideos
 
     // ---------------------------------------------------------------- setting aside and bringing back
 
+    /// <summary>Whether there is anything to do for it.</summary>
+    internal static bool IsToMove(VideoMove move) => File.Exists(move.Skip ? move.File : move.File + Aside) && (move.Skip || !File.Exists(move.File));
+
     /// <summary>All of them or none. A film that is already as it should be is left alone.</summary>
     internal static void Move(IReadOnlyList<VideoMove> moves)
     {

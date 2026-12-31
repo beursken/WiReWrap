@@ -8,28 +8,30 @@ namespace WiReWrap.Core;
 /// </summary>
 internal sealed class Rollback
 {
-    private sealed record Before(byte[] Data, FileAttributes Attributes, DateTime Written);
+    /// <param name="Data">Null for a file whose content is not changed.</param>
+    private sealed record Before(byte[]? Data, FileAttributes Attributes, DateTime Written);
 
     private readonly Dictionary<string, Before?> _files = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _newFolders;
     private readonly HashSet<string> _older;
     private readonly List<FixEdit> _values;
 
-    private Rollback(IEnumerable<string> files, IEnumerable<FixEdit> edits)
+    private Rollback(IEnumerable<string> files, IEnumerable<FixEdit> edits, string? dated)
     {
         var all = edits.ToList();
         _values = [.. all.Where(e => e.IsRegistry).Select(e => e with { Value = e.Current })];
         foreach (var f in files.Concat(all.Where(e => !e.IsRegistry).Select(e => e.Target)))
-            if (!_files.ContainsKey(f)) _files.Add(f, File.Exists(f) ? new Before(Read(f), File.GetAttributes(f), File.GetLastWriteTimeUtc(f)) : null);
+            if (!_files.ContainsKey(f)) _files.Add(f, File.Exists(f) ? new Before(f == dated ? null : Read(f), File.GetAttributes(f), File.GetLastWriteTimeUtc(f)) : null);
         _newFolders = [.. _files.Keys.Select(f => Path.GetDirectoryName(f)!).Distinct(StringComparer.OrdinalIgnoreCase).Where(d => !Directory.Exists(d))];
         _older = Older();
     }
 
     /// <param name="files">All that the work may touch. Numbered backups beside them are found by themselves.</param>
     /// <param name="edits">Values that it changes.</param>
-    public static void Guard(IEnumerable<string> files, IReadOnlyList<FixEdit> edits, Action work)
+    /// <param name="dated">The one of the files of which it changes only the date: a program may be too large to be kept in memory.</param>
+    public static void Guard(IEnumerable<string> files, IReadOnlyList<FixEdit> edits, Action work, string? dated = null)
     {
-        var before = new Rollback(files, edits);
+        var before = new Rollback(files, edits, dated);
         try { work(); }
         catch
         {
@@ -70,35 +72,40 @@ internal sealed class Rollback
 
     private static void BringBack(string file, Before before, List<string> made)
     {
-        var now = File.Exists(file) ? Read(file) : null;
-        if (now is null || !now.AsSpan().SequenceEqual(before.Data))
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            if (now is not null) Installer.Unlock(file);
-            // (set aside only: moved back, it keeps its rights and needs no room on the disk)
-            if (made.Find(m => Read(m).AsSpan().SequenceEqual(before.Data)) is { } aside)
-            {
-                File.Move(aside, file, true);
-                made.Remove(aside);
-            }
-            else if (now?.Length == before.Data.Length) Installer.Overwrite(file, now, before.Data);
-            else
-            {
-                var temp = file + ".WiReWrap-new";
-                try
-                {
-                    File.WriteAllBytes(temp, before.Data);
-                    File.Move(temp, file, true);
-                }
-                finally { ErrorLog.TryDelete(temp); }
-            }
-        }
+        if (before.Data is { } data) BringBack(file, data, made);
         if (File.GetLastWriteTimeUtc(file) != before.Written)
         {
             Installer.Unlock(file);
             File.SetLastWriteTimeUtc(file, before.Written);
         }
         if (File.GetAttributes(file) != before.Attributes) File.SetAttributes(file, before.Attributes);
+    }
+
+    private static void BringBack(string file, byte[] data, List<string> made)
+    {
+        var now = File.Exists(file) ? Read(file) : null;
+        if (now is null || !now.AsSpan().SequenceEqual(data))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            if (now is not null) Installer.Unlock(file);
+            // (set aside only: moved back, it keeps its rights and needs no room on the disk)
+            if (made.Find(m => Read(m).AsSpan().SequenceEqual(data)) is { } aside)
+            {
+                File.Move(aside, file, true);
+                made.Remove(aside);
+            }
+            else if (now?.Length == data.Length) Installer.Overwrite(file, now, data);
+            else
+            {
+                var temp = file + ".WiReWrap-new";
+                try
+                {
+                    File.WriteAllBytes(temp, data);
+                    File.Move(temp, file, true);
+                }
+                finally { ErrorLog.TryDelete(temp); }
+            }
+        }
     }
 
     private static bool IsManifest(string file) => Path.GetFileName(file).Equals(Installer.ManifestName, StringComparison.OrdinalIgnoreCase);

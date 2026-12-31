@@ -41,8 +41,11 @@ public sealed class ComputerViewModel : ObservableObject
     /// <summary>The user may come back from the settings of Windows.</summary>
     internal void LookAgain()
     {
-        if (IsRead) RefreshAsync().Go();
+        if (!IsRead || Environment.TickCount64 - _looked < 5000) return;
+        _looked = Environment.TickCount64;
+        RefreshAsync().Go();
     }
+    private long _looked = long.MinValue / 2;
 
     internal void Use(Computer now)
     {

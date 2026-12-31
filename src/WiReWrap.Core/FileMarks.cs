@@ -6,7 +6,7 @@ namespace WiReWrap.Core;
 /// <summary>Tells which sound DLL a file is, by the marks inside it (as reAL's own configurator does).</summary>
 public static class FileMarks
 {
-    private const long MaxSize = 32 << 20;
+    internal const long MaxSize = 32 << 20;
 
     /// <summary>reAL's version ("3.2.2"; "" for one that does not say), or null for a file that is not reAL's.</summary>
     public static string? RealVersion(string path)

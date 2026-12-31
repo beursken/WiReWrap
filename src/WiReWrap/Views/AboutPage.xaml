@@ -6,7 +6,7 @@
         <Style x:Key="H" TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}"><Setter Property="Margin" Value="0,24,0,4" /></Style>
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel MaxWidth="{l:Fit 680}" HorizontalAlignment="Left" Margin="0,0,16,0">
+        <StackPanel Margin="0,0,16,0">
             <DockPanel>
                 <Image Source="/WiReWrap;component/icon.png" Width="56" Height="56" Margin="0,0,16,0" RenderOptions.BitmapScalingMode="HighQuality" />
                 <StackPanel VerticalAlignment="Center">
@@ -15,47 +15,53 @@
                 </StackPanel>
             </DockPanel>
 
-            <TextBlock Style="{StaticResource H}" Text="{l:T 'What it does'}" />
-            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'WiReWrap helps older PC games run on today’s Windows. It finds your games, offers what suits the game and this PC, and sets up only what you tick. “Restore original” puts the game back.'}" />
-            <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Sound'}" />
-            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'Since Windows Vista, DirectSound no longer gives older games 3D sound and EAX. reAL, DSOAL or OpenAL Soft compute both, for every sound device that Windows knows, including Realtek chips on the mainboard.'}" />
-            <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Graphics'}" />
-            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'dgVoodoo 2, DDrawCompat, dxwrapper and DXVK help with Glide, DirectDraw and Direct3D up to 9, DxWnd with games that only know full screen. Special K adds HDR and a steadier frame rate from Direct3D 10. The frame rate can be limited.'}" />
-            <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Controllers and Games for Windows LIVE'}" />
-            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'dinputto8 and Xidi help with mouse, keyboard and Xbox controllers. XLiveLessNess stands in for Games for Windows LIVE.'}" />
-            <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Windows and the game itself'}" />
-            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'WiReWrap changes compatibility settings, memory limit and processor cores, skips videos at the start, and fetches missing parts such as Visual C++, DirectX and DirectPlay from Microsoft.'}" />
+            <l:Columns MinColumn="{l:Fit 370}" MaxColumn="{l:Fit 680}">
+                <!-- (below each other, the two are as far apart as the sections in them) -->
+                <StackPanel Margin="0,0,0,-16">
+                    <TextBlock Style="{StaticResource H}" Text="{l:T 'What it does'}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'WiReWrap helps older PC games run on today’s Windows. It finds your games, offers what suits the game and this PC, and sets up only what you tick. “Restore original” puts the game back.'}" />
+                    <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Sound'}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'Since Windows Vista, DirectSound no longer gives older games 3D sound and EAX. reAL, DSOAL or OpenAL Soft compute both, for every sound device that Windows knows, including Realtek chips on the mainboard.'}" />
+                    <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Graphics'}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'dgVoodoo 2, DDrawCompat, dxwrapper and DXVK help with Glide, DirectDraw and Direct3D up to 9, DxWnd with games that only know full screen. Special K adds HDR and a steadier frame rate from Direct3D 10. The frame rate can be limited.'}" />
+                    <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Controllers and Games for Windows LIVE'}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'dinputto8 and Xidi help with mouse, keyboard and Xbox controllers. XLiveLessNess stands in for Games for Windows LIVE.'}" />
+                    <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Windows and the game itself'}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'WiReWrap changes compatibility settings, memory limit and processor cores, skips videos at the start, and fetches missing parts such as Visual C++, DirectX and DirectPlay from Microsoft.'}" />
 
-            <TextBlock Style="{StaticResource H}" Text="{l:T 'If you hear no difference'}" />
-            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'Many games need EAX or “3D hardware” turned on in their audio options. Start the game from the page “Games” and play a moment: “Last run” under “Logs” then says whether the sound came through and whether the game used EAX.'}" />
+                    <TextBlock Style="{StaticResource H}" Text="{l:T 'If you hear no difference'}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'Many games need EAX or “3D hardware” turned on in their audio options. Start the game from the page “Games” and play a moment: “Last run” under “Logs” then says whether the sound came through and whether the game used EAX.'}" />
 
-            <TextBlock Style="{StaticResource H}" Text="{l:T 'If something does not work'}" />
-            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'A report collects versions, settings and logs in a text file for a bug report. Nothing is sent. For trouble with one game, create it on the page of that game.'}" />
-            <Button Command="{Binding MakeReport}" Content="{l:T 'Create a report without a game'}" Margin="0,8,0,0" />
-            <ContentControl Content="{Binding Job}" Focusable="False" />
+                    <TextBlock Style="{StaticResource H}" Text="{l:T 'If something does not work'}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'A report collects versions, settings and logs in a text file for a bug report. Nothing is sent. For trouble with one game, create it on the page of that game.'}" />
+                    <Button Command="{Binding MakeReport}" Content="{l:T 'Create a report without a game'}" Margin="0,8,0,0" />
+                    <ContentControl Content="{Binding Job}" Focusable="False" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H}" Text="{l:T 'Projects used'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/PlayNeth/reAL" Content="{l:T 'reAL by PlayNeth (MIT)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/kcat/openal-soft" Content="{l:T 'OpenAL Soft by kcat (LGPL)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/kcat/dsoal" Content="{l:T 'DSOAL by kcat (LGPL)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/dege-diosg/dgVoodoo2" Content="{l:T 'dgVoodoo 2 by Dege (own terms)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/elishacloud/dinputto8" Content="{l:T 'dinputto8 by Elisha Riedlinger (zlib)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/elishacloud/dxwrapper" Content="{l:T 'dxwrapper by Elisha Riedlinger (zlib)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/narzoul/DDrawCompat" Content="{l:T 'DDrawCompat by narzoul (0BSD)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/doitsujin/dxvk" Content="{l:T 'DXVK by Philip Rebohle and others (zlib)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/SpecialKO/SpecialK" Content="{l:T 'Special K by Andon Coleman and others (GPL)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://gitlab.com/GlitchyScripts/xlivelessness" Content="{l:T 'XLiveLessNess by Glitchy Scripts (LGPL)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/samuelgr/Xidi" Content="{l:T 'Xidi by Samuel Grossman (BSD)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support" Content="{l:T 'Game list: VOGONS Wiki'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://list.fandom.com/wiki/List_of_games_with_EAX_support" Content="{l:T 'Game list: List Wiki on Fandom (CC BY-SA)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://www.pcgamingwiki.com/" Content="{l:T 'Recommendations: mostly after PCGamingWiki'}" />
 
-            <TextBlock Style="{StaticResource H}" Text="{l:T 'Projects used'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/PlayNeth/reAL" Content="{l:T 'reAL by PlayNeth (MIT)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/kcat/openal-soft" Content="{l:T 'OpenAL Soft by kcat (LGPL)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/kcat/dsoal" Content="{l:T 'DSOAL by kcat (LGPL)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/dege-diosg/dgVoodoo2" Content="{l:T 'dgVoodoo 2 by Dege (own terms)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/elishacloud/dinputto8" Content="{l:T 'dinputto8 by Elisha Riedlinger (zlib)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/elishacloud/dxwrapper" Content="{l:T 'dxwrapper by Elisha Riedlinger (zlib)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/narzoul/DDrawCompat" Content="{l:T 'DDrawCompat by narzoul (0BSD)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/doitsujin/dxvk" Content="{l:T 'DXVK by Philip Rebohle and others (zlib)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/SpecialKO/SpecialK" Content="{l:T 'Special K by Andon Coleman and others (GPL)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://gitlab.com/GlitchyScripts/xlivelessness" Content="{l:T 'XLiveLessNess by Glitchy Scripts (LGPL)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/samuelgr/Xidi" Content="{l:T 'Xidi by Samuel Grossman (BSD)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://www.vogonswiki.com/index.php/List_of_games_with_EAX_support" Content="{l:T 'Game list: VOGONS Wiki'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://list.fandom.com/wiki/List_of_games_with_EAX_support" Content="{l:T 'Game list: List Wiki on Fandom (CC BY-SA)'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://www.pcgamingwiki.com/" Content="{l:T 'Recommendations: mostly after PCGamingWiki'}" />
+                    <TextBlock Style="{StaticResource H}" Text="{l:T 'If a game still refuses'}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'DxWnd forces old games into a window and works around many quirks. WiReWrap offers its main options. DxWnd’s own program has hundreds more; virus scanners sometimes report it, so WiReWrap does not download that part.'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://sourceforge.net/projects/dxwnd/" Content="{l:T 'DxWnd on SourceForge'}" />
 
-            <TextBlock Style="{StaticResource H}" Text="{l:T 'If a game still refuses'}" />
-            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'DxWnd forces old games into a window and works around many quirks. WiReWrap offers its main options. DxWnd’s own program has hundreds more; virus scanners sometimes report it, so WiReWrap does not download that part.'}" />
-            <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://sourceforge.net/projects/dxwnd/" Content="{l:T 'DxWnd on SourceForge'}" />
-
-            <TextBlock Style="{StaticResource H}" Text="{l:T 'Not a Creative product'}" />
-            <TextBlock Style="{StaticResource Prose}" Text="{l:T 'WiReWrap is independent of Creative Technology and Microsoft. Creative, ALchemy and EAX are trademarks of Creative Technology; DirectSound and DirectMusic are trademarks of Microsoft.'}" />
+                    <TextBlock Style="{StaticResource H}" Text="{l:T 'Not a Creative product'}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'WiReWrap is independent of Creative Technology and Microsoft. Creative, ALchemy and EAX are trademarks of Creative Technology; DirectSound and DirectMusic are trademarks of Microsoft.'}" />
+                </StackPanel>
+            </l:Columns>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

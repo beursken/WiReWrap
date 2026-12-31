@@ -67,8 +67,8 @@ public static class LiveGames
     /// <summary>The service's own folder, with the profiles. What was bought lies there too, but is big and can be fetched again.</summary>
     private const string Service = @"Microsoft\XLive", Bought = "DLC";
 
-    // (a title may have more around it: "Colin McRae: DiRT 2"; the longest name in it is the right one)
-    private static Game? Find(string title) => GameDatabase.Key(title) is var key ? All.Where(g => key.Contains(g.Key, StringComparison.Ordinal)).MaxBy(g => g.Key.Length) : null;
+    // (a title may have more around it: "Colin McRae: DiRT 2"; the longest name in it is the right one. A number behind it makes it another game: "Dark Souls III")
+    private static Game? Find(string title) => GameDatabase.Key(title) is var key ? All.Where(g => key.IndexOf(g.Key, StringComparison.Ordinal) is >= 0 and var at && (at + g.Key.Length == key.Length || !char.IsDigit(key[at + g.Key.Length]))).MaxBy(g => g.Key.Length) : null;
 
     public static LiveState StateOf(string title) => Find(title)?.State ?? LiveState.Unlisted;
 

@@ -10,7 +10,7 @@ First version.
 - Sets up reAL or OpenAL Soft with backup and restore
 - DSOAL as another way for games with DirectSound, instead of reAL, where you tick it
 - Options of reAL and OpenAL Soft, for all games or a single one
-- Shows the options in two columns where there is room; what is changed is marked and can be shown alone, and what is rarely needed is folded up
+- Shows options, updates and information in two columns where there is room; what is changed is marked and can be shown alone, and what is rarely needed is folded up
 - Hides options that do nothing with what is chosen elsewhere, such as HRTF with 5.1 speakers
 - What takes effect at once has a switch, as in the settings of Windows; what is taken over later has a check box
 - Whole numbers can be changed with buttons in the field and the arrow keys as well
@@ -30,6 +30,10 @@ First version.
 - Notices when an update or a repair of a game, or a virus scanner, has replaced or removed its files, and offers to set the game up again
 - Offers to undo the last change if a game ends right after its start
 - Report for bug reports, without folders, user name or computer name
+- Settings files that were in the game's folder before are kept aside and come back when the game is restored
+- Lines of a settings file that an old editor has saved in another encoding stay as they are, and read-only files stay read-only
+- Asks before it closes while several games are being changed
+- Looks for Windows' own DLLs only in the folder of Windows, and uses administrator rights only for real folders on a drive of this computer
 - “Restore original” also deletes the settings files made by WiReWrap, if wanted
 - Asks before every version of DxWnd it downloads, and points out folders in which DxWnd cannot work
 - Searches, downloads and changes run in the background, with their progress shown where they belong

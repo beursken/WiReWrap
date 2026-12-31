@@ -8,13 +8,14 @@ namespace WiReWrap;
 /// <summary>Where a window is. Windows itself sees to it that it is not put where no screen is any more.</summary>
 public static class Placement
 {
-    private const int Normal = 1, Maximized = 3;
+    private const int Normal = 1, Maximized = 3, RestoreToMaximized = 2;
 
     public static WindowPlace? Of(Window window)
     {
         var p = new Data { Length = Marshal.SizeOf<Data>() };
         if (!GetWindowPlacement(new WindowInteropHelper(window).Handle, ref p)) return null;
-        return new WindowPlace(p.Left, p.Top, p.Right, p.Bottom, window.WindowState == WindowState.Maximized);
+        return new WindowPlace(p.Left, p.Top, p.Right, p.Bottom, window.WindowState == WindowState.Maximized
+            || window.WindowState == WindowState.Minimized && (p.Flags & RestoreToMaximized) != 0);
     }
 
     /// <summary>Before the window is shown.</summary>

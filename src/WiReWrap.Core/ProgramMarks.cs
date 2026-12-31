@@ -16,11 +16,7 @@ internal static class ProgramMarks
     /// <returns>The checksum the file had, or null where this is no 32-bit program.</returns>
     public static uint? Set(byte[] file, Engines marks, bool on, uint? checksum = null)
     {
-        if (file.Length < 0x40 || file[0] != 'M' || file[1] != 'Z') return null;
-        var pe = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(0x3c));
-        // signature, machine and the 32-bit kind of optional header
-        if (pe < 0 || pe > file.Length - 0x60 || BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(pe)) != 0x4550
-            || BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(pe + 4)) != 0x14c || BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(pe + 24)) != 0x10b) return null;
+        if (HeaderOf(file) is not { } pe) return null;
         var flags = file.AsSpan(pe + 22, 2);
         var value = BinaryPrimitives.ReadUInt16LittleEndian(flags);
         BinaryPrimitives.WriteUInt16LittleEndian(flags, (ushort)(on ? value | BitsOf(marks) : value & ~BitsOf(marks)));
@@ -28,6 +24,23 @@ internal static class ProgramMarks
         var old = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at));
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(at), checksum ?? (old == 0 ? 0 : Checksum(file, at)));
         return old;
+    }
+
+    /// <summary>The marks a program has.</summary>
+    public static Engines Of(byte[] file)
+    {
+        if (HeaderOf(file) is not { } pe) return Engines.None;
+        var value = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(pe + 22));
+        return new[] { Engines.LargeAddress, Engines.OneCore }.Where(m => (value & BitsOf(m)) != 0).Aggregate(Engines.None, (all, m) => all | m);
+    }
+
+    private static int? HeaderOf(byte[] file)
+    {
+        if (file.Length < 0x40 || file[0] != 'M' || file[1] != 'Z') return null;
+        var pe = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(0x3c));
+        // signature, machine and the 32-bit kind of optional header
+        return pe < 0 || pe > file.Length - 0x60 || BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(pe)) != 0x4550
+            || BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(pe + 4)) != 0x14c || BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(pe + 24)) != 0x10b ? null : pe;
     }
 
     /// <summary>As Windows computes it: the 16-bit sum of the file without the field itself, plus its length.</summary>

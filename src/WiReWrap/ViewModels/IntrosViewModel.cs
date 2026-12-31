@@ -52,7 +52,9 @@ public sealed class IntrosViewModel : ObservableObject
         }
         // (rows made anew would lose the keyboard focus)
         if (Rows.Select(r => r.Video).SequenceEqual(videos)) return;
-        Rows = [.. videos.Select(v => new IntroViewModel(this, v))];
+        if (Rows.Select(r => r.Video.File).SequenceEqual(videos.Select(v => v.File)))
+            foreach (var (row, video) in Rows.Zip(videos)) row.Video = video;
+        else Rows = [.. videos.Select(v => new IntroViewModel(this, v))];
         Raise("");
     }
 
@@ -79,7 +81,16 @@ public sealed class IntrosViewModel : ObservableObject
 /// <summary>One film.</summary>
 public sealed class IntroViewModel(IntrosViewModel owner, IntroVideo video) : ObservableObject
 {
-    public IntroVideo Video => video;
+    public IntroVideo Video
+    {
+        get => video;
+        internal set
+        {
+            if (value == video) return;
+            video = value;
+            Refresh();
+        }
+    }
     public string Name => Path.GetFileName(video.File);
     public string Details => string.Join(" · ", new[]
     {

@@ -36,6 +36,8 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     public string? DDrawCompatVersion { get; init; }
     /// <summary>Files under a wrapper's name that are not ours, separated by "|".</summary>
     public string ForeignWrappers { get; init; } = "";
+    /// <summary>What WiReWrap has noted beside the game cannot be read, so nothing can be told from this state.</summary>
+    public bool IsUnreadable { get; init; }
     /// <summary>Names under which a mod loader is there that lets a wrapper work behind it, separated by "|".</summary>
     public string Loaders { get; init; } = "";
     /// <summary>What WiReWrap has set up, but whose files are gone or replaced: by an update of the game, say, or a virus scanner.</summary>
@@ -80,6 +82,8 @@ public static class Installer
     // (reAL's files are known by their marks; only that they were put here has to be noted)
     private const string RealNote = "reAL";
     private const string RealBackup = ".reAL-backup", AlBackup = ".WiReWrap-backup";
+    /// <summary>What a settings file of the user's own is called while a wrapper uses a changed one.</summary>
+    internal const string SettingsBackup = AlBackup;
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     internal sealed record Entry(string Sha256, string Version)
@@ -107,10 +111,11 @@ public static class Installer
     {
         var dir = Path.GetDirectoryName(exe)!;
         string ds = Path.Combine(dir, "dsound.dll"), mm = Path.Combine(dir, "winmm.dll");
-        var inPlace = FileMarks.RealVersion(ds);
-        var real = inPlace ?? FileMarks.RealVersion(Path.Combine(dir, ModLoader.HookedName(ds)));
+        var real = FileMarks.RealVersion(ds) ?? FileMarks.RealVersion(Path.Combine(dir, ModLoader.HookedName(ds)));
+        var winmm = FileMarks.RealVersion(mm);
         var loaders = ModLoader.Names.Where(n => HasLoader(Path.Combine(dir, n), n == "dsound.dll" ? RealBackup : AlBackup)).ToList();
-        var manifest = ReadManifest(dir) ?? [];
+        var read = ReadManifest(dir);
+        var manifest = read ?? [];
         var ours = manifest.Where(e => IsHash(Path.Combine(dir, e.Key), e.Value.Sha256)).ToList();
         // (marks are those of this program file, not of another one in the folder)
         bool IsHere(KeyValuePair<string, Entry> e) => (e.Value.Engine & Engines.Marks) == 0 || e.Key.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase);
@@ -118,18 +123,19 @@ public static class Installer
         if (manifest.TryGetValue(RealNote, out var note))
         {
             if (real is null) lost.Add(("dsound.dll", Engines.Real));
-            if (note.Engine.HasFlag(Engines.RealWinmm) && FileMarks.RealVersion(mm) is null) lost.Add(("winmm.dll", Engines.RealWinmm));
+            if (note.Engine.HasFlag(Engines.RealWinmm) && winmm is null) lost.Add(("winmm.dll", Engines.RealWinmm));
         }
         // (a file that cannot be read just now is not gone)
         lost.RemoveAll(f => Path.Combine(dir, f.Name) is var path && File.Exists(path) && HashOf(path) is null);
         string? Version(Engines engine) => ours.Where(e => (e.Value.Engine & engine) != 0).Select(e => e.Value.Version).Order(VersionComparer.Instance).FirstOrDefault();
-        return new InstallState(real, FileMarks.RealVersion(mm) is not null, Version(Engines.OpenAlSoft),
-            ForeignDsound(dir, loaders.Contains("dsound.dll"), manifest.GetValueOrDefault("dsound.dll")?.Sha256))
+        return new InstallState(real, winmm is not null, Version(Engines.OpenAlSoft),
+            ForeignDsound(dir, loaders.Contains("dsound.dll"), manifest))
         {
+            IsUnreadable = read is null,
             Wrappers = ours.Where(IsHere).Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
             DsoalVersion = Version(Engines.Dsoal), DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper), DxvkVersion = Version(Engines.Dxvk), SpecialKVersion = Version(Engines.SpecialK), XLiveLessNessVersion = Version(Engines.XLiveLessNess), DDrawCompatVersion = Version(Engines.DDrawCompat),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
-                && !(n == "winmm.dll" && FileMarks.RealVersion(mm) is not null))),
+                && !(n == "winmm.dll" && winmm is not null))),
             Loaders = string.Join('|', loaders),
             Lost = lost.Aggregate(Engines.None, (all, f) => all | f.Engine),
             LostFiles = string.Join('|', lost.Select(f => f.Name)),
@@ -137,19 +143,27 @@ public static class Installer
         };
     }
 
-    private static string? ForeignDsound(string dir, bool isLoader, string? ours)
+    /// <summary>Whether the file is a dsound.dll from here: it may be noted under the name that it has behind a mod loader.</summary>
+    private static bool IsNotedDsound(string file, Dictionary<string, Entry> noted) =>
+        new[] { "dsound.dll", ModLoader.HookedName("dsound.dll") }.Any(n => noted.TryGetValue(n, out var e) && IsHash(file, e.Sha256));
+
+    private static string? ForeignDsound(string dir, bool isLoader, Dictionary<string, Entry> noted)
     {
         var files = new List<string>();
         if (!isLoader) files.Add(Path.Combine(dir, "dsound.dll"));
         if (Gothic.Is(dir)) files.Add(Gothic.AutorunDsound(dir));
-        return files.Find(f => File.Exists(f) && FileMarks.RealVersion(f) is null && !(ours is not null && IsHash(f, ours))) is { } foreign ? FileMarks.Describe(foreign) : null;
+        return files.Find(f => File.Exists(f) && FileMarks.RealVersion(f) is null && !IsNotedDsound(f, noted)) is { } foreign ? FileMarks.Describe(foreign) : null;
     }
 
     /// <summary>Whether the DLL of the game under this name, in its place or set aside, is a mod loader.</summary>
     private static bool HasLoader(string path, string backup) => ModLoader.Is(path) || ModLoader.Is(path + backup);
 
     /// <summary>Brings the folder of the game to the wanted state. If that fails, it is as it was before.</summary>
-    public static void Apply(InstallRequest request) => Rollback.Guard(Touched(request), [], () => ApplySteps(request));
+    public static void Apply(InstallRequest request) => Rollback.Guard(Touched(request), [], () => ApplySteps(request), DatedOnly(request));
+
+    /// <summary>The program, where the work changes no more of it than its date.</summary>
+    internal static string? DatedOnly(InstallRequest request) => request.Marks == 0
+        && (ReadManifest(Path.GetDirectoryName(Path.GetFullPath(request.Exe))!)?.GetValueOrDefault(Path.GetFileName(request.Exe))?.Engine & Engines.Marks) is null or 0 ? request.Exe : null;
 
     /// <summary>All files that <see cref="ApplySteps"/> may change, make or take away.</summary>
     internal static IEnumerable<string> Touched(InstallRequest request)
@@ -182,7 +196,7 @@ public static class Installer
         var noted = new Dictionary<string, Entry>(manifest, manifest.Comparer);
         bool OursByHash(string p) => noted.TryGetValue(Path.GetFileName(p), out var e) && IsHash(p, e.Sha256);
         bool OursByMark(string p) => FileMarks.RealVersion(p) is not null;
-        bool IsDsound(string p) => OursByMark(p) || OursByHash(p);
+        bool IsDsound(string p) => OursByMark(p) || IsNotedDsound(p, noted);
         var slots = new List<Slot>();
         // (behind a mod loader where there is one; the place that is not used is cleared)
         void Add(string name, string backup, SourceFile? source, Func<string, bool> isOurs, WrapperFile? wrapper = null, bool mayFollow = true)
@@ -217,7 +231,7 @@ public static class Installer
 
         var realBefore = manifest.TryGetValue(RealNote, out var note) ? note.Engine : Engines.None;
         foreach (var s in slots)
-            s.WasPut = manifest.ContainsKey(s.Name) && (s.IsNoted || s.IsAutorun) || s.Backup == RealBackup && realBefore.HasFlag(s.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase) ? Engines.RealWinmm : Engines.Real);
+            s.WasPut = (manifest.ContainsKey(s.Name) || s.IsAutorun && manifest.ContainsKey(ModLoader.HookedName(s.Name))) && (s.IsNoted || s.IsAutorun) || s.Backup == RealBackup && realBefore.HasFlag(s.Name.Equals("winmm.dll", StringComparison.OrdinalIgnoreCase) ? Engines.RealWinmm : Engines.Real);
 
         // everything is looked at before anything is touched
         foreach (var s in slots.Where(s => s.Source is not null))
@@ -231,6 +245,7 @@ public static class Installer
         }
 
         if (request.Marks != 0 && bits != Bits.X86) throw new UserException(Texts.F("{0} is not a 32-bit program and cannot be marked.", Path.GetFileName(request.Exe)));
+        var isLocked = new FileInfo(request.Exe) is { Exists: true, IsReadOnly: true };
         // (a running game keeps its program file from being changed)
         if (request.Marks != (manifest.TryGetValue(Path.GetFileName(request.Exe), out var m) ? m.Engine & Engines.Marks : 0))
         {
@@ -273,6 +288,7 @@ public static class Installer
         LeadComHere(request.Exe, dsound is not null && IsDsound(Path.Combine(dir, "dsound.dll")), manifest);
         if (Gothic.Is(dir)) Gothic.LetSystemPackLoad(dir, dsound is not null && !hasUnion, manifest, () => WriteManifest(dir, manifest));
         Mark(request, dir, manifest);
+        if (isLocked) File.SetAttributes(request.Exe, File.GetAttributes(request.Exe) | FileAttributes.ReadOnly);
     }
 
     /// <summary>
@@ -319,7 +335,7 @@ public static class Installer
                     Patience.Delete(path);
                     var program = path[..^ComRedirect.Extension.Length];
                     // (an update of the game has brought a date of its own)
-                    if (long.TryParse(entry.Original, out var ticks) && (entry.Dated is null || entry.Dated == DateOf(program))) SetDate(program, new DateTime(ticks, DateTimeKind.Utc));
+                    if (long.TryParse(entry.Original, NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) && ticks > FirstDate && ticks <= DateTime.MaxValue.Ticks && (entry.Dated is null || entry.Dated == DateOf(program))) SetDate(program, new DateTime(ticks, DateTimeKind.Utc));
                 }
                 manifest.Remove(name);
                 WriteManifest(dir, manifest);
@@ -342,6 +358,9 @@ public static class Installer
         manifest[ours] = manifest[ours] with { Dated = DateOf(exe) };
         WriteManifest(dir, manifest);
     }
+
+    /// <summary>The first date that Windows knows for files.</summary>
+    private static readonly long FirstDate = new DateTime(1601, 1, 1).Ticks;
 
     private static string? DateOf(string file) => File.Exists(file) ? File.GetLastWriteTimeUtc(file).Ticks.ToString(CultureInfo.InvariantCulture) : null;
 
@@ -366,13 +385,18 @@ public static class Installer
         if (known && now == entry!.Sha256)
         {
             if (request.Marks == entry.Engine) return;
-            ProgramMarks.Set(file, entry.Engine, false, entry.Checksum);
-            if (Hash(file) != entry.Original) throw new UserException(Texts.F("{0} cannot be brought back to its original state.", name));
+            // (version 1.0.0 also noted marks that the program had of its own)
+            var isBack = false;
+            foreach (var ours in new[] { entry.Engine, Engines.LargeAddress, Engines.OneCore }.TakeWhile(_ => !isBack))
+            {
+                before.CopyTo(file, 0);
+                ProgramMarks.Set(file, ours, false, entry.Checksum);
+                isBack = Hash(file) == entry.Original;
+            }
+            if (!isBack) throw new UserException(Texts.F("{0} cannot be brought back to its original state.", name));
         }
         var original = Hash(file);
-        var pe = PeFile.Read(request.Exe);
-        var own = now != original ? Engines.None : (pe.LargeAddress ? Engines.LargeAddress : 0) | (pe.OneCore ? Engines.OneCore : 0);
-        var marks = request.Marks & ~own;
+        var marks = request.Marks & ~ProgramMarks.Of(file);
         Entry? marked = null;
         if (marks != 0)
         {
@@ -420,16 +444,15 @@ public static class Installer
         try
         {
             File.WriteAllBytes(temp, s.Data!);
-            if (File.Exists(s.Path))
+            CheckReadable(s.Path);
+            if (File.Exists(s.Path) && !s.IsOurs(s.Path))
             {
-                Unlock(s.Path);
-                if (!s.IsOurs(s.Path))
-                {
-                    older = KeepOlder(s);
-                    setAside = !File.Exists(backup);
-                    if (setAside) Patience.Move(s.Path, backup);
-                }
+                older = KeepOlder(s);
+                setAside = !File.Exists(backup);
+                if (setAside) Patience.Move(s.Path, backup);
             }
+            // (what is set aside keeps its marks)
+            if (File.Exists(s.Path)) Unlock(s.Path);
             Patience.Move(temp, s.Path, true);
         }
         catch
@@ -439,6 +462,12 @@ public static class Installer
             if (older is not null && !File.Exists(backup)) Patience.Move(older, backup);
             throw;
         }
+    }
+
+    /// <summary>A file that somebody else holds could not be told from one of the game's own.</summary>
+    private static void CheckReadable(string path)
+    {
+        if (File.Exists(path)) Patience.Try(() => { using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { } });
     }
 
     /// <summary>
@@ -459,6 +488,7 @@ public static class Installer
     private static void Remove(Slot s)
     {
         var backup = s.Path + s.Backup;
+        CheckReadable(s.Path);
         if (File.Exists(s.Path) && s.IsOurs(s.Path))
         {
             Unlock(s.Path);
@@ -467,7 +497,11 @@ public static class Installer
         else if (File.Exists(s.Path) && s.WasPut)
         {
             // (a repair of the game has brought back the very same file)
-            if (SameFile(s.Path, backup)) Patience.Delete(backup);
+            if (SameFile(s.Path, backup))
+            {
+                Unlock(backup);
+                Patience.Delete(backup);
+            }
             else KeepOlder(s);
         }
         if (File.Exists(backup) && !File.Exists(s.Path)) Patience.Move(backup, s.Path);
@@ -480,14 +514,19 @@ public static class Installer
         {
             var file = Path.Combine(dir, ManifestName);
             if (!File.Exists(file)) return new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
-            return JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(file)) is { } m ? new Dictionary<string, Entry>(m, StringComparer.OrdinalIgnoreCase) : null;
+            if (new FileInfo(file).Length > 1 << 20) return null;
+            // (the file may have come with the game: it names files of this folder and no others)
+            return JsonSerializer.Deserialize<Dictionary<string, Entry?>>(File.ReadAllText(file)) is { } m && m.All(e => e is { Key.Length: > 0, Value: { Sha256: not null, Version: not null } } && e.Key.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && e.Key.Trim('.', ' ').Length > 0)
+                ? new Dictionary<string, Entry>(m!, StringComparer.OrdinalIgnoreCase) : null;
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return null; }
+        // (ArgumentException: a name that is there twice)
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 
     private static void WriteManifest(string dir, Dictionary<string, Entry> m)
     {
         var file = Path.Combine(dir, ManifestName);
+        if (File.Exists(file)) Unlock(file);
         if (m.Count == 0) Patience.Delete(file);
         else WriteWhole(file, JsonSerializer.Serialize(m, Json));
     }

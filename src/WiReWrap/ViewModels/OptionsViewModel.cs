@@ -150,6 +150,8 @@ public sealed class OptionsViewModel : ObservableObject
         RaiseAll(nameof(Scope), nameof(HasScope), nameof(HasNoScope), nameof(HasOptions), nameof(IsNothingChanged));
         var isSame = Scope is { } now && PathOf(now) == FilePath;
         if (!dirty || !isSame) Load(keepEdits: dirty && exe is not null && Scope?.Game?.Exe == exe);
+        // (what is set up for the game decides on what does something)
+        else Relate();
     }
 
     private string PathOf(Scope s) => s.Game is { } g ? OptionFile.PathOf(Kind, g.Exe) : OptionFile.PathOf(Kind, _main.Paths);
@@ -256,6 +258,24 @@ public sealed class OptionsViewModel : ObservableObject
     /// <summary>Where files for this setting lie already, or null.</summary>
     internal string? FolderFor(Option o) => Kind == ComponentKind.OpenAlSoft && o.Section == "decoder" && _main.Store.Folder(Kind) is { } f && Path.Combine(f, "presets") is var p && Directory.Exists(p) ? p : null;
     internal void Open(string address) => _main.Open(address);
+
+    /// <summary>A file that came with a component goes with its next version, so the setting gets a copy that stays.</summary>
+    internal string? Lasting(string file)
+    {
+        if (!GameScanner.IsIn(file, _main.Paths.ComponentsDir)) return file;
+        try
+        {
+            var copy = Path.Combine(_main.Paths.DecodersDir, Path.GetFileName(file));
+            Directory.CreateDirectory(_main.Paths.DecodersDir);
+            File.Copy(file, copy, true);
+            return copy;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _main.Fail(e, "Copying " + file);
+            return null;
+        }
+    }
 
     internal void Changed()
     {
@@ -469,13 +489,18 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     public bool HasLimit => Limit is not null;
 
     private string? _whyIdle;
+    private bool _wasShown = true;
     /// <summary>Why it does nothing at the moment, or null.</summary>
     internal string? WhyIdle
     {
         get => _whyIdle;
         set
         {
+            var same = value == _whyIdle;
             _whyIdle = value;
+            // (asked for all options with each key that is pressed)
+            if (same && IsShown == _wasShown) return;
+            _wasShown = IsShown;
             RaiseAll(nameof(IsShown), nameof(Limit), nameof(HasLimit), nameof(SpokenHelp));
         }
     }
@@ -525,7 +550,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         set
         {
             if (value is not null && option.Same(value, Fallback)) value = null;
-            _value = value;
+            (_value, _isEmptied) = (value, false);
             // (only something missing is added: the list must not change under the hand that picks from it)
             if (_choices.Count > 0 && !Choices.Any(c => option.Same(c.Value, Current))) FitChoices();
             Error = value is null ? null : option.Validate(value);
@@ -557,12 +582,24 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     /// <summary>What a text field shows: a choice by its label, anything else as it is.</summary>
     public string Text
     {
-        get => option.LabelOf(Current);
+        get => _isEmptied ? "" : option.LabelOf(Current);
         set
         {
             var t = value ?? "";
             Value = Choices.FirstOrDefault(c => c.Label.Equals(t, StringComparison.CurrentCultureIgnoreCase))?.Value ?? t;
+            _isEmptied = t.Length == 0;
         }
+    }
+
+    /// <summary>Whether the user has just emptied the field: the default must not fill it again before something else is typed.</summary>
+    private bool _isEmptied;
+
+    /// <summary>The field is left: it shows again what holds.</summary>
+    internal void EndTyping()
+    {
+        if (!_isEmptied) return;
+        _isEmptied = false;
+        Raise(nameof(Text));
     }
 
     public void Load(string? value, string? inherited)
@@ -571,6 +608,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         // (the default written out changes nothing, unless it stands against the value for all games)
         if (value is not null && !(owner.HasGlobal && owner.Scope?.Game is not null) && option.Same(value, option.Default)) value = null;
         _value = _saved = value;
+        _isEmptied = false;
         Error = null;
         FitChoices();
         RaiseAll(nameof(IsPossible), nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(SpokenHelp), nameof(DefaultText));
@@ -595,7 +633,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         else
         {
             var d = new OpenFileDialog { Title = Title, Filter = Texts.T(option.Filter), InitialDirectory = owner.FolderFor(option) ?? "" };
-            if (d.ShowDialog() == true) Value = d.FileName;
+            if (d.ShowDialog() == true && owner.Lasting(d.FileName) is { } file) Value = file;
         }
     }
 }

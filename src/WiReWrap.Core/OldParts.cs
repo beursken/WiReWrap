@@ -89,9 +89,24 @@ public static partial class OldParts
 
     private static bool HasAssembly(Places windows, Bits bits, string name)
     {
-        try { return Directory.EnumerateDirectories(windows.SideBySide, $"{(bits == Bits.X86 ? "x86" : "amd64")}_{name.ToLowerInvariant()}_*").Any(); }
+        var start = $"{(bits == Bits.X86 ? "x86" : "amd64")}_{name}_";
+        try { return Assemblies(windows.SideBySide).Any(a => a.StartsWith(start, StringComparison.OrdinalIgnoreCase)); }
         // (what cannot be told is not called missing)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
+    }
+
+    private sealed record Seen(long At, IReadOnlyList<string> Names);
+    private static Seen? _assemblies;
+
+    /// <summary>Windows keeps tens of thousands of folders there, so it is gone through once for all questions.</summary>
+    private static IReadOnlyList<string> Assemblies(string folder)
+    {
+        if (_assemblies is { } known && Environment.TickCount64 - known.At < 300_000 && IsWindows()) return known.Names;
+        var names = Directory.EnumerateDirectories(folder, "*_microsoft.vc?0.*").Select(d => Path.GetFileName(d)).ToList();
+        if (IsWindows()) _assemblies = new(Environment.TickCount64, names);
+        return names;
+
+        bool IsWindows() => folder.Equals(Places.Of(Bits.X86).SideBySide, StringComparison.OrdinalIgnoreCase);
     }
 
     // ---------------------------------------------------------------- what is in Windows
@@ -113,14 +128,15 @@ public static partial class OldParts
         };
     }
 
-    private static (long At, bool IsOff)? _directPlay;
+    private sealed record Answer(long At, bool IsOff);
+    private static Answer? _directPlay;
 
     /// <summary>Windows takes a second to answer, so its answer holds for a while.</summary>
     private static bool LacksDirectPlay()
     {
         if (_directPlay is { } known && Environment.TickCount64 - known.At < 300_000) return known.IsOff;
         var isOff = IsDirectPlayOff() == true;
-        _directPlay = (Environment.TickCount64, isOff);
+        _directPlay = new(Environment.TickCount64, isOff);
         return isOff;
     }
 
@@ -148,7 +164,7 @@ public static partial class OldParts
     /// <returns>True if Windows has to be restarted.</returns>
     public static async Task<bool> InstallAsync(OldPart part, byte[]? setup)
     {
-        _directPlay = null;
+        (_directPlay, _assemblies) = (null, null);
         var code = setup is null ? await TurnOnDirectPlayAsync()
             : await VcRuntime.RunSetupAsync(NameOf(part), setup, part is OldPart.Cpp2012 or OldPart.Cpp2013 or OldPart.CppNow ? "/install /norestart" : "");
         return VcRuntime.Judge(code) ?? throw (code is 1602 or Elevation.Declined ? VcRuntime.Cancelled(NameOf(part)) : new UserException(Texts.F("Microsoft’s setup of {0} reports an error ({1}).", NameOf(part), code)));

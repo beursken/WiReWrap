@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using WiReWrap.Core;
 using WiReWrap.ViewModels;
 
@@ -15,5 +16,12 @@ public partial class FixWindow
         Loaded += (_, _) => First.Focus();
     }
 
-    private void OnSave(object sender, RoutedEventArgs e) => DialogResult = true;
+    private void OnSave(object sender, RoutedEventArgs e)
+    {
+        var editor = (FixEditorViewModel)DataContext;
+        // (Enter does not leave the field in which the place is being typed)
+        if (editor.IsFile) FileBox.GetBindingExpression(ComboBox.TextProperty)?.UpdateSource();
+        else RegistryBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        if (editor.IsReady) DialogResult = true;
+    }
 }

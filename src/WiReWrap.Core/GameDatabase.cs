@@ -81,6 +81,8 @@ public sealed partial class GameDatabase
     private static List<string> Words(string title)
     {
         var sb = new StringBuilder();
+        // (a name may hold half of a sign, which cannot be taken apart)
+        if (title.Any(char.IsSurrogate)) title = Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(title));
         foreach (var c in Parens().Replace(title, " ").Normalize(NormalizationForm.FormD))
         {
             if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark || c is '\'' or '’' or '™' or '®' or '©') continue;

@@ -5,7 +5,7 @@ namespace WiReWrap.Core;
 /// <summary>Reads the games of the itch app from its database, with the SQLite that Windows has itself.</summary>
 internal static class ItchLibrary
 {
-    private const int ReadOnly = 1, Row = 100;
+    private const int ReadOnly = 1, Row = 100, Done = 101;
 
     // (what is installed is called a cave there; the last column is what the app itself has found out about the program)
     private const string Query = "SELECT g.title, c.custom_install_folder, l.path, c.install_folder_name, g.classification FROM caves c "
@@ -24,13 +24,14 @@ internal static class ItchLibrary
             if ((error = sqlite3_prepare_v2(db, Query, -1, out var rows, 0)) != 0) throw new IOException($"The database of itch cannot be read (SQLite {error}).");
             try
             {
-                while (sqlite3_step(rows) == Row)
+                while ((error = sqlite3_step(rows)) == Row)
                 {
                     string Text(int column) => Marshal.PtrToStringUTF8(sqlite3_column_text(rows, column)) ?? "";
                     if (Text(4) is "assets" or "game_mod" or "physical_game" or "soundtrack" or "book" or "comic") continue;
                     var folder = Text(1) is { Length: > 0 } own ? own : Text(2).Length > 0 && Text(3).Length > 0 ? Path.Combine(Text(2), Text(3)) : null;
                     if (folder is not null) found.Add(new(Text(0), folder, "itch.io"));
                 }
+                if (error != Done) ErrorLog.Note(new IOException($"The database of itch cannot be read to its end (SQLite {error})."), "Looking for games");
             }
             finally { _ = sqlite3_finalize(rows); }
         }

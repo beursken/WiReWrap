@@ -65,7 +65,7 @@ public sealed partial class ComponentStore
         {
             var name = Path.GetFileName(file);
             if (new FileInfo(file).Length > MaxPackage) return;
-            using var data = new MemoryStream(await File.ReadAllBytesAsync(file, stop));
+            using var data = Stream(await File.ReadAllBytesAsync(file, stop));
             var sha = Installer.Hash(data);
             data.Position = 0;
             if (Extra.WithChecksum(sha) is { } extra)
@@ -73,9 +73,9 @@ public sealed partial class ComponentStore
                 Unpack(extra, data);
                 extras.Add(extra);
             }
-            else if (Path.GetExtension(name).Equals(".rar", StringComparison.OrdinalIgnoreCase)) Add(ComponentKind.DxWnd, file, sha, temp => UnpackWithTar(ComponentKind.DxWnd, data, temp));
-            else if (Path.GetExtension(name).Equals(".7z", StringComparison.OrdinalIgnoreCase)) Add(ComponentKind.SpecialK, file, sha, temp => UnpackWithTar(ComponentKind.SpecialK, data, temp));
-            else if (Of(ComponentKind.DInputTo8).IsAsset(name)) Add(ComponentKind.DInputTo8, file, sha, temp => Guard(name, () => File.WriteAllBytes(Path.Combine(temp, name), data.ToArray())));
+            else if (Path.GetExtension(name).Equals(".rar", StringComparison.OrdinalIgnoreCase)) Add(ComponentKind.DxWnd, file, sha, temp => UnpackWithTar(ComponentKind.DxWnd, data, temp, stop));
+            else if (Path.GetExtension(name).Equals(".7z", StringComparison.OrdinalIgnoreCase)) Add(ComponentKind.SpecialK, file, sha, temp => UnpackWithTar(ComponentKind.SpecialK, data, temp, stop));
+            else if (Of(ComponentKind.DInputTo8).IsAsset(name)) Add(ComponentKind.DInputTo8, file, sha, temp => Guard(name, () => File.WriteAllBytes(Path.Combine(temp, name), All(data))));
             else if (IsTar(name))
             {
                 var entries = ReadTar(name, data, _ => true).GroupBy(e => e.Name).ToDictionary(g => g.Key, g => g.First().Content);
@@ -110,6 +110,8 @@ public sealed partial class ComponentStore
             finally { if (!isTaken) ErrorLog.TryDelete(temp); }
         }
     }
+
+    private static MemoryStream Stream(byte[] data) => new(data, 0, data.Length, false, publiclyVisible: true);
 
     private static bool IsKnown(string name) => Extra.IsPackageName(name) || Enum.GetValues<ComponentKind>().Any(k => Of(k).IsAsset(name));
 

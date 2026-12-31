@@ -29,12 +29,11 @@ public sealed record Profile(string Id, string Title, string Help, IReadOnlyDict
     /// <summary>Sets the profile for all games. Other settings, and those of single games, stay.</summary>
     public void Apply(AppPaths paths)
     {
-        foreach (var kind in Kinds)
-        {
-            var file = OptionFile.Global(kind, paths);
-            foreach (var o in Options(kind)) file.Set(o, Values(kind).GetValueOrDefault(o.Key));
-            file.Save();
-        }
+        // (both are read before one is written, and what is written goes back if the other cannot be)
+        var files = Kinds.Select(k => OptionFile.Global(k, paths)).ToList();
+        foreach (var file in files)
+            foreach (var o in Options(file.Kind)) file.Set(o, Values(file.Kind).GetValueOrDefault(o.Key));
+        Rollback.Guard(files.Select(f => f.Path), [], () => files.ForEach(f => f.Save()));
     }
 
     /// <summary>The profile the settings for all games amount to, or null for a mixture of one's own.</summary>

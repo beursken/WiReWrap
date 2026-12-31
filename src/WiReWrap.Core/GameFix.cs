@@ -183,7 +183,7 @@ public sealed partial record GameFix(FixStyle Style, string Place, string? Secti
         var place = Words(string.Join(' ', IsRegistry ? parts : parts[..^1]));
         return titles.Any(t => Words(t).Overlaps(place));
 
-        static HashSet<string> Words(string s) => [.. Word().Matches(s.ToLowerInvariant()).Select(m => m.Value).Where(w => w is not ("the" or "and" or "for" or "game" or "games" or "files" or "windows" or "software" or "edition" or "der" or "die" or "das"))];
+        static HashSet<string> Words(string s) => [.. Word().Matches(s.ToLowerInvariant()).Select(m => m.Value).Where(w => w is not ("the" or "and" or "for" or "game" or "games" or "files" or "windows" or "microsoft" or "software" or "edition" or "der" or "die" or "das"))];
     }
 
     public FixLook Look(string exe, Bits bits) => Look(GameFolders.Of(exe), bits);

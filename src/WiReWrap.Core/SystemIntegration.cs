@@ -146,7 +146,7 @@ public sealed class SystemIntegration(AppPaths paths, string classesRoot = @"Sof
     private bool IsOn(Classes c) => Targets(c).All(IsReal);
     private bool LeadsHere(Classes c) => c.All.Any(x => IsOurs(c, x.Clsid));
     private bool IsOurs(Classes c, string clsid) => c.File.Equals(Target(clsid), StringComparison.OrdinalIgnoreCase);
-    private string? Foreign(Classes c) => Targets(c).Find(f => File.Exists(f) && !IsReal(f));
+    private string? Foreign(Classes c) => Targets(c).Find(f => f is { Length: > 0 } && (Path.IsPathFullyQualified(f) ? File.Exists(f) && !IsReal(f) : !IsReal(f)));
 
     private string? Target(string clsid)
     {

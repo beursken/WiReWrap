@@ -8,6 +8,8 @@ public sealed class UpdatesViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
     public IReadOnlyList<ComponentViewModel> Components { get; }
+    /// <summary>WiReWrap itself, the projects, and what comes from Microsoft.</summary>
+    public IReadOnlyList<object> Cards => field ??= [.. App.IsOffered ? new object[] { App } : [], .. Components, Runtime];
     public ComponentViewModel Of(ComponentKind kind) => Components.First(c => c.Kind == kind);
     public RuntimeViewModel Runtime { get; }
     public AppUpdateViewModel App { get; }

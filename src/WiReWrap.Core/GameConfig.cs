@@ -35,14 +35,14 @@ public sealed record GameFolders(string Exe, string Roaming, string PublicDocume
     }
 
     /// <summary>Names of folders that hold many games or programs.</summary>
-    internal static readonly HashSet<string> Shared = new(["Program Files", "Program Files (x86)", "Programme", "common", "Games", "GOG Games", "Spiele", "Users"], StringComparer.OrdinalIgnoreCase);
+    internal static readonly HashSet<string> Shared = new(["Program Files", "Program Files (x86)", "Programme", "common", "Games", "GOG Games", "Epic Games", "EA Games", "Origin Games", "XboxGames", "Spiele", "Users"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Whether the file belongs to the game: it is in the program's folder or, for programs in System or Bin\Win32, up to two above. Of a drive, only what lies beside the program.</summary>
     internal bool Holds(string file)
     {
         var dir = new DirectoryInfo(Exe);
         if (dir.Parent is null) return dir.FullName.Equals(Path.GetDirectoryName(file), StringComparison.OrdinalIgnoreCase);
-        for (var up = 0; up <= 2 && dir is { Parent: not null } && (up == 0 || !Shared.Contains(dir.Name)); up++, dir = dir.Parent)
+        for (var up = 0; up <= 2 && dir is { Parent: not null } && (up == 0 || !GameScanner.IsShared(dir.FullName)); up++, dir = dir.Parent)
             if (file.StartsWith(dir.FullName + "\\", StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
@@ -129,7 +129,8 @@ public sealed class SettingsFile
     {
         var list = new List<(FixStyle, string?, string, string)>();
         string? section = null;
-        foreach (var line in _text.Split('\n'))
+        // (what is longer is no setting, and would take the patterns long)
+        foreach (var line in _text.Split('\n').Where(l => l.Length <= 2000))
         {
             if (Regex.Match(line, @"^[ \t]*\[([^\]\r]+)\]") is { Success: true } h) section = h.Groups[1].Value;
             else if (Regex.Match(line, @"^[ \t]*seta?[ \t]+(\S+)[ \t]+""([^""]*)""") is { Success: true } c) list.Add((FixStyle.Cvar, null, c.Groups[1].Value, c.Groups[2].Value));
@@ -141,7 +142,7 @@ public sealed class SettingsFile
         return [.. list.Where(e => e.Item1 == style)];
     }
 
-    private Match Head(string section) => Regex.Match(_text, $@"^[ \t]*\[{Regex.Escape(section)}\]", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+    private Match Head(string section) => Regex.Match(_text, $@"^[ \t]*\[{Regex.Escape(section)}\]", RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private Match? Find(FixStyle style, string? section, string key)
     {
@@ -161,8 +162,9 @@ public sealed class SettingsFile
             FixStyle.Ini => $@"^[ \t]*{k}[ \t]*=[ \t]*{Rest}",
             FixStyle.Cvar => $@"^[ \t]*seta?[ \t]+{k}[ \t]+""(?<v>[^""\r\n]*)""",
             _ => $@"^[ \t]*{k}[ \t]+(?=[^\s;]){Rest}",
-        }, RegexOptions.Multiline | RegexOptions.IgnoreCase).Match(_text, from);
-        return m.Success && m.Index < to ? m : null;
+        }, RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
+        try { return m.Match(_text, from) is { Success: true } hit && hit.Index < to ? hit : null; }
+        catch (RegexMatchTimeoutException e) { throw new IOException(_file, e); }
     }
 }
 
@@ -195,10 +197,12 @@ public sealed class EaxSwitch
         foreach (var rule in Recommendation.EaxRules.Where(r => r.Games is null || r.Games.Contains(info?.Name)))
             foreach (var place in rule.Places)
             {
-                if (folders.Expand(place) is not { } full || Path.GetDirectoryName(full) is not { } dir || !Directory.Exists(dir)) continue;
+                if (folders.Expand(place) is not { } full || Path.GetDirectoryName(full) is not { } dir) continue;
+                // (what the game sees in place of a file of its own goes first)
+                var dirs = new[] { place.StartsWith("{exe}", StringComparison.Ordinal) && folders.Local.Length > 0 ? GuardedFolder.Stand(dir, folders.Local) : null, dir }.OfType<string>().Where(Directory.Exists).ToList();
                 try
                 {
-                    var files = Directory.EnumerateFiles(dir, Path.GetFileName(full))
+                    var files = dirs.SelectMany(d => Directory.EnumerateFiles(d, Path.GetFileName(full))).DistinctBy(f => Path.GetFileName(f).ToUpperInvariant())
                         // Default.ini, DefUser.ini and the like are templates
                         .Where(f => !Path.GetFileName(f).StartsWith("Def", StringComparison.OrdinalIgnoreCase) && new FileInfo(f).Length <= SettingsFile.MaxSize)
                         .OrderByDescending(f => Path.GetFileNameWithoutExtension(f).Equals(exeName, StringComparison.OrdinalIgnoreCase));

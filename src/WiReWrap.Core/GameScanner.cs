@@ -38,7 +38,10 @@ public sealed partial class GameScanner(GameDatabase database)
         var games = candidates.AsParallel().AsOrdered().WithCancellation(stop)
             .Select(c =>
             {
-                var game = Resolve(c);
+                FoundGame? game = null;
+                try { game = Resolve(c); }
+                // (removed just now, or on a disk that does not answer: the others are found all the same)
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { ErrorLog.Note(e, "Looking at " + c.Folder); }
                 progress?.Report(0.5 + Interlocked.Increment(ref looked) / 2.0 / candidates.Count);
                 return game;
             })
@@ -47,8 +50,8 @@ public sealed partial class GameScanner(GameDatabase database)
         var found = new Dictionary<string, FoundGame>(StringComparer.OrdinalIgnoreCase);
         foreach (var g in games)
         {
-            // the same folder under two names (store and registry): the first, better source stays
-            if (found.Values.Any(o => o.Info == g.Info && Inside(o.Folder, g.Folder))) continue;
+            // the same folder under two names (store and registry, or a link to it): the first, better source stays
+            if (found.Values.Any(o => o.Info == g.Info && (Inside(o.Folder, g.Folder) || Inside(RealPath(o.Folder), RealPath(g.Folder))))) continue;
             found.TryAdd(g.Exe, g);
         }
         return [.. found.Values.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase)];
@@ -56,7 +59,7 @@ public sealed partial class GameScanner(GameDatabase database)
 
     public const string PlainFolder = "Folder", OwnFolder = "Your folder", ByHand = "Added by hand", RegistryKeys = "Registry", InstalledPrograms = "Installed programs";
 
-    private GameInfo? Info(Candidate c) => database.Match(c.Title) ?? database.Match(Path.GetFileName(c.Folder.TrimEnd('\\', '/')));
+    private GameInfo? Info(Candidate c) => database.Match(c.Title) ?? (Path.GetFileName(c.Folder.TrimEnd('\\', '/')) is var name && name != c.Title ? database.Match(name) : null);
 
     internal FoundGame? Resolve(Candidate c)
     {
@@ -76,7 +79,7 @@ public sealed partial class GameScanner(GameDatabase database)
         Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.CommonDocuments,
         Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.CommonApplicationData,
         Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86,
-    }.Select(f => Clean(Environment.GetFolderPath(f))), StringComparer.OrdinalIgnoreCase);
+    }.Select(f => Clean(Environment.GetFolderPath(f))).Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether the folder belongs to many programs, or to Windows. Some old setups give one of these as the place of their
@@ -125,7 +128,13 @@ public sealed partial class GameScanner(GameDatabase database)
     }
 
     private static IEnumerable<Candidate> Steam() =>
-        SteamLibraries().SelectMany(apps => Directory.GetFiles(apps, "appmanifest_*.acf").Select(acf => SteamGame(apps, acf)).OfType<Candidate>());
+        SteamLibraries().SelectMany(apps => Safe(SteamGames(apps)));
+
+    private static IEnumerable<Candidate> SteamGames(string apps)
+    {
+        foreach (var acf in Directory.GetFiles(apps, "appmanifest_*.acf"))
+            if (SteamGame(apps, acf) is { } game) yield return game;
+    }
 
     private static Candidate? SteamGame(string apps, string acf)
     {
@@ -161,9 +170,20 @@ public sealed partial class GameScanner(GameDatabase database)
     {
         for (var d = new FileInfo(exe).Directory; d is { Parent: { } parent }; d = parent)
             if (parent is { Name: var common, Parent: { } apps } && common.Equals("common", StringComparison.OrdinalIgnoreCase) && apps.Name.Equals("steamapps", StringComparison.OrdinalIgnoreCase))
-                return apps.GetFiles("appmanifest_*.acf").Select(f => (Id: SteamId().Match(f.Name).Groups[1].Value, Text: Read(f.FullName)))
+                return apps.GetFiles("appmanifest_*.acf").Select(f => (Id: SteamId().Match(f.Name).Groups[1].Value, Text: ReadManifest(f)))
                     .Where(e => e.Id.Length > 0 && VdfDir().Match(e.Text).Groups[1].Value.Equals(d.Name, StringComparison.OrdinalIgnoreCase));
         return [];
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Written, string Text)> Manifests = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Steam has one of these for each game, and all are asked for each: one that has not changed is not read again.</summary>
+    private static string ReadManifest(FileInfo file)
+    {
+        if (Manifests.TryGetValue(file.FullName, out var known) && known.Written == file.LastWriteTimeUtc) return known.Text;
+        var text = Read(file.FullName);
+        if (text.Length > 0) Manifests[file.FullName] = (file.LastWriteTimeUtc, text);
+        return text;
     }
 
     /// <summary>
@@ -189,7 +209,7 @@ public sealed partial class GameScanner(GameDatabase database)
         using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\GOG.com\Games");
         foreach (var id in k?.GetSubKeyNames() ?? [])
         {
-            using var g = k!.OpenSubKey(id);
+            using var g = Open(k!, id);
             if (g?.GetValue("path") is string path)
                 yield return new Candidate(g.GetValue("gameName") as string ?? "", path, "GOG", g.GetValue("exe") as string);
         }
@@ -218,13 +238,13 @@ public sealed partial class GameScanner(GameDatabase database)
         using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs");
         foreach (var id in k?.GetSubKeyNames() ?? [])
         {
-            using var g = k!.OpenSubKey(id);
+            using var g = Open(k!, id);
             if (g?.GetValue("InstallDir") is string path)
                 yield return new Candidate(Path.GetFileName(path.TrimEnd('\\', '/')), path, "Ubisoft Connect");
         }
     }
 
-    private static IEnumerable<Candidate> Xbox() => XboxGames.Find(DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.RootDirectory.FullName));
+    private static IEnumerable<Candidate> Xbox() => DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).SelectMany(d => Safe(XboxGames.Find([d.RootDirectory.FullName])));
 
     /// <summary>The app and its preview, each with a database of its own.</summary>
     private static IEnumerable<Candidate> Itch() =>
@@ -241,7 +261,7 @@ public sealed partial class GameScanner(GameDatabase database)
             using var k = hive.OpenSubKey(path);
             foreach (var id in k?.GetSubKeyNames() ?? [])
             {
-                using var p = k!.OpenSubKey(id);
+                using var p = Open(k!, id);
                 if (p?.GetValue("DisplayName") is not string name) continue;
                 var dir = (p.GetValue("InstallLocation") as string)?.Trim('"', ' ');
                 var icon = (p.GetValue("DisplayIcon") as string)?.Split(',')[0].Trim('"', ' ');
@@ -282,13 +302,10 @@ public sealed partial class GameScanner(GameDatabase database)
             foreach (var sub in key.GetSubKeyNames())
             {
                 if (depth == 0 && sub is "Microsoft" or "Classes" or "Policies" or "WOW6432Node" or "Wow6432Node") continue;
-                RegistryKey? k = null;
-                try { k = key.OpenSubKey(sub); }
-                catch (System.Security.SecurityException) { }
+                using var k = Open(key, sub);
                 if (k is null) continue;
-                using (k)
-                    // (a key such as "1.0" says nothing: the name above it stays)
-                    foreach (var c in Walk(k, sub.Any(char.IsLetter) ? sub : name, depth + 1)) yield return c;
+                // (a key such as "1.0" says nothing: the name above it stays)
+                foreach (var c in Safe(Walk(k, sub.Any(char.IsLetter) ? sub : name, depth + 1))) yield return c;
             }
         }
     }
@@ -351,6 +368,31 @@ public sealed partial class GameScanner(GameDatabase database)
             ErrorLog.Note(e, "Looking for games");
             return "";
         }
+    }
+
+    /// <summary>The key, or null for one that is locked or was deleted just now.</summary>
+    private static RegistryKey? Open(RegistryKey parent, string name)
+    {
+        try { return parent.OpenSubKey(name); }
+        catch (Exception e) when (e is System.Security.SecurityException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>Where a folder really is, if it or one above it is a link.</summary>
+    internal static string RealPath(string folder)
+    {
+        try
+        {
+            // (links may lead to links, and in a circle)
+            for (var n = 0; n < 16; n++)
+            {
+                var d = new DirectoryInfo(folder);
+                while (d is not null && !(d.Exists && d.Attributes.HasFlag(FileAttributes.ReparsePoint) && d.LinkTarget is not null)) d = d.Parent;
+                if (d?.ResolveLinkTarget(true) is not { } target) return folder;
+                folder = Path.GetFullPath(Path.GetRelativePath(d.FullName, folder), target.FullName);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { ErrorLog.Note(e, "Following a link"); }
+        return folder;
     }
 
     private static bool Inside(string a, string b) => IsIn(a, b) || IsIn(b, a);

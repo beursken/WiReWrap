@@ -229,6 +229,10 @@ public static class Wrappers
         return file;
     }
 
+    /// <summary>The settings files that were there before WiReWrap and come back, since what reads them is not chosen any more.</summary>
+    public static IEnumerable<string> SettingsToBringBack(string exe, Engines after) =>
+        OptionFile.Kinds.Where(k => (after & EnginesOf(k)) == 0).Select(k => OptionFile.PathOf(k, exe)).Where(f => File.Exists(f + Installer.SettingsBackup));
+
     /// <summary>The same with settings that somebody recommends.</summary>
     public static IReadOnlyList<OptionFile> Settings(string exe, Engines before, Engines after, ComponentStore store, IReadOnlyList<RecommendedSetting> wanted)
     {

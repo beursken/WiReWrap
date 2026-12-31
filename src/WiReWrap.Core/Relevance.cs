@@ -7,7 +7,8 @@ namespace WiReWrap.Core;
 public sealed class Relevance(ComponentKind kind, Func<Option, string> valueOf, Computer? pc, Engines parts)
 {
     private Option Find(string section, string key, uint bit = 0) => OptionFile.OptionsOf(kind).First(o => o.Section == section && o.Key == key && o.Bit == bit);
-    private string Value(string section, string key, uint bit = 0) => valueOf(Find(section, key, bit));
+    /// <summary>The value as it is written among the choices: in a file that somebody has made it may stand in other letters.</summary>
+    private string Value(string section, string key, uint bit = 0) => Find(section, key, bit) is var o && valueOf(o).Trim() is var v && o.Choices.FirstOrDefault(c => o.Same(c.Value, v)) is { } known ? known.Value : v;
     private bool IsOn(string section, string key, uint bit = 0) => Option.IsTrue(Value(section, key, bit));
     private string Because(string section, string key, uint bit = 0) => Texts.F("Has no effect at the moment because of “{0}”.", Texts.T(Find(section, key, bit).Title));
 
@@ -49,7 +50,8 @@ public sealed class Relevance(ComponentKind kind, Func<Option, string> valueOf, 
         const string S = "general";
         var speakers = Value(S, "channels");
         // (how the project calls the layout, and thus the decoder file for it)
-        var layout = speakers is not "" ? speakers : WindowsChannels switch { 1 => "mono", 2 => "stereo", 4 => "quad", 6 => "surround51", 7 => "surround61", 8 => "surround71", 12 => "surround714", _ => null };
+        // (the spatial sound of Windows has speakers of its own, and of a value that is not among the choices nothing is known)
+        var layout = speakers.Length > 0 ? Find(S, "channels").Choices.Any(c => c.Value == speakers) ? speakers : null : IsOn("wasapi", "spatial-api") ? null : WindowsChannels switch { 1 => "mono", 2 => "stereo", 4 => "quad", 6 => "surround51", 7 => "surround61", 8 => "surround71", 12 => "surround714", _ => null };
         if (layout is not null)
         {
             var isStereo = layout == "stereo";
@@ -57,17 +59,20 @@ public sealed class Relevance(ComponentKind kind, Func<Option, string> valueOf, 
             if (o.Section == S && o.Key is "stereo-mode" or "stereo-encoding" or "cf_level" || IsHrtf(o)) { if (!isStereo) return Because(S, "channels"); }
             else if (o.Key == "ambi-format" && !layout.StartsWith("ambi")) return Because(S, "channels");
             else if (o.Key == "front-stablizer" && (!hasDecoder || layout == "quad")) return Because(S, "channels");
-            else if (o.Section == "decoder" && o.Key != "nfc" && (layout is "mono" or "stereo" || !hasDecoder && o.Key is not ("hq-mode" or "speaker-dist"))) return Because(S, "channels");
+            else if (o.Section == "decoder" && o.Key != "nfc" && (!hasDecoder && (o.Key != "speaker-dist" || !layout.StartsWith("ambi")))) return Because(S, "channels");
             else if (IsLayout(o) && o.Key != layout) return Because(S, "channels");
             else if (o.Section == "decoder" && o.Key == "distance-comp" && Value("decoder", layout).Length == 0) return Because("decoder", layout);
             else if (o.Section == "decoder" && o.Key == "speaker-dist" && hasDecoder && Value("decoder", layout).Length > 0) return Because("decoder", layout);
-            else if (o.Key == "nfc" && (layout == "mono" || isStereo && Value(S, "hrtf-mode") == "full")) return Because(S, "channels");
+            else if (o.Key == "nfc" && layout == "mono") return Because(S, "channels");
+            // (two channels have it with UHJ, and with HRTF that goes by way of Ambisonics)
+            else if (o.Key == "nfc" && isStereo && Value(S, "stereo-encoding") is var way and not ("" or "uhj") && (way != "hrtf" || Value(S, "hrtf-mode") == "full"))
+                return Because(S, way == "hrtf" ? "hrtf-mode" : "stereo-encoding");
         }
         var method = Value(S, "stereo-encoding");
         return (o.Section, o.Key) switch
         {
             _ when IsHrtf(o) && method is not ("" or "hrtf") => Because(S, "stereo-encoding"),
-            (S, "cf_level") when method is "hrtf" or "uhj" => Because(S, "stereo-encoding"),
+            (S, "cf_level") when method is "hrtf" or "uhj" or "tsme" => Because(S, "stereo-encoding"),
             ("uhj", "encode-filter") when method != "uhj" => Because(S, "stereo-encoding"),
             ("tsme", "encode-filter") when method != "tsme" => Because(S, "stereo-encoding"),
             ("decoder", "speaker-dist") or ("game_compat", "nfc-scale") when !IsOn("decoder", "nfc") => Because("decoder", "nfc"),
@@ -95,7 +100,7 @@ public sealed class Relevance(ComponentKind kind, Func<Option, string> valueOf, 
         const uint window = 0x08000000, proportions = 0x00000010;
         var isSize = o.Key is "sizx0" or "sizy0";
         if ((isSize || o.Key == "coord0" || o is { Key: "flagg0", Bit: proportions } or { Key: "flagi0" }) && !IsOn(S, "flagg0", window)) return Because(S, "flagg0", window);
-        return isSize && Value(S, "coord0") != "1" && !IsOn(S, "flagg0", proportions) ? Because(S, "coord0") : null;
+        return isSize && Value(S, "coord0") is "2" or "3" && !IsOn(S, "flagg0", proportions) ? Because(S, "coord0") : null;
     }
 
     private string? DxWrapper(Option o)

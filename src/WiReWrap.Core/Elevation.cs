@@ -20,7 +20,8 @@ public sealed record ElevatedJob(InstallRequest? Install)
 }
 
 /// <summary>A settings file and what is to stand in it. Without content the file goes.</summary>
-public sealed record SettingsData(string Path, byte[] Data);
+/// <param name="IsForeign">It was there before WiReWrap: it is set aside, and comes back in place of being deleted.</param>
+public sealed record SettingsData(string Path, byte[] Data, bool IsForeign = false);
 
 /// <summary>
 /// Writes into a game's folder; where that needs an administrator (Program Files), this program starts itself again
@@ -38,14 +39,15 @@ public static class Elevation
     /// <param name="delete">Names of settings files beside the game that go with it.</param>
     /// <param name="edits">Values to change in what the game itself keeps.</param>
     /// <param name="videos">Films to bring back along with it.</param>
+    /// <param name="isOwn">Whether WiReWrap has made a settings file.</param>
     public static void Install(InstallRequest request, IReadOnlyList<OptionFile>? settings = null, IReadOnlyList<string>? delete = null, IReadOnlyList<FixEdit>? edits = null,
-        IReadOnlyList<VideoMove>? videos = null)
+        IReadOnlyList<VideoMove>? videos = null, Func<string, bool>? isOwn = null)
     {
         var (admin, own) = Split(edits ?? []);
         Explain(() => Rollback.Guard([], own, () =>
         {
             Execute(new ElevatedJob(null) { Edits = own });
-            Run(new ElevatedJob(request) { Settings = [.. (settings ?? []).Select(s => new SettingsData(s.Path, s.ToBytes()))], Delete = delete ?? [], Edits = admin, Exe = request.Exe, Videos = videos ?? [] }, Path.GetDirectoryName(request.Exe)!);
+            Run(new ElevatedJob(request) { Settings = [.. (settings ?? []).Select(s => new SettingsData(s.Path, s.ToBytes(), isOwn?.Invoke(s.Path) == false))], Delete = delete ?? [], Edits = admin, Exe = request.Exe, Videos = videos ?? [] }, Path.GetDirectoryName(request.Exe)!);
         }));
     }
 
@@ -72,11 +74,27 @@ public static class Elevation
     private static void Run(ElevatedJob job, string dir)
     {
         if (job.Settings.Count > 0) Directory.CreateDirectory(dir);
-        if (job.Edits.Count == 0 && Installer.CanWrite(dir))
+        if (!Installer.CanWrite(dir)) RunAsAdministrator(job);
+        else if (job.Edits.Count == 0) Execute(job);
+        else
         {
-            Execute(job);
-            return;
+            // (administrator's rights are only for what needs them, and what was done without them goes back if the user says no)
+            var moves = job.Videos.Where(IntroVideos.IsToMove).ToList();
+            Rollback.Guard(Touched(job), [], () =>
+            {
+                Execute(job with { Edits = [] });
+                try { RunAsAdministrator(new ElevatedJob(null) { Edits = job.Edits, Exe = job.Exe }); }
+                catch
+                {
+                    IntroVideos.Move([.. moves.Select(m => m with { Skip = !m.Skip })]);
+                    throw;
+                }
+            }, job.Install is { } i ? Installer.DatedOnly(i) : null);
         }
+    }
+
+    private static void RunAsAdministrator(ElevatedJob job)
+    {
         var file = Path.Combine(Path.GetTempPath(), $"WiReWrap-{Guid.NewGuid():N}.json");
         var data = JsonSerializer.SerializeToUtf8Bytes(job);
         File.WriteAllBytes(file, data);
@@ -114,8 +132,14 @@ public static class Elevation
         static string FolderOf(string file) => Path.GetDirectoryName(Path.GetFullPath(file)) ?? "";
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
         var game = job.Install is { } i ? FolderOf(i.Exe) : null;
+        // (another way to write a path, such as \\?\ or a share of this computer, would not be seen through below; and a link would lead a file elsewhere)
+        static bool IsPlain(string path) => path is [_, ':', '\\', ..] && char.IsAsciiLetter(path[0]) && path.IndexOf(':', 2) < 0 && new FileInfo(path).LinkTarget is null;
+        var files = new[] { job.Install?.Exe, job.Exe }.OfType<string>().Concat(job.Settings.Select(s => s.Path)).Concat(job.Videos.Select(v => v.File)).Concat(job.Edits.Where(e => !e.IsRegistry).Select(e => e.Target)).ToList();
+        if (!files.All(IsPlain)) throw new UserException(Texts.T("Administrator rights are used only in the folder of a game. Nothing was changed."));
         var settings = job.Settings.Select(s => FolderOf(s.Path)).ToList();
-        var folders = new[] { game, job.Exe is { } exe ? FolderOf(exe) : null }.OfType<string>().Concat(settings);
+        var folders = new[] { game, job.Exe is { } exe ? FolderOf(exe) : null }.OfType<string>().Concat(files.Select(FolderOf)).ToList();
+        // (a folder may stand for another one)
+        folders.AddRange(folders.Select(GameScanner.RealPath).ToList());
         if (folders.Any(f => (f + "\\").StartsWith(windows, StringComparison.OrdinalIgnoreCase))
             || job.Edits.Any(e => job.Exe is null || !e.IsAllowedFor(job.Exe))
             || job.Videos.Any(v => job.Exe is null || !IntroVideos.IsAllowed(v, job.Exe))
@@ -123,22 +147,28 @@ public static class Elevation
             throw new UserException(Texts.T("Administrator rights are used only in the folder of a game. Nothing was changed."));
     }
 
+    private static IEnumerable<string> Delete(ElevatedJob job) => job.Delete.Select(n => Path.Combine(Path.GetDirectoryName(job.Install!.Exe)!, n));
+
+    private static IEnumerable<string> Touched(ElevatedJob job) =>
+        [.. job.Install is { } r ? Installer.Touched(r) : [], .. Delete(job).Concat(job.Settings.Select(s => s.Path)).SelectMany(f => new[] { f, f + Installer.SettingsBackup })];
+
     private static void Execute(ElevatedJob job) => Explain(() =>
     {
         if (job.Delete.Any(n => !OptionFile.IsName(n)) || job.Delete.Count > 0 && job.Install is null) throw new UserException(Texts.T("Unexpected file."));
         if (job.Settings.Any(s => !OptionFile.IsName(Path.GetFileName(s.Path)))) throw new UserException(Texts.T("Unexpected file."));
-        var delete = job.Delete.Select(n => Path.Combine(Path.GetDirectoryName(job.Install!.Exe)!, n)).ToList();
-        IEnumerable<string> touched = [.. job.Install is { } r ? Installer.Touched(r) : [], .. delete, .. job.Settings.Select(s => s.Path)];
-        Rollback.Guard(touched, job.Edits, () =>
+        Rollback.Guard(Touched(job), job.Edits, () =>
         {
-            foreach (var f in delete.Where(File.Exists))
+            foreach (var f in Delete(job))
             {
-                Installer.Unlock(f);
-                Patience.Delete(f);
+                if (File.Exists(f)) Installer.Unlock(f);
+                if (File.Exists(f + Installer.SettingsBackup)) Patience.Move(f + Installer.SettingsBackup, f, true);
+                else Patience.Delete(f);
             }
             foreach (var e in job.Edits) e.Write();
-            foreach (var (path, content) in job.Settings)
+            foreach (var (path, content, isForeign) in job.Settings)
             {
+                if (isForeign && File.Exists(path) && !File.Exists(path + Installer.SettingsBackup) && !File.ReadAllBytes(path).AsSpan().SequenceEqual(content))
+                    Patience.Try(() => File.Copy(path, path + Installer.SettingsBackup));
                 var isLocked = new FileInfo(path) is { Exists: true, IsReadOnly: true };
                 if (isLocked) Installer.Unlock(path);
                 if (content.Length == 0) Patience.Delete(path);
@@ -152,7 +182,7 @@ public static class Elevation
             if (job.Install is { } i) Installer.ApplySteps(i);
             // (these take themselves back, as they are too large to be kept in memory for it)
             IntroVideos.Move(job.Videos);
-        });
+        }, job.Install is { } request ? Installer.DatedOnly(request) : null);
     });
 
     /// <summary>Says what the user can do about a file that cannot be written.</summary>

@@ -12,6 +12,13 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
@@ -135,6 +142,9 @@
                                         <TextBlock Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" l:Speech.SayOn="{Binding FailedText}" />
                                         <Button Command="{Binding Undo}" Content="{l:T 'Undo the last change'}" Margin="0,8,0,0" Visibility="{Binding CanUndo, Converter={StaticResource Visible}}" />
                                     </StackPanel>
+                                </ContentControl>
+                                <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding State.IsUnreadable, Converter={StaticResource Visible}}">
+                                    <TextBlock TextWrapping="Wrap" Text="{l:T 'WiReWrap’s notes on this game cannot be read at the moment, so what is set up here may not be shown. Is another program using the folder?'}" />
                                 </ContentControl>
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding HasLost, Converter={StaticResource Visible}}">
                                     <StackPanel>

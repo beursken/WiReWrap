@@ -45,7 +45,7 @@ public sealed class GamesViewModel : ObservableObject
         RemoveFolder = new Command(p => RemoveFolderAsync((string)p!).Go(), () => Job.IsIdle);
         // (what comes of a start shows by itself; later on, the disk is left to the game until the user is back)
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        timer.Tick += (_, _) => { if (Selected is { IsJustStarted: true }) LookAgain(); };
+        timer.Tick += (_, _) => { if (Selected is { IsJustStarted: true }) LookAgain(isRepeat: true); };
         timer.Start();
     }
 
@@ -55,10 +55,10 @@ public sealed class GamesViewModel : ObservableObject
         if (Selected is { Job.IsIdle: true } g && !_main.IsWriting) g.RefreshAsync().Go();
     }
 
-    internal async void LookAgain()
+    internal async void LookAgain(bool isRepeat = false)
     {
         if (_main.ShownPage != Page.Games || Selected is not { IsLooking: false } g || System.Windows.Application.Current.MainWindow is { WindowState: System.Windows.WindowState.Minimized }) return;
-        try { await g.LookAsync(); }
+        try { await g.LookAsync(isRepeat); }
         // (nobody has asked for it, and there will be other occasions)
         catch (Exception e) { ErrorLog.Note(e, "Looking at " + g.Title); }
     }
@@ -87,16 +87,20 @@ public sealed class GamesViewModel : ObservableObject
     public GamePart Part { get => _part; set => Set(ref _part, value); }
 
     private GameViewModel? _selected;
+    private bool _isSorting;
     public GameViewModel? Selected
     {
         get => _selected;
         set
         {
-            if (value != _selected) Leaving?.Invoke();
+            if (value == _selected) return;
+            // (the list lets go of the game for a moment while it is sorted anew)
+            if (!_isSorting) Leaving?.Invoke();
             if (value is not null) _hidden = null;
-            Set(ref _selected, value);
+            _selected = value;
+            Raise();
             Raise(nameof(HasSelection));
-            value?.LookAsync().Go();
+            if (!_isSorting) value?.LookAsync().Go();
         }
     }
     /// <summary>Before another game is shown: what is still being written belongs to the one shown now.</summary>
@@ -142,6 +146,9 @@ public sealed class GamesViewModel : ObservableObject
                 return null;
             }
         }
+        // (four at once: each reads whole programs into memory, and the disk is the limit)
+        const int AtOnce = 4;
+        var chosenBefore = Selected?.Exe;
         var found = await Task.Run(() =>
         {
             var list = _scanner.Value.Scan(extra, progress, stop).ToList();
@@ -150,9 +157,10 @@ public sealed class GamesViewModel : ObservableObject
                 // (what is set up for that program has to stay in view)
                 else if (!chosen.TryAdd(same.Folder, exe) && !exe.Equals(chosen[same.Folder], StringComparison.OrdinalIgnoreCase) && HasOwn(exe, own)) list.Add(_scanner.Value.FromExe(exe, titles.GetValueOrDefault(exe)));
             list.AddRange(LeftBeside(list, chosen));
-            return list.AsParallel().AsOrdered().WithCancellation(stop)
+            return list.AsParallel().AsOrdered().WithDegreeOfParallelism(AtOnce).WithCancellation(stop)
                 .Select(g => known.FirstOrDefault(k => k.IsFor(g)) ?? Make(g)).OfType<GameViewModel>().ToList();
-        }, stop);
+        // (a drive that does not answer cannot be interrupted, but nobody has to wait for it)
+        }, stop).WaitAsync(stop);
         Job.CanCancel = false;
         // (meanwhile a game may have been taken off the list, or added to it)
         bool IsNew(GameViewModel g) => g.IsManual && IsManual(g.Exe) && !manual.Contains(g.Exe, StringComparer.OrdinalIgnoreCase);
@@ -160,8 +168,14 @@ public sealed class GamesViewModel : ObservableObject
         foreach (var g in Games.Where(g => !found.Contains(g) && g.Job.IsIdle && !IsNew(g)).ToList()) Games.Remove(g);
         var kept = Games.ToList();
         foreach (var g in found.Where(g => !kept.Any(k => k.Exe.Equals(g.Exe, StringComparison.OrdinalIgnoreCase)))) Games.Add(g);
-        await Task.WhenAll(kept.Where(g => g.Job.IsIdle).Select(g => g.RefreshAsync()));
-        if (Selected is null || !Games.Contains(Selected)) Selected = View.Cast<GameViewModel>().FirstOrDefault();
+        using (var turns = new SemaphoreSlim(AtOnce))
+            await Task.WhenAll(kept.Where(g => g.Job.IsIdle).Select(async g =>
+            {
+                await turns.WaitAsync();
+                try { await g.RefreshAsync(); }
+                finally { turns.Release(); }
+            }));
+        if (Selected is null || !Games.Contains(Selected)) Selected = View.Cast<GameViewModel>().FirstOrDefault(g => g.Exe.Equals(chosenBefore, StringComparison.OrdinalIgnoreCase)) ?? View.Cast<GameViewModel>().FirstOrDefault();
         Update();
         if (!failed.IsEmpty) _main.Tell(Texts.T("These games could not be examined:") + "\n" + string.Join("\n", failed), true);
     }, canCancel: true);
@@ -229,8 +243,13 @@ public sealed class GamesViewModel : ObservableObject
     {
         var selected = Selected;
         foreach (var g in Games) g.RefreshLabel();
-        View.Refresh();
-        Selected = selected;
+        _isSorting = true;
+        try
+        {
+            View.Refresh();
+            Selected = selected;
+        }
+        finally { _isSorting = false; }
         IsEmpty = Games.Count == 0;
         Raise(nameof(HasNoMatch));
         Raise(nameof(Summary));
@@ -365,6 +384,28 @@ public sealed class GamesViewModel : ObservableObject
     /// <summary>Several games one after the other: one that fails does not stop the rest.</summary>
     /// <param name="delete">Also deletes the settings files WiReWrap has made for them.</param>
     public async Task ApplyManyAsync(IReadOnlyList<(GameViewModel Game, Engines Engines)> games, Job job, Func<int, string> done, bool delete = false)
+    {
+        var end = new TaskCompletionSource();
+        _many.Add((job, end.Task));
+        try { await GoThroughAsync(games, job, done, delete); }
+        finally
+        {
+            _many.RemoveAll(m => m.End == end.Task);
+            end.SetResult();
+        }
+    }
+
+    private readonly List<(Job Job, Task End)> _many = [];
+    /// <summary>Whether several games are being changed one after the other.</summary>
+    public bool IsChangingMany => _many.Count > 0;
+    /// <summary>The game that is being changed is finished, the others stay as they are.</summary>
+    public Task StopManyAsync()
+    {
+        foreach (var (job, _) in _many) job.Cancel();
+        return Task.WhenAll(_many.Select(m => m.End));
+    }
+
+    private async Task GoThroughAsync(IReadOnlyList<(GameViewModel Game, Engines Engines)> games, Job job, Func<int, string> done, bool delete)
     {
         var failed = new List<string>();
         var ok = 0;

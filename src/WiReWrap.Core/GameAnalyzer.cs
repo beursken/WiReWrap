@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -219,17 +221,47 @@ public static partial class GameAnalyzer
         return b;
     }
 
+    /// <summary>The same, many at once: hundreds of megabytes go through here.</summary>
+    private static void Lower(Span<byte> b)
+    {
+        Vector<byte> first = new((byte)'A'), letters = new('Z' - 'A'), bit = new(0x20);
+        var i = 0;
+        for (; i <= b.Length - Vector<byte>.Count; i += Vector<byte>.Count)
+        {
+            var v = new Vector<byte>(b[i..]);
+            (v | Vector.LessThanOrEqual(v - first, letters) & bit).CopyTo(b[i..]);
+        }
+        for (; i < b.Length; i++)
+            if (b[i] - (uint)'A' <= 'Z' - 'A') b[i] |= 0x20;
+    }
+
+    /// <summary>What is read at a time, and what of it is looked at again with the next part: no mark is as long.</summary>
+    private const int Part = 1 << 20, Overlap = 256;
+
     /// <summary>The interfaces a file asks for, or names because it loads them while running or is packed.</summary>
     private static HashSet<string> Look(string file, PeFile pe)
     {
         var seen = new HashSet<string>(Marks.Where(pe.Imports.Contains));
         if (pe.Imports.Contains("openal32.dll")) seen.Add(Al);
-        if (FileMarks.ReadAll(file) is not { } b) return seen;
-        Lower(b);
-        foreach (var (_, mark, bytes) in EaxMarks)
-            if (b.AsSpan().IndexOf(bytes) >= 0) seen.Add(mark);
-        foreach (var (mark, ansi, wide) in MarkBytes)
-            if (!seen.Contains(mark) && (b.AsSpan().IndexOf(ansi) >= 0 || b.AsSpan().IndexOf(wide) >= 0)) seen.Add(mark);
+        var buffer = ArrayPool<byte>.Shared.Rent(Part + Overlap);
+        try
+        {
+            using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+            if (s.Length <= FileMarks.MaxSize)
+                for (int kept = 0, n; (n = s.ReadAtLeast(buffer.AsSpan(kept, Part), Part, false)) > 0;)
+                {
+                    var b = buffer.AsSpan(0, kept + n);
+                    Lower(b[kept..]);
+                    foreach (var (_, mark, bytes) in EaxMarks)
+                        if (!seen.Contains(mark) && b.IndexOf(bytes) >= 0) seen.Add(mark);
+                    foreach (var (mark, ansi, wide) in MarkBytes)
+                        if (!seen.Contains(mark) && (b.IndexOf(ansi) >= 0 || b.IndexOf(wide) >= 0)) seen.Add(mark);
+                    kept = Math.Min(Overlap, b.Length);
+                    b[^kept..].CopyTo(buffer);
+                }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        finally { ArrayPool<byte>.Shared.Return(buffer); }
         if (seen.Contains("directsoundcreate")) seen.Add(Ds);
         return seen;
     }

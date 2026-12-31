@@ -92,6 +92,12 @@ public sealed class Ui : IDisposable
         }).Task.Unwrap().WaitAsync(TimeSpan.FromMinutes(1));
     }
 
+    /// <summary>Until nobody at this computer holds Shift, Ctrl or Alt: a key means something else with it.</summary>
+    public static async Task KeysFreeAsync()
+    {
+        while (System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.None) await Task.Delay(20);
+    }
+
     /// <summary>Until everything asked for is laid out and shown.</summary>
     public static async Task ShownAsync() => await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
 

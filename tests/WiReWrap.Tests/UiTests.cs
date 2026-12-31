@@ -355,6 +355,7 @@ public class UiTests(Ui ui)
         var box = Ui.All<TextBox>(window).Single(b => b.Name == "FilterBox");
         box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
         Assert.Equal("", main.Games.Filter);
+        await Ui.KeysFreeAsync();
         box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, Key.F5) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
         Assert.True(main.Games.Job.IsRunning);
         main.Games.Job.Cancel();
@@ -624,6 +625,7 @@ public class UiTests(Ui ui)
         var box = Ui.All<NumberBox>(window).First(b => b.DataContext == buffers);
         void Press(Key key) => box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
         Assert.Equal("4", box.Text);
+        await Ui.KeysFreeAsync();
         Press(Key.Up);
         Assert.Equal(("5", "5"), (box.Text, buffers.Value));
         // (back at the default, nothing has to be saved)
@@ -638,6 +640,78 @@ public class UiTests(Ui ui)
         var plus = Ui.All<RepeatButton>(window).First(b => b.DataContext == buffers && AutomationProperties.GetName(b) == "Increase");
         plus.Command.Execute(plus.CommandParameter);
         Assert.Equal("3", box.Text);
+    });
+
+    [Fact]
+    public Task AnEmptiedFieldStaysEmptyUntilItIsLeft() => ui.RunAsync(async (main, window, t) =>
+    {
+        await main.Alsoft.Loading;
+        var rate = main.Alsoft.Options.First(o => o.Option.Key == "frequency");
+        var usual = rate.Text;
+        Assert.NotEqual("", usual);
+        rate.Text = "";
+        Assert.Equal(("", false), (rate.Text, rate.IsSet));
+        rate.Text = "4";
+        Assert.Equal("4", rate.Text);
+        rate.Text = "";
+        rate.EndTyping();
+        Assert.Equal((usual, false), (rate.Text, main.Alsoft.IsDirty));
+    });
+
+    [Fact]
+    public Task ADecoderOfThePackageOutlivesItsNextVersion() => ui.RunAsync((main, window, t) =>
+    {
+        var file = Path.Combine(main.Paths.ComponentsDir, "OpenAL Soft", "1.0", "presets", "square.ambdec");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "x");
+        var kept = main.Alsoft.Lasting(file)!;
+        Assert.False(GameScanner.IsIn(kept, main.Paths.ComponentsDir));
+        Assert.Equal("x", File.ReadAllText(kept));
+        Assert.Equal(t["own.ambdec"], main.Alsoft.Lasting(t["own.ambdec"]));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ClosingWhileSeveralGamesAreChangedAsksAndFinishesTheOneInProgress() => ui.RunAsync(async (main, window, t) =>
+    {
+        var dll = new WrapperFile("dinput.dll", SourceFile.Of(t.Pe("dinput.dll")), Engines.DInputTo8, "1");
+        foreach (var n in new[] { "One", "Two" })
+        {
+            var exe = t.Pe($@"{n}\{n}.exe");
+            Installer.Apply(new InstallRequest(exe, null, null, null) { Wrappers = [dll] });
+            await main.Games.AddAsync(exe);
+        }
+        using var gate = new ManualResetEventSlim();
+        var held = main.WriteAsync(gate.Wait);
+        var many = main.Games.ApplyManyAsync([.. main.Games.Games.Select(g => (g, Engines.None))], main.Games.Job, _ => "all done");
+        var (asked, isClosed) = (0, false);
+        window.Closed += (_, _) => isClosed = true;
+        main.Ask = _ => asked++ > 0;
+        window.Close();
+        for (var i = 0; i < 100 && asked == 0; i++) await Task.Delay(20);
+        Assert.Equal((1, false, true), (asked, isClosed, main.Games.IsChangingMany));
+        window.Close();
+        for (var i = 0; i < 100 && asked == 1; i++) await Task.Delay(20);
+        gate.Set();
+        await Task.WhenAll(held, many);
+        for (var i = 0; i < 100 && !isClosed; i++) await Task.Delay(20);
+        Assert.True(isClosed);
+        Assert.Equal((false, true), (File.Exists(t[@"One\dinput.dll"]), File.Exists(t[@"Two\dinput.dll"])));
+    });
+
+    [Fact]
+    public Task LogsThatGrowKeepTheirLines() => ui.RunAsync(async (main, window, t) =>
+    {
+        var (game, _) = await AddGameAsync(main, t);
+        File.WriteAllText(t[@"Game\own.log"], "one");
+        await game.LookAsync();
+        var line = Assert.Single(game.Logs);
+        game.ShowLog.Execute(line);
+        for (var i = 0; i < 100 && game.LogText != "one"; i++) await Task.Delay(20);
+        File.WriteAllText(t[@"Game\own.log"], "one\ntwo");
+        await game.LookAsync(isRepeat: true);
+        Assert.Same(line, Assert.Single(game.Logs));
+        Assert.Equal((7L, "one\ntwo"), (line.Log.Size, game.LogText));
     });
 
     [Fact]
@@ -829,8 +903,11 @@ public class UiTests(Ui ui)
         await game.LookAsync();
         Assert.Equal((3, true, true, true), (game.Intros.Rows.Count, game.Intros.CanSkipKnown, game.Intros.HasGuesses, game.HasLinks));
         async Task Until(Func<bool> done) { for (var i = 0; i < 200 && !(done() && game.Job.IsIdle); i++) await Task.Delay(20); Assert.True(done()); }
+        var row = game.Intros.Rows[0];
         game.Intros.SkipKnown.Execute(null);
         await Until(() => game.Intros.Rows.Count(r => r.IsSkipped) == 2);
+        // (made anew, it would lose the keyboard focus)
+        Assert.Same(row, game.Intros.Rows[0]);
         Assert.Equal(["LECIntro.avi.WiReWrap-skipped", "logo.bik", "NVIDIAIntro.avi.WiReWrap-skipped"], t.Names(@"Republic\GameData\Movies"));
         Assert.Equal((true, false, false, 2), (game.IsInstalled, game.CanShare, game.Intros.CanSkipKnown, main.Settings.SkippedVideos.Count));
         game.Intros.Rows[0].IsSkipped = false;

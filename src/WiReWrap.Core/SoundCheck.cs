@@ -25,8 +25,9 @@ public static partial class SoundLog
     {
         var own = RealOptions.OwnValue(LogFile, exe);
         if ((own ?? RealOptions.ValueFor(LogFile, paths, exe)) is not { Length: > 0 } f || Path.GetExtension(f).ToLowerInvariant() is not (".log" or ".txt")) return null;
-        var file = Path.GetFullPath(f, Path.GetDirectoryName(exe)!);
-        return own is not null || RunOf(file, exe) is not null ? file : null;
+        // (a file on another computer would send the name of the user there, and what is no log of reAL is not shown as one)
+        if (f.Contains('\0') || Path.GetFullPath(f, Path.GetDirectoryName(exe)!) is var file && file.StartsWith(@"\\", StringComparison.Ordinal)) return null;
+        return own is not null ? IsRealLog(file) ? file : null : RunOf(file, exe) is not null ? file : null;
     }
 
     /// <summary>reAL's log beside the game, and where Windows redirects an old program that may not write there.</summary>
@@ -104,6 +105,12 @@ public static partial class SoundLog
             var b = new byte[Math.Min(s.Length - s.Position, Most)];
             return b[..s.ReadAtLeast(b, b.Length, false)];
         }
+    }
+
+    private static bool IsRealLog(string file)
+    {
+        try { return File.Exists(file) && Runs().IsMatch(Encoding.Latin1.GetString(MainPart(file))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>What reDM has written in the last run, if that was this game: there is one log for all of them.</summary>
