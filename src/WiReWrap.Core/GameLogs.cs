@@ -29,6 +29,7 @@ public static partial class GameLogs
         Add(ComponentKind.DxWnd, Files(dir, "dxwnd*.log").Where(f => DxWndLog().IsMatch(Path.GetFileName(f))));
         logs.Add((ComponentKind.DxWrapper, Path.Combine(dir, $"dxwrapper-{Path.GetFileNameWithoutExtension(exe)}.log")));
         Add(ComponentKind.Dxvk, new[] { "d3d9", "d3d8" }.Select(n => Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(exe)}_{n}.log")));
+        Add(ComponentKind.SpecialK, new[] { "dxgi.log", "SpecialK.log" }.Select(n => Path.Combine(dir, "logs", n)));
         // (dinputto8 writes under its own DLL's name)
         logs.Add((ComponentKind.DInputTo8, Path.Combine(dir, "dinput.log")));
         // (some uninstallers read what the setup has written down)

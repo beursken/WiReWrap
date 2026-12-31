@@ -22,6 +22,12 @@ public sealed class ProfilesViewModel : ObservableObject
     public string Overridden { get; private set; } = "";
     public bool HasOverridden => Overridden.Length > 0;
 
+    internal Computer? Pc => _main.Computer.Info;
+    internal void RefreshComputer()
+    {
+        foreach (var p in Profiles) p.Refresh();
+    }
+
     internal bool IsCurrent(Profile p) => _current == p;
 
     internal async Task ChooseAsync(Profile p)
@@ -61,5 +67,9 @@ public sealed class ProfileViewModel(ProfilesViewModel owner, Profile profile) :
     public override string ToString() => Title;
     public string Help => Texts.T(profile.Help);
     public bool IsSelected { get => owner.IsCurrent(profile); set { if (value && !IsSelected) owner.ChooseAsync(profile).Go(); } }
+    public bool IsPossible => IsSelected || Limit is null;
+    public string? Limit => Suitability.Of(profile, owner.Pc);
+    public bool HasLimit => Limit is not null;
+    public string SpokenHelp => Limit is { } l ? $"{Help} {l}" : Help;
     public void Refresh() => Raise("");
 }

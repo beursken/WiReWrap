@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
 
-public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk }
+public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK }
 
 public enum ExtraKind { D3drm, GlideSplash }
 
@@ -72,6 +72,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         ComponentKind.DxWrapper => new("dxwrapper", "elishacloud/dxwrapper", "dxwrapper", a => a.Equals("dxwrapper.zip", StringComparison.OrdinalIgnoreCase), ["dxwrapper.dll", "dxwrapper.ini", @"Stub\ddraw.dll", @"Stub\d3d8.dll", @"Stub\d3d9.dll", "License.txt"]),
         // (not "dxvk-native", which is for Linux; of the DLLs only those for Direct3D 8 and 9)
         ComponentKind.Dxvk => new("DXVK", "doitsujin/dxvk", "dxvk", a => DxvkTar().IsMatch(a), [@"x32\d3d9.dll", @"x32\d3d8.dll", @"x64\d3d9.dll"]),
+        ComponentKind.SpecialK => new("Special K", "SpecialKO/SpecialK", "SpecialK", a => a.Equals("SpecialK.7z", StringComparison.OrdinalIgnoreCase), ["SpecialK32.dll", "SpecialK64.dll"]),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -197,7 +198,9 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         return $"{m.Groups[1].Value}.{m.Groups[2].Value}.{m.Groups[3].Value}{m.Groups[4].Value.Replace("_fx", ".")}";
     }
 
-    internal static Release Pick(ComponentKind kind, GhRelease gh) => Pick(Repository(kind), Of(kind).IsAsset, gh);
+    internal static Release Pick(ComponentKind kind, GhRelease gh) => Pick(Repository(kind), Of(kind).IsAsset,
+        // (its versions are called SK_26_10_10 there, and 26.10.10 in the files)
+        kind == ComponentKind.SpecialK && gh.Tag.StartsWith("SK_", StringComparison.Ordinal) ? gh with { Tag = gh.Tag[3..].Replace('_', '.') } : gh);
 
     private static Release Pick(string repository, Func<string, bool> isAsset, GhRelease gh)
     {
@@ -250,23 +253,28 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     }
 
     /// <summary>
-    /// DxWnd comes as RAR, which .NET cannot read but Windows' own tar can. Only the named files are taken out.
+    /// DxWnd comes as RAR and Special K as 7z, which .NET cannot read but Windows' own tar can. Only the named files are taken out.
     /// </summary>
-    private static void UnpackRar(ComponentKind kind, MemoryStream data, string temp)
+    private static void UnpackWithTar(ComponentKind kind, MemoryStream data, string temp)
     {
-        const string Name = "package.rar";
-        var rar = Path.Combine(temp, Name);
-        Guard(Name, () => File.WriteAllBytes(rar, data.ToArray()));
+        const string Name = "package.bin";
+        var package = Path.Combine(temp, Name);
+        Guard(Name, () => File.WriteAllBytes(package, data.ToArray()));
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "tar.exe")) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = temp };
         // (from within the folder: tar does not understand every letter in a path)
         foreach (var a in (string[])["-x", "-f", Name, "--", .. Of(kind).Needed.Select(f => f.Replace('\\', '/'))]) start.ArgumentList.Add(a);
         try
         {
             using var p = Process.Start(start)!;
-            if (!p.WaitForExit(TimeSpan.FromMinutes(2))) p.Kill();
+            if (!p.WaitForExit(TimeSpan.FromMinutes(2)))
+            {
+                p.Kill();
+                // (until then it keeps the package open)
+                p.WaitForExit();
+            }
         }
-        catch (System.ComponentModel.Win32Exception e) { throw new UserException(Texts.T("Windows cannot unpack RAR files here (tar.exe is missing)."), e); }
-        File.Delete(rar);
+        catch (System.ComponentModel.Win32Exception e) { throw new UserException(Texts.T("Windows cannot unpack this package (tar.exe is missing)."), e); }
+        File.Delete(package);
         // (tar says little about why; a file that a virus scanner took away is missing just the same)
         if (Of(kind).Needed.Any(f => !File.Exists(Path.Combine(temp, f))))
             throw new UserException(Texts.F("{0} could not be unpacked completely. Either antivirus software has blocked a file, or this version of Windows cannot read the archive.", NameOf(kind)));
@@ -274,7 +282,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
 
     private static void Unpack(ComponentKind kind, Release release, MemoryStream data, string temp)
     {
-        if (kind == ComponentKind.DxWnd) UnpackRar(kind, data, temp);
+        if (kind is ComponentKind.DxWnd or ComponentKind.SpecialK) UnpackWithTar(kind, data, temp);
         else if (IsTar(release.AssetName))
         {
             foreach (var (name, content) in ReadTar(release.AssetName, data, n => Wanted(kind, n) is not null))
@@ -443,7 +451,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
             return parts is ["MS", "x86" or "x64", _] or ["3Dfx", "x86", _] or ["dgVoodoo.conf"] ? Path.Combine(parts) : null;
         if (kind == ComponentKind.DxWrapper)
             return parts is ["Stub", "ddraw.dll" or "d3d8.dll" or "d3d9.dll"] or ["dxwrapper.dll" or "dxwrapper.ini" or "License.txt"] ? Path.Combine(parts) : null;
-        if (kind is ComponentKind.DxWnd or ComponentKind.DInputTo8)
+        if (kind is ComponentKind.DxWnd or ComponentKind.DInputTo8 or ComponentKind.SpecialK)
             return Of(kind).Needed.FirstOrDefault(n => n.Equals(string.Join('\\', parts), StringComparison.OrdinalIgnoreCase));
         if (parts.Length < 2) return null;
         var rel = string.Join('/', parts.Skip(1));

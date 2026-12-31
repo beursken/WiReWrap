@@ -17,7 +17,7 @@ public sealed partial class GameScanner(GameDatabase database)
     {
         var sources = new Func<IEnumerable<Candidate>>[]
         {
-            Steam, Gog, Epic, Ubisoft, Uninstall, VendorKeys, UsualFolders, () => extraFolders.SelectMany(f => Folders(f, 3, OwnFolder)),
+            Steam, Gog, Epic, Ubisoft, Xbox, Itch, Uninstall, VendorKeys, UsualFolders, () => extraFolders.SelectMany(f => Folders(f, 3, OwnFolder)),
         };
         // (the sources are the first half of the way, the folders they name the second)
         int read = 0, looked = 0;
@@ -60,6 +60,8 @@ public sealed partial class GameScanner(GameDatabase database)
 
     internal FoundGame? Resolve(Candidate c)
     {
+        // (a store may name a folder without its drive)
+        if (!Path.IsPathFullyQualified(c.Folder)) return null;
         var info = Info(c);
         if (info is null || !Directory.Exists(c.Folder) || IsShared(c.Folder)) return null;
         var exes = GameAnalyzer.FindExecutables(c.Folder, info.Name, c.Exe);
@@ -116,8 +118,8 @@ public sealed partial class GameScanner(GameDatabase database)
                    ?? ReadString(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath");
         if (root is null) yield break;
         var libs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Clean(root) };
-        var vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
-        if (File.Exists(vdf))
+        // (the client keeps the list in two places, and one may be missing)
+        foreach (var vdf in new[] { "steamapps", "config" }.Select(d => Path.Combine(root, d, "libraryfolders.vdf")).Where(File.Exists))
             foreach (Match m in VdfPath().Matches(Read(vdf))) libs.Add(Clean(m.Groups[1].Value.Replace(@"\\", @"\")));
         foreach (var apps in libs.Select(l => Path.Combine(l, "steamapps")).Where(Directory.Exists)) yield return apps;
     }
@@ -174,6 +176,14 @@ public sealed partial class GameScanner(GameDatabase database)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Looking whether a game needs Steam"); return null; }
     }
 
+    /// <summary>The same for a program that only its store can start, whichever it is.</summary>
+    public static (string Store, string Address)? StoreStart(string exe)
+    {
+        if (SteamStart(exe) is { } steam) return ("Steam", steam);
+        try { return XboxGames.StartOf(exe) is { } xbox ? ("Xbox", xbox) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Looking whether a game needs Xbox"); return null; }
+    }
+
     private static IEnumerable<Candidate> Gog()
     {
         using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\GOG.com\Games");
@@ -214,6 +224,12 @@ public sealed partial class GameScanner(GameDatabase database)
         }
     }
 
+    private static IEnumerable<Candidate> Xbox() => XboxGames.Find(DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.RootDirectory.FullName));
+
+    /// <summary>The app and its preview, each with a database of its own.</summary>
+    private static IEnumerable<Candidate> Itch() =>
+        new[] { "itch", "kitch" }.SelectMany(app => ItchLibrary.Read(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), app, "db", "butler.db")));
+
     private static IEnumerable<Candidate> Uninstall()
     {
         const string key = @"Microsoft\Windows\CurrentVersion\Uninstall";
@@ -231,7 +247,9 @@ public sealed partial class GameScanner(GameDatabase database)
                 var icon = (p.GetValue("DisplayIcon") as string)?.Split(',')[0].Trim('"', ' ');
                 if (string.IsNullOrEmpty(dir) && icon is not null) dir = Path.GetDirectoryName(icon);
                 // (the icon is mostly the game's own: that tells it from an older program left beside it)
-                if (!string.IsNullOrEmpty(dir)) yield return new Candidate(name, dir, InstalledPrograms, icon);
+                if (!string.IsNullOrEmpty(dir)) yield return new Candidate(name, dir,
+                    // (the store by Electronic Arts leaves nothing else that could be read)
+                    p.GetValue("UninstallString") is string u && u.Contains(@"\EAInstaller\", StringComparison.OrdinalIgnoreCase) ? "EA app" : InstalledPrograms, icon);
             }
         }
     }

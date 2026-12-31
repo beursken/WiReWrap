@@ -16,10 +16,11 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="16,12">
-                                <RadioButton GroupName="Profile" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Help}">
+                                <RadioButton GroupName="Profile" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" IsEnabled="{Binding IsPossible}">
                                     <StackPanel Margin="4,0,0,0">
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                                         <TextBlock Style="{StaticResource SubtleProse}" Text="{Binding Help}" />
+                                        <TextBlock Style="{StaticResource SubtleProse}" Text="{Binding Limit}" Visibility="{Binding HasLimit, Converter={StaticResource Visible}}" />
                                     </StackPanel>
                                 </RadioButton>
                             </Border>

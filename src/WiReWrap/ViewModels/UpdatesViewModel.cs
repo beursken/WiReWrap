@@ -30,7 +30,7 @@ public sealed class UpdatesViewModel : ObservableObject
         UpdateGames = new Command(() => UpdateGamesAsync().Go(), () => GamesJob.IsIdle && Outdated.Any());
         TakePackages = new Command(() =>
         {
-            var d = new OpenFileDialog { Title = Texts.T("Choose packages of the wrappers"), Filter = Texts.T("Packages") + "|*.zip;*.rar;*.tar.gz;dinput.dll", Multiselect = true };
+            var d = new OpenFileDialog { Title = Texts.T("Choose packages of the wrappers"), Filter = Texts.T("Packages") + "|*.zip;*.rar;*.7z;*.tar.gz;dinput.dll", Multiselect = true };
             if (d.ShowDialog() == true) TakeAsync(d.FileNames).Go();
         }, () => Job.IsIdle);
         TakeFolder = new Command(() =>

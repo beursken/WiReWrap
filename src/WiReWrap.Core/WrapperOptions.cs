@@ -13,6 +13,10 @@ public static class DgVoodooOptions
 
     public static Option FrameLimit { get; } = new("GeneralExt", "FPSLimit", Picture, "Limit frames per second", "0 means no limit. Helps games that run too fast.", OptionType.Number, "0") { Min = 0, Max = 1000 };
 
+    /// <summary>How the finished picture reaches the screen. Special K needs a certain way, or the two work against each other.</summary>
+    internal static Option Presentation { get; } = new("GeneralExt", "PresentationModel", "", "", "", OptionType.Text, "auto");
+    internal const string ForSpecialK = "flip_discard";
+
     public static Option Splash { get; } = Flag("Glide", "3DfxSplashScreen", Glide, "3dfx start screen", "Needs the 3dfx files, which can be ticked on the page of the game.", false);
 
     public static IReadOnlyList<Option> All { get; } =
@@ -239,5 +243,32 @@ public static class DxvkOptions
         Num(S, "d3d9.maxFrameLatency", Compat, "Images prepared in advance", "Fewer may make mouse and keyboard respond faster. 0 leaves it to the game.", "0", 0, 16) with { Advanced = true },
 
         Pick(S, "dxvk.hud", Show, "Show in the picture", "Shows in the game whether DXVK is at work.", "", ("", "Nothing"), ("fps", "Frame rate"), ("devinfo,fps,api,version", "Graphics card, versions and frame rate")),
+    ];
+}
+
+/// <summary>The settings of Special K that players need, for its dxgi.ini. It has many more, in a window of its own inside the game.</summary>
+public static class SpecialKOptions
+{
+    private const string Picture = "Picture", Window = "Screen and window", Input = "Mouse and keyboard";
+
+    public static Option FrameLimit { get; } = new("Render.FrameRate", "TargetFPS", Picture, "Highest frame rate", "For games that run too fast on new computers. 0 means no limit.", OptionType.Number, "0") { Max = 1000 };
+    public static Option Hdr { get; } = Flag("SpecialK.HDR", "Use16BitSwapChain", Picture, "HDR for games without it", "Needs a screen with HDR that is turned on in Windows. Brightness and colours are set in the game: Ctrl+Shift+Backspace opens the window of Special K.", false);
+
+    public static IReadOnlyList<Option> All { get; } =
+    [
+        FrameLimit,
+        new("Render.FrameRate", "BackgroundFPS", Picture, "Highest frame rate in the background", "While another program is in front. 0 means the same as above.", OptionType.Number, "0") { Max = 1000 },
+        Pick("Render.FrameRate", "PresentationInterval", Picture, "Vertical sync", "Against torn images.", "-1", ("-1", "As the game asks"), ("0", "Off"), ("1", "On")),
+        Hdr,
+
+        Flag("Window.System", "Borderless", Window, "Window without a frame", "Makes switching to other programs easier. The game itself has to run in a window.", false),
+        Flag("Window.System", "Fullscreen", Window, "Enlarge the window to the whole screen", "Only together with “Window without a frame”.", false),
+        Flag("Window.System", "Center", Window, "Centre the window", "", false),
+        Flag("Window.System", "RenderInBackground", Window, "Keep running in the background", "The game does not notice that another program is in front.", false),
+        Flag("Window.System", "MuteInBackground", Window, "Silent in the background", "", false),
+
+        Flag("Window.System", "ConfineCursor", Input, "Keep the mouse in the window", "", false),
+        Flag("Window.System", "FixMouseCoords", Input, "Correct the mouse in an enlarged window", "If the pointer does not hit what it points at.", false, true),
+        Flag("Window.System", "FixStuckAltTabKeys", Input, "Release keys after switching to another program", "If the game takes a key for pressed that no longer is.", true, true),
     ];
 }

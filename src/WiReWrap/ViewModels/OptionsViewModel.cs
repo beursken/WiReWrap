@@ -32,6 +32,7 @@ public sealed class OptionsViewModel : ObservableObject
         ComponentKind.DxWnd => Texts.T("Runs old fullscreen games in a window and works around quirks. DxWnd has far more settings than these: they stand in the file, which its own program can also write."),
         ComponentKind.DxWrapper => Texts.T("For old games with DirectDraw or Direct3D up to 9, if dgVoodoo 2 does not help. With DDrawCompat, only the settings under “Compatibility” and “Log” take effect."),
         ComponentKind.Dxvk => Texts.T("For games with Direct3D 8 or 9 on graphics cards with Vulkan 1.4, if nothing else helps."),
+        ComponentKind.SpecialK => Texts.T("For games with Direct3D 10 to 12, and for older ones together with dgVoodoo 2. Special K has far more settings than these: press Ctrl+Shift+Backspace in the game to open its own window."),
         ComponentKind.Real => Texts.T("For games with DirectSound3D: EAX 1 to 4, HRTF, surround and DirectMusic."),
         _ => Texts.T("For games with OpenAL: EAX 1 to 5 and HRTF. DSOAL uses these settings too. The values for all games also apply to other programs that use OpenAL Soft."),
     };
@@ -150,6 +151,7 @@ public sealed class OptionsViewModel : ObservableObject
         ComponentKind.DxWnd => g.HasDxWnd,
         ComponentKind.DxWrapper => g.HasDxWrapper,
         ComponentKind.Dxvk => g.HasDxvk,
+        ComponentKind.SpecialK => g.HasSpecialK,
         _ => g.HasXidi,
     };
 
@@ -221,6 +223,12 @@ public sealed class OptionsViewModel : ObservableObject
     {
         await Task.Delay(TimeSpan.FromSeconds(2));
         if (id == _load) Load(keepEdits);
+    }
+
+    internal Computer? Pc => _main.Computer.Info;
+    internal void RefreshComputer()
+    {
+        foreach (var o in Options) o.RefreshComputer();
     }
 
     internal void Changed()
@@ -380,6 +388,7 @@ public sealed class OptionGroup(string name, IReadOnlyList<OptionViewModel> all)
 public sealed class OptionViewModel(OptionsViewModel owner, Option option) : ObservableObject
 {
     private string? _saved, _inherited;
+    private Computer? Pc => owner.Pc;
 
     public Option Option => option;
     public string Group { get; } = Texts.T(option.Group);
@@ -391,8 +400,31 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     public bool IsFlag => option.Type == OptionType.Bool;
     public bool HasTitleAbove => !IsFlag;
     public bool HasHelp => option.Help.Length > 0;
-    public IReadOnlyList<Choice> Choices { get; } = [.. option.Choices.Select(c => c with { Label = Texts.T(c.Label) })];
+    private readonly IReadOnlyList<Choice> _choices = [.. option.Choices.Select(c => c with { Label = Texts.T(c.Label) })];
+    /// <summary>What this computer can do, and what is set all the same.</summary>
+    public IReadOnlyList<Choice> Choices { get; private set; } = [];
     public IEnumerable<string> Labels => Choices.Select(c => c.Label);
+
+    /// <summary>What on this computer speaks against the setting.</summary>
+    private string? Obstacle => Suitability.Of(owner.Kind, option, Pc);
+    /// <summary>(What is set can always be taken back.)</summary>
+    public bool IsPossible => IsSet || _saved is not null || Obstacle is null;
+    public string? Limit => Obstacle ?? Suitability.WhyFewer(owner.Kind, option, Pc);
+    public bool HasLimit => Limit is not null;
+
+    private void FitChoices()
+    {
+        Choice[] possible = [.. _choices.Where(c => Suitability.IsPossible(owner.Kind, option, c.Value, Pc) || option.Same(c.Value, Current))];
+        if (possible.SequenceEqual(Choices)) return;
+        Choices = possible;
+        RaiseAll(nameof(Choices), nameof(Picked));
+    }
+
+    internal void RefreshComputer()
+    {
+        FitChoices();
+        RaiseAll(nameof(IsPossible), nameof(Limit), nameof(HasLimit), nameof(SpokenHelp));
+    }
 
     /// <summary>Which editor the view shows.</summary>
     public string Editor => option.Type switch
@@ -418,8 +450,10 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         {
             if (value is not null && option.Same(value, Fallback)) value = null;
             _value = value;
+            // (only something missing is added: the list must not change under the hand that picks from it)
+            if (_choices.Count > 0 && !Choices.Any(c => option.Same(c.Value, Current))) FitChoices();
             Error = value is null ? null : option.Validate(value);
-            RaiseAll(nameof(Value), nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(SpokenHelp));
+            RaiseAll(nameof(Value), nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(SpokenHelp), nameof(IsPossible));
             owner.Changed();
         }
     }
@@ -429,7 +463,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     public string? Error { get; private set; }
     public bool HasError => Error is not null;
     /// <summary>What screen readers say to the value: what is wrong with it, or else what it does.</summary>
-    public string SpokenHelp => Error ?? Help;
+    public string SpokenHelp => Error ?? (Limit is { } l ? $"{Help} {l}" : Help);
     private string Fallback => _inherited ?? option.Default;
     private string Current => _value ?? Fallback;
 
@@ -462,7 +496,8 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         if (value is not null && !(owner.HasGlobal && owner.Scope?.Game is not null) && option.Same(value, option.Default)) value = null;
         _value = _saved = value;
         Error = null;
-        RaiseAll(nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(SpokenHelp), nameof(DefaultText));
+        FitChoices();
+        RaiseAll(nameof(IsPossible), nameof(IsSet), nameof(IsOn), nameof(Picked), nameof(Text), nameof(Error), nameof(HasError), nameof(SpokenHelp), nameof(DefaultText));
     }
 
     /// <summary>The state of the same option in another language.</summary>
@@ -470,6 +505,7 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
     {
         Load(other._saved, other._inherited);
         _value = other._value;
+        FitChoices();
         Error = _value is null ? null : option.Validate(_value);
     }
 

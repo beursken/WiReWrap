@@ -35,6 +35,7 @@ public sealed class ComponentViewModel : ObservableObject
         ComponentKind.DxWnd => Texts.T("Runs old fullscreen games in a window. Virus scanners report parts of its package: WiReWrap takes only the files a game needs, which none of them reported in version 2.06.16."),
         ComponentKind.DxWrapper => Texts.T("Runs DirectDraw and Direct3D up to 8 on Direct3D 9, or corrects DirectDraw with DDrawCompat. Single virus scanners report its files, so it is downloaded only after asking."),
         ComponentKind.Dxvk => Texts.T("Runs Direct3D 8 and 9 on Vulkan, for graphics cards whose driver has Vulkan 1.4. It is made for Linux; its authors do not support it on Windows."),
+        ComponentKind.SpecialK => Texts.T("Adds HDR, a steadier frame rate and a window without a frame to games. Keeps files of its own in the folder “My Mods” in your documents. Not for multiplayer."),
         _ => Texts.T("Makes Xbox controllers work properly in games with DirectInput or WinMM"),
     };
     public string Repository => ComponentStore.Site(Kind);

@@ -13,14 +13,14 @@ public static class Wrappers
     [
         "DDraw.dll", "D3DImm.dll", "D3D8.dll", "D3D9.dll", "Glide.dll", "Glide2x.dll", "Glide3x.dll",
         "dinput.dll", "dinput8.dll", "winmm.dll", "Xidi.32.dll", "Xidi.64.dll", "d3drm.dll", "3dfxspl2.dll", "3dfxspl3.dll",
-        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", Dsoal,
+        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", Dsoal, "dxgi.dll",
     ];
 
     /// <summary>What a program of this architecture can use.</summary>
     public static Engines Possible(Bits bits) => bits switch
     {
-        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal | Engines.Dxvk,
-        Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi | Engines.Dsoal | Engines.Dxvk,
+        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK,
+        Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK,
         _ => Engines.None,
     };
 
@@ -39,6 +39,29 @@ public static class Wrappers
     public static bool CanUseDxvk(GameAnalysis a) => Possible(a.Bits).HasFlag(Engines.Dxvk)
         && ((a.Graphics & (Engines.DgDirect3D8 | Engines.DgDirect3D9)) != 0 || (a.Graphics & Engines.DgVoodoo) == 0 && !a.OpenGl && a.Newer == 0);
 
+    /// <summary>
+    /// What Special K has to be set up with: nothing where the game draws with Direct3D 10 to 12, otherwise dgVoodoo, which
+    /// does so in its place. Null where neither is possible.
+    /// </summary>
+    public static Engines? SpecialKNeeds(GameAnalysis a) =>
+        !Possible(a.Bits).HasFlag(Engines.SpecialK) ? null
+        : a.Newer != 0 ? Engines.None
+        : (a.Graphics & Engines.DgVoodoo & Possible(a.Bits)) != 0 || !a.OpenGl && a.Bits == Bits.X86 ? DgVoodooFor(a) : null;
+
+    /// <summary>What has to be set up for the options of this project to matter.</summary>
+    public static Engines EnginesOf(ComponentKind kind) => kind switch
+    {
+        ComponentKind.Real => Engines.Real,
+        ComponentKind.OpenAlSoft => Engines.OpenAlSoft | Engines.Dsoal,
+        ComponentKind.DgVoodoo => Engines.DgVoodoo,
+        ComponentKind.Xidi => Engines.Xidi,
+        ComponentKind.DxWnd => Engines.DxWnd,
+        ComponentKind.DxWrapper => Engines.DxWrapper,
+        ComponentKind.Dxvk => Engines.Dxvk,
+        ComponentKind.SpecialK => Engines.SpecialK,
+        _ => Engines.None,
+    };
+
     /// <summary>The setting that holds down the frame rate with this choice, or null where nothing in it can.</summary>
     public static (ComponentKind Kind, Option Option)? FrameLimitOf(Engines choice) =>
         (choice & Engines.DgVoodoo) != 0 ? (ComponentKind.DgVoodoo, DgVoodooOptions.FrameLimit)
@@ -46,6 +69,7 @@ public static class Wrappers
         // (DDrawCompat leaves the drawing to DirectDraw, which this setting does not reach)
         : (choice & Engines.DxWrapper & ~Engines.DxDDrawCompat) != 0 ? (ComponentKind.DxWrapper, DxWrapperOptions.FrameLimit)
         : choice.HasFlag(Engines.Dxvk) ? (ComponentKind.Dxvk, DxvkOptions.FrameLimit)
+        : choice.HasFlag(Engines.SpecialK) ? (ComponentKind.SpecialK, SpecialKOptions.FrameLimit)
         : null;
 
     /// <summary>The parts of dgVoodoo that would hold down the frame rate of this game. None where it draws with something else, as far as can be told.</summary>
@@ -53,7 +77,16 @@ public static class Wrappers
         (a.Graphics & Engines.DgVoodoo & Possible(a.Bits)) == 0 && (a.OpenGl || a.Newer != 0 || a.Bits != Bits.X86) ? Engines.None : DgVoodooFor(a);
 
     /// <summary>What a choice drags along or rules out, after <paramref name="changed"/> was ticked or not.</summary>
-    public static Engines Adjust(Engines choice, Engines changed)
+    public static Engines Adjust(Engines choice, Engines changed, GameAnalysis a)
+    {
+        choice = Adjust(choice, changed);
+        // (only once it is ticked itself does Special K bring dgVoodoo along; without dgVoodoo it has nothing to do)
+        if (choice.HasFlag(Engines.SpecialK) && (choice & Engines.DgVoodoo) == 0 && SpecialKNeeds(a) != Engines.None)
+            choice = changed == Engines.SpecialK && SpecialKNeeds(a) is { } needed ? choice | needed : choice & ~Engines.SpecialK;
+        return choice;
+    }
+
+    internal static Engines Adjust(Engines choice, Engines changed)
     {
         // both are the game's dsound.dll (and reAL's winmm.dll needs reAL's)
         if (changed == Engines.Dsoal && choice.HasFlag(Engines.Dsoal)) choice &= ~(Engines.Real | Engines.RealWinmm);
@@ -65,13 +98,20 @@ public static class Wrappers
         const Engines graphics = Engines.DgVoodoo | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk;
         foreach (var one in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.Dxvk })
             if ((changed & one) != 0 && (choice & one) != 0) choice &= ~graphics | one;
+        // (Special K sits behind dgVoodoo, but the others do not draw with what it knows)
+        const Engines others = graphics & ~Engines.DgVoodoo;
+        if (choice.HasFlag(Engines.SpecialK) && (choice & others) != 0) choice &= changed == Engines.SpecialK ? ~others : ~Engines.SpecialK;
         // (and dxwrapper takes over one interface at a time)
         if ((changed & Engines.DxWrapper) != 0 && changed != Engines.DxWrapper && (choice & changed) != 0) choice = choice & ~Engines.DxWrapper | changed;
         if (!choice.HasFlag(Engines.DgGlide)) choice &= ~Engines.GlideSplash;
         return choice;
     }
 
-    private sealed record Planned(Engines Engine, ComponentKind? Kind, ExtraKind? Extra, string Dir, string Name);
+    private sealed record Planned(Engines Engine, ComponentKind? Kind, ExtraKind? Extra, string Dir, string Name)
+    {
+        /// <summary>What the project calls the file.</summary>
+        public string From { get; init; } = Name;
+    }
 
     private static IEnumerable<Planned> Plan(Engines engines, GameAnalysis a)
     {
@@ -117,6 +157,7 @@ public static class Wrappers
             .. Of(ComponentKind.DxWrapper, Engines.DxDirect3D9, "Stub", "D3D9.dll"),
             .. Of(ComponentKind.DxWrapper, can & Engines.DxWrapper, "", "dxwrapper.dll"),
             .. Of(ComponentKind.Dxvk, Engines.Dxvk, x64 ? "x64" : "x32", vulkan),
+            .. Of(ComponentKind.SpecialK, Engines.SpecialK, "", "dxgi.dll").Select(p => p with { From = x64 ? "SpecialK64.dll" : "SpecialK32.dll" }),
             .. OfExtra(ExtraKind.D3drm, Engines.D3drm),
             .. OfExtra(ExtraKind.GlideSplash, Engines.GlideSplash),
         ];
@@ -141,12 +182,12 @@ public static class Wrappers
     [
         .. Plan(engines, a).Select(p => p.Extra is { } x
             ? new WrapperFile(p.Name, SourceFile.Of(store.ExtraFiles(x).First(f => Path.GetFileName(f) == p.Name)), p.Engine, Extra.Of(x).Version)
-            : new WrapperFile(p.Name, SourceFile.Of(Path.Combine(store.Need(p.Kind!.Value), p.Dir, p.Name)), p.Engine, store.InstalledVersion(p.Kind.Value) ?? "?")),
+            : new WrapperFile(p.Name, SourceFile.Of(Path.Combine(store.Need(p.Kind!.Value), p.Dir, p.From)), p.Engine, store.InstalledVersion(p.Kind.Value) ?? "?")),
     ];
 
     /// <summary>
-    /// The settings file to write along: dgVoodoo's for a game that has none yet, or whose 3dfx start screen is to come
-    /// or go; DxWnd's where it does not name this program yet; dxwrapper's where it is to take over another interface. Null where there is nothing to write.
+    /// The settings file to write along: dgVoodoo's for a game that has none yet, or whose 3dfx start screen or Special K
+    /// is to come or go; DxWnd's where it does not name this program yet; dxwrapper's where it is to take over another interface. Null where there is nothing to write.
     /// </summary>
     public static OptionFile? Settings(string exe, Engines before, Engines after, ComponentStore store)
     {
@@ -175,9 +216,12 @@ public static class Wrappers
         if ((after & Engines.DgVoodoo) == 0) return null;
         var isNew = !File.Exists(OptionFile.PathOf(ComponentKind.DgVoodoo, exe));
         var splash = after.HasFlag(Engines.GlideSplash);
-        if (!isNew && splash == before.HasFlag(Engines.GlideSplash)) return null;
+        var (special, hadSpecial) = (after.HasFlag(Engines.SpecialK), before.HasFlag(Engines.SpecialK));
+        if (!isNew && splash == before.HasFlag(Engines.GlideSplash) && special == hadSpecial) return null;
         var file = OptionFile.ForGame(ComponentKind.DgVoodoo, exe, store.Template(ComponentKind.DgVoodoo));
         file.Set(DgVoodooOptions.Splash, splash ? "true" : null);
+        if (special) file.Set(DgVoodooOptions.Presentation, DgVoodooOptions.ForSpecialK);
+        else if (hadSpecial && file.Get(DgVoodooOptions.Presentation) == DgVoodooOptions.ForSpecialK) file.Set(DgVoodooOptions.Presentation, null);
         return file;
     }
 

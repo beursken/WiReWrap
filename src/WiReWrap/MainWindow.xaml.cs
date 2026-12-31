@@ -40,9 +40,8 @@ public partial class MainWindow
             // (the page may only just be made)
             Dispatcher.InvokeAsync(() => FindPage<GamesPage>(PageHost)?.GoToFilter(), DispatcherPriority.Loaded);
         }
-        else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None && main.ShownPage is ViewModels.Page.Games or ViewModels.Page.Updates)
+        else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None && main.ShownPage switch { ViewModels.Page.Games => main.Games.Scan, ViewModels.Page.Updates => main.Updates.Check, ViewModels.Page.Computer => main.Computer.Refresh, _ => null } is { } command)
         {
-            var command = main.ShownPage == ViewModels.Page.Games ? main.Games.Scan : main.Updates.Check;
             if (command.CanExecute(null)) command.Execute(null);
         }
         else return;
@@ -66,6 +65,7 @@ public partial class MainWindow
         TextScale.Current.Refresh();
         FitText();
         (DataContext as MainViewModel)?.Games.LookForUpdate();
+        (DataContext as MainViewModel)?.Computer.LookAgain();
     }
 
     protected override void OnDragOver(DragEventArgs e)

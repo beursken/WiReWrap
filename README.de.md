@@ -25,6 +25,7 @@ denn ein Wrapper kann ein gut laufendes Spiel auch verschlechtern:
 | Grafik: Glide, DirectDraw, Direct3D bis 9 | [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2) mit seinen wichtigsten Optionen. Bei Darstellungsfehlern zuerst die virtuelle GeForce 9800 GT mit passendem Grafikspeicher probieren |
 | Dasselbe bis Direct3D 9, wenn dgVoodoo 2 nicht hilft | [dxwrapper](https://github.com/elishacloud/dxwrapper) mit seinen wichtigsten Optionen und eingebautem DDrawCompat, nur nach Rückfrage |
 | Direct3D 8 und 9, wenn beide nicht helfen | [DXVK](https://github.com/doitsujin/dxvk) mit seinen wichtigsten Optionen, über Vulkan. Es braucht eine Grafikkarte mit Vulkan 1.4; unter Windows leisten die Autoren keine Hilfe. Nicht für Mehrspieler, wo ersetzte Grafikdateien als Schummeln gelten können |
+| Kein HDR, ungleichmäßige Bildrate, kein Fenster ohne Rahmen | [Special K](https://github.com/SpecialKO/SpecialK) mit einigen seiner Optionen, für Spiele mit Direct3D 10 bis 12 und für ältere hinter dgVoodoo 2. Nicht für Mehrspieler: Es kann als Schummeln gelten, und WiReWrap warnt, wenn es im Spiel einen Schutz dagegen findet |
 | Maus, Tastatur, Controller bei DirectInput 1 bis 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
 | Xbox-Controller bei DirectInput oder WinMM | [Xidi](https://github.com/samuelgr/Xidi) mit seinen wichtigsten Optionen; braucht die Visual-C++-Laufzeit, die WiReWrap bei Microsoft laden kann |
 | Nur Vollbild, oder läuft zu schnell | [DxWnd](https://sourceforge.net/projects/dxwnd/) mit seinen wichtigsten Optionen, nur nach Rückfrage (experimentell) |
@@ -42,7 +43,7 @@ Prüfsummen des Projekts und fragt nach, bevor es etwas Ungeprüftes übernimmt.
 Windows 10 oder 11, 64 Bit. Der kleine Download braucht die [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0),
 die Variante `standalone` läuft für sich. Die Sprache (Deutsch, Englisch, Französisch, Spanisch) lässt sich links unten umschalten.
 
-1. „Spiele“ zeigt, was gefunden wurde: Steam, GOG, Epic, Ubisoft Connect, die Registrierung und übliche Spieleordner.
+1. „Spiele“ zeigt, was gefunden wurde: Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, die Registrierung und übliche Spieleordner. Angeboten wird, was zum Spiel und zum Rechner passt; beim Rest steht, woran es scheitert. „Dieser PC“ zeigt, was am Rechner erkannt wurde.
 2. Spiel auswählen, „Einrichten“.
 3. Im Spiel EAX oder „3D-Hardware“ einschalten.
 4. Das Spiel aus WiReWrap heraus starten. „Protokolle“ zeigt danach unter „Letzter Spielstart“, ob es EAX wirklich verwendet hat.
@@ -94,12 +95,12 @@ Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper brauch
 | Andere `dinput.dll` oder `dinput8.dll`, wenn du Xidi einrichtest | Xidi tritt an die Stelle und lädt sie nach (`[Import]` in `Xidi.ini`) |
 | Gothic 1 und 2 mit Union oder SystemPack | Union bekommt reAL oder DSOAL zusätzlich in `System\Autorun`; für SystemPack wird die Datei in `pre.load` eingetragen und `FixMss` auf 0 gesetzt. „Original wiederherstellen“ macht beides rückgängig. Ohne beide öffnet das Spiel zuerst DirectMusic und lädt reAL nie; WiReWrap bietet dann an, reDM einzuschalten, für dein Benutzerkonto und ohne Administratorrechte. reAL 3.3.1 kann komprimierte Instrumente nicht abspielen, und Gothic 2 hat viele davon: Mit reDM fehlen sie in der Musik, deshalb sind Union oder SystemPack der bessere Weg. Ein Spiel, das Windows mit Administratorrechten startet, beachtet reDM nicht |
 | `dinput8.dll`, wenn du dinputto8 einrichtest | Sie bleibt, dinputto8 lädt sie von selbst |
-| ReShade, wenn du dgVoodoo 2 einrichtest | Es wird gesichert und ruht. ReShade für „Direct3D 10/11/12“ installieren, dann wirkt beides |
+| ReShade, wenn du dgVoodoo 2 einrichtest | Es wird gesichert und ruht. ReShade für „Direct3D 10/11/12“ installieren, dann wirkt beides, aber nicht zusammen mit Special K, das denselben Dateinamen `dxgi.dll` hat |
 | Alles andere | Es wird gesichert und ruht, bis du den Wrapper entfernst |
 
 ## Wenn etwas nicht klappt
 
-„Protokolle“ beim Spiel zeigt, was reAL, OpenAL Soft, dinputto8, Xidi, DxWnd, dxwrapper, DXVK und das Spiel selbst aufgeschrieben haben,
+„Protokolle“ beim Spiel zeigt, was reAL, OpenAL Soft, dinputto8, Xidi, DxWnd, dxwrapper, DXVK, Special K und das Spiel selbst aufgeschrieben haben,
 und verschiebt sie auf Wunsch in den Papierkorb. Die Protokolle von Xidi liegen sonst auf dem Desktop.
 
 
@@ -116,7 +117,8 @@ Nach Updates der verwendeten Projekte und von WiReWrap selbst sieht das Programm
 | Komponenten, Protokolle von OpenAL Soft, eigene Fehler (`WiReWrap.log`), der letzte Bericht und Einstellungen des Programms | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, alle Spiele | `%APPDATA%\reAL\reAL.ini` (dieselbe Datei wie bei `reALcfg.exe`) |
 | OpenAL Soft und DSOAL, alle Spiele | `%APPDATA%\alsoft.ini` |
-| Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini` und `dxvk.conf` neben der Programmdatei |
+| Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini`, `dxvk.conf` und `dxgi.ini` (Special K) neben der Programmdatei |
+| Was Special K selbst ablegt | `logs` im Spielordner und `My Mods\SpecialK` in deinen Dokumenten; WiReWrap löscht das nicht |
 | Übersprungene Videos | `*.WiReWrap-skipped`, dort, wo das Video lag |
 
 Mit der Umgebungsvariable `WIREWRAP_HOME` liegt alles, was nicht zu einem Spiel gehört, in einem eigenen Ordner.

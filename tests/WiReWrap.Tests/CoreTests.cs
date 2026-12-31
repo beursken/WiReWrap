@@ -135,6 +135,8 @@ public class AnalyzerTests
         var g = new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate("Deus Ex", t["Deus Ex"], "Test"));
         Assert.Equal(t[@"Deus Ex\System\DeusEx.exe"], g?.Exe);
         Assert.Null(new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate("Something", t["Something"], "Test")));
+        // (a folder without its drive would be looked for wherever WiReWrap runs)
+        Assert.Null(new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate("Deus Ex", t["Deus Ex"][2..], "Test")));
     }
 
     [Fact]

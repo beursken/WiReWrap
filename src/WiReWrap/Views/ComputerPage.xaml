@@ -1,0 +1,48 @@
+<UserControl x:Class="WiReWrap.Views.ComputerPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:WiReWrap">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="0,0,16,0">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'This PC'}" />
+            <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'What WiReWrap has recognised here. It only offers what works with it; nothing of this is sent anywhere.'}" />
+            <WrapPanel Margin="0,16,0,12">
+                <Button Command="{Binding Refresh}" Content="{l:T 'Look again'}" ToolTip="F5" AutomationProperties.AcceleratorKey="F5" Margin="0,0,8,4" />
+                <Button Command="{Binding OpenScreen}" Content="{l:T 'Screen settings of Windows'}" Margin="0,0,8,4" />
+                <Button Command="{Binding OpenSound}" Content="{l:T 'Sound settings of Windows'}" Margin="0,0,0,4" />
+            </WrapPanel>
+            <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'Reading …'}" Visibility="{Binding IsReading, Converter={StaticResource Visible}}" />
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding IsRead, Converter={StaticResource Visible}}">
+                <StackPanel>
+                    <TextBlock Text="{l:T 'What works here'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding Abilities}" Focusable="False" />
+                </StackPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><l:Columns MinColumn="{l:Fit 370}" MaxColumn="{l:Fit 560}" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource SectionTitle}" Margin="0,0,0,4" />
+                                <ItemsControl ItemsSource="{Binding Facts}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,8,0,0">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="{l:Fit 140}" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Label}" Style="{StaticResource Subtle}" Margin="0,0,12,0" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

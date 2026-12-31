@@ -11,6 +11,7 @@
         <DataTemplate DataType="{x:Type vm:ProfilesViewModel}"><v:ProfilesPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:OptionsViewModel}"><v:OptionsPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:UpdatesViewModel}"><v:UpdatesPage /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ComputerViewModel}"><v:ComputerPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AboutViewModel}"><v:AboutPage /></DataTemplate>
         <Style x:Key="NavIcon" TargetType="l:Icon">
             <Setter Property="FontSize" Value="{l:Font 16}" />
@@ -48,7 +49,7 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                         </Grid>
                     </ItemsPanelTemplate>
@@ -83,7 +84,13 @@
                 <ListBoxItem Grid.Row="9" Tag="{x:Static vm:Page.Dxvk}" AutomationProperties.Name="DXVK">
                     <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE950;" /><TextBlock Text="DXVK" /></DockPanel>
                 </ListBoxItem>
-                <ListBoxItem Grid.Row="11" Tag="{x:Static vm:Page.Updates}" AutomationProperties.Name="{l:T 'Updates'}" AutomationProperties.HelpText="{Binding Updates.NewsText}">
+                <ListBoxItem Grid.Row="10" Tag="{x:Static vm:Page.SpecialK}" AutomationProperties.Name="Special K">
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE706;" /><TextBlock Text="Special K" /></DockPanel>
+                </ListBoxItem>
+                <ListBoxItem Grid.Row="12" Tag="{x:Static vm:Page.Computer}" AutomationProperties.Name="{l:T 'This PC'}">
+                    <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE977;" /><TextBlock Text="{l:T 'This PC'}" /></DockPanel>
+                </ListBoxItem>
+                <ListBoxItem Grid.Row="13" Tag="{x:Static vm:Page.Updates}" AutomationProperties.Name="{l:T 'Updates'}" AutomationProperties.HelpText="{Binding Updates.NewsText}">
                     <DockPanel>
                         <l:Icon Style="{StaticResource NavIcon}" Text="&#xE895;" />
                         <TextBlock Text="{l:T 'Updates'}" />
@@ -91,7 +98,7 @@
                                  ToolTip="{l:T 'There is a new version'}" Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}" />
                     </DockPanel>
                 </ListBoxItem>
-                <ListBoxItem Grid.Row="12" Tag="{x:Static vm:Page.About}" AutomationProperties.Name="{l:T 'About'}">
+                <ListBoxItem Grid.Row="14" Tag="{x:Static vm:Page.About}" AutomationProperties.Name="{l:T 'About'}">
                     <DockPanel><l:Icon Style="{StaticResource NavIcon}" Text="&#xE946;" /><TextBlock Text="{l:T 'About'}" /></DockPanel>
                 </ListBoxItem>
             </ListBox>

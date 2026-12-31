@@ -61,7 +61,7 @@ public static partial class IntroVideos
     }
 
     /// <summary>The folder of the game. Of one that was added by hand only its program is known, which often lies in a folder of its own.</summary>
-    private static string RootOf(string exe, string folder)
+    internal static string RootOf(string exe, string folder)
     {
         var dir = Path.GetDirectoryName(exe)!;
         if (GameScanner.IsIn(exe, folder) && !folder.TrimEnd('\\').Equals(dir, StringComparison.OrdinalIgnoreCase)) return folder;
@@ -70,7 +70,7 @@ public static partial class IntroVideos
         return dir;
     }
 
-    private static IEnumerable<string> Files(string root)
+    internal static IEnumerable<string> Files(string root)
     {
         // (of a drive, only what lies on top)
         var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
@@ -85,7 +85,7 @@ public static partial class IntroVideos
                 below = isDrive || f.Depth == MaxDepth ? [] : Directory.GetDirectories(f.Dir, "*", options);
             }
             // (gone in the meantime, or the disc was taken out)
-            catch (IOException e) { ErrorLog.Note(e, "Looking for films"); continue; }
+            catch (IOException e) { ErrorLog.Note(e, "Looking through a game"); continue; }
             foreach (var file in files) yield return file;
             // (what tools for mods have put away there is not what the game plays)
             foreach (var d in below.Where(d => !Path.GetFileName(d).Contains("backup", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(d).Equals("tslpatchdata", StringComparison.OrdinalIgnoreCase)))

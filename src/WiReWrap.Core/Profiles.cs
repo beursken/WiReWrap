@@ -15,9 +15,9 @@ public sealed record Profile(string Id, string Title, string Help, IReadOnlyDict
         new("stereo", "Two speakers", "Plain stereo without HRTF.",
             new Dictionary<string, string> { ["speakers"] = "stereo", ["hrtf"] = "off" },
             new Dictionary<string, string> { ["channels"] = "stereo", ["stereo-mode"] = "speakers", ["stereo-encoding"] = "basic" }),
-        new("5.1", "5.1 surround", "Six channels, regardless of the setup in Windows.",
+        new("5.1", "5.1 surround", "Six channels, for speakers set up like that in Windows.",
             new Dictionary<string, string> { ["speakers"] = "5.1", ["hrtf"] = "off" }, new Dictionary<string, string> { ["channels"] = "surround51" }),
-        new("7.1", "7.1 surround", "Eight channels, regardless of the setup in Windows.",
+        new("7.1", "7.1 surround", "Eight channels, for speakers set up like that in Windows.",
             new Dictionary<string, string> { ["speakers"] = "7.1", ["hrtf"] = "off" }, new Dictionary<string, string> { ["channels"] = "surround71" }),
     ];
 

@@ -166,6 +166,7 @@ public sealed class RecommendationViewModel : ObservableObject
         if ((e & Engines.DgVoodoo) != 0) yield return $"dgVoodoo 2 ({Interfaces(e, Engines.DgDirectDraw, Engines.DgDirect3D8, Engines.DgDirect3D9)}{(e.HasFlag(Engines.DgGlide) ? ((e & Engines.DgVoodoo) == Engines.DgGlide ? "" : ", ") + "Glide" : "")})";
         if ((e & Engines.DxWrapper) != 0) yield return e.HasFlag(Engines.DxDDrawCompat) ? "dxwrapper (DDrawCompat)" : $"dxwrapper ({Interfaces(e, Engines.DxDirectDraw, Engines.DxDirect3D8, Engines.DxDirect3D9)})";
         if (e.HasFlag(Engines.Dxvk)) yield return "DXVK";
+        if (e.HasFlag(Engines.SpecialK)) yield return "Special K";
         if (e.HasFlag(Engines.DxWnd)) yield return "DxWnd";
         if (e.HasFlag(Engines.D3drm)) yield return "D3DRM";
         if (e.HasFlag(Engines.DInputTo8)) yield return "dinputto8";

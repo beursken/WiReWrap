@@ -88,6 +88,40 @@
                 <Setter Property="Tag" Value="&#xE7BA;" />
                 <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}" />
             </Style>
+            <!-- something that may not suit the game (Tag: an Offer): then with the reason below it -->
+            <Style x:Key="Offer" TargetType="ContentControl">
+                <Style.Resources>
+                    <!-- (what stands below is not read out with the box by itself) -->
+                    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                        <Setter Property="AutomationProperties.HelpText" Value="{Binding Tag.Why, RelativeSource={RelativeSource AncestorType=ContentControl}, TargetNullValue=''}" />
+                    </Style>
+                </Style.Resources>
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="Visibility" Value="{Binding Tag.IsShown, RelativeSource={RelativeSource Self}, Converter={StaticResource Visible}}" />
+                <Setter Property="IsEnabled" Value="{Binding Tag.IsEnabled, RelativeSource={RelativeSource Self}}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ContentControl">
+                            <StackPanel>
+                                <ContentPresenter />
+                                <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Text="{Binding Tag.Why, RelativeSource={RelativeSource TemplatedParent}}"
+                                           Visibility="{Binding Tag.HasWhy, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Visible}}" />
+                            </StackPanel>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- what has been found out, with a sign for good or bad -->
+            <DataTemplate DataType="{x:Type vm:CheckLine}">
+                <DockPanel Margin="0,8,0,0">
+                    <l:Icon Text="&#xE73E;" FontSize="{l:Font 16}" Margin="0,2,12,0" VerticalAlignment="Top"
+                            Foreground="{DynamicResource SystemFillColorSuccessBrush}" Visibility="{Binding IsGood, Converter={StaticResource Visible}}" />
+                    <l:Icon Text="&#xE7BA;" FontSize="{l:Font 16}" Margin="0,2,12,0" VerticalAlignment="Top"
+                            Foreground="{DynamicResource SystemFillColorCautionBrush}" Visibility="{Binding IsWarning, Converter={StaticResource Visible}}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{Binding Text}" />
+                </DockPanel>
+            </DataTemplate>
             <!-- a button with a sign only: it needs a ToolTip and a name -->
             <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Padding" Value="8" />

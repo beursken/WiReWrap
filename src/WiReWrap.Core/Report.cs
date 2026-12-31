@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
-using Microsoft.Win32;
 
 namespace WiReWrap.Core;
 
@@ -30,9 +29,15 @@ public static partial class Report
         Line("WiReWrap", version);
         Line("Windows", $"{Environment.OSVersion.Version} {RuntimeInformation.OSArchitecture}");
         Line(".NET", Environment.Version);
-        Line("Graphics", string.Join(", ", GraphicsCards()));
         Line("Visual C++ runtime", $"x86 {VcRuntime.Version(Bits.X86) ?? "missing"}, x64 {VcRuntime.Version(Bits.X64) ?? "missing"}");
-        Line("Vulkan", $"x86 {Vulkan.IsInstalled(Bits.X86)}, x64 {Vulkan.IsInstalled(Bits.X64)}");
+
+        // (without the names of the devices: many bear that of their owner)
+        var pc = Computer.Read();
+        Line("Graphics", string.Join(", ", pc.Cards.Select(c => $"{c.Name} ({c.Driver})")));
+        Line("Direct3D", pc.Direct3D);
+        Line("Vulkan", $"x86 {pc.Vulkan(Bits.X86)?.ToString() ?? "-"}, x64 {pc.Vulkan(Bits.X64)?.ToString() ?? "-"}");
+        Line("Screens", string.Join(", ", pc.Screens.Select(s => FormattableString.Invariant($"{s.Width}x{s.Height} {s.Hertz:0} Hz{(s.HdrOn ? " HDR" : s.CanHdr ? " HDR off" : "")}"))));
+        Line("Sound", pc.Sound is { } o ? $"{o.Channels} channels, {o.Rate} Hz{(o.IsHeadphones ? ", headphones" : "")}{(o.Encoding is { } e ? $", {e}" : "")}" : null);
 
         Head("Downloaded");
         foreach (var k in Enum.GetValues<ComponentKind>()) Line(ComponentStore.NameOf(k), store.InstalledVersion(k));
@@ -48,7 +53,7 @@ public static partial class Report
             Line("Title", game.Title);
             Line("Program", Path.GetFileName(exe));
             Line("Architecture", a.Bits);
-            Line("Recognised", $"graphics {a.Graphics}, input {a.Input}, OpenGL {a.OpenGl}, newer {a.Newer}, DirectSound {a.DirectSound}, OpenAL {a.OpenAl}, EAX {a.Eax}, 4 GB {a.LargeAddress}, one core {a.OneCore}");
+            Line("Recognised", $"graphics {a.Graphics}, input {a.Input}, OpenGL {a.OpenGl}, newer {a.Newer}, DirectSound {a.DirectSound}, OpenAL {a.OpenAl}, EAX {a.Eax}, 4 GB {a.LargeAddress}, one core {a.OneCore}, protection {a.Protection ?? "-"}, emulator {a.Emulator ?? "-"}");
             Line("Recommended", a.Recommended);
             Line("Set up", s.Engines);
             if (s.Lost != Engines.None) Line("Gone or replaced", $"{s.Lost} ({s.LostFiles})");
@@ -103,22 +108,6 @@ public static partial class Report
             return $"{v.ProductName} {v.FileVersion}".Trim() is { Length: > 0 } s ? s : "no version";
         }
         catch (IOException) { return "no version"; }
-    }
-
-    private static List<string> GraphicsCards()
-    {
-        var names = new List<string>();
-        try
-        {
-            using var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
-            foreach (var n in k?.GetSubKeyNames().Where(n => n.All(char.IsAsciiDigit)) ?? [])
-            {
-                using var card = k!.OpenSubKey(n);
-                if (card?.GetValue("DriverDesc") is string name) names.Add($"{name} ({card.GetValue("DriverVersion")})");
-            }
-        }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
-        return names;
     }
 
     private static string Anonymize(string text) => Anonymize(text,

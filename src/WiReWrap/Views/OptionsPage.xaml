@@ -9,6 +9,12 @@
                 <DataTrigger Binding="{Binding IsSet}" Value="True"><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="BelowOption" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsFlag}" Value="True"><Setter Property="Margin" Value="28,0,0,0" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
         <DataTemplate x:Key="Bool">
             <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource OptionTitle}" MaxWidth="{l:Fit 260}" />
@@ -55,20 +61,12 @@
             <StackPanel Margin="0,12,0,0">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource OptionTitle}" Margin="0,0,0,4" Visibility="{Binding HasTitleAbove, Converter={StaticResource Visible}}" />
                 <DockPanel LastChildFill="False" MinHeight="{l:Fit 34}">
-                    <ContentControl Style="{StaticResource Editor}" Content="{Binding}" VerticalAlignment="Center" />
+                    <ContentControl Style="{StaticResource Editor}" Content="{Binding}" IsEnabled="{Binding IsPossible}" VerticalAlignment="Center" />
                     <Button Command="{Binding Reset}" Style="{StaticResource IconButton}" Content="&#xE7A7;" VerticalAlignment="Center" Margin="8,0,0,0"
                             ToolTip="{Binding DefaultText}" AutomationProperties.Name="{Binding DefaultText}" AutomationProperties.HelpText="{Binding Title}" Visibility="{Binding IsSet, Converter={StaticResource Visible}}" />
                 </DockPanel>
-                <TextBlock Text="{Binding Help}" Visibility="{Binding HasHelp, Converter={StaticResource Visible}}">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
-                            <Setter Property="Margin" Value="0,4,0,0" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsFlag}" Value="True"><Setter Property="Margin" Value="28,0,0,0" /></DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                <TextBlock Text="{Binding Help}" Visibility="{Binding HasHelp, Converter={StaticResource Visible}}" Style="{StaticResource BelowOption}" />
+                <TextBlock Text="{Binding Limit}" Visibility="{Binding HasLimit, Converter={StaticResource Visible}}" Style="{StaticResource BelowOption}" />
                 <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Error}" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding Error}" Visibility="{Binding HasError, Converter={StaticResource Visible}}" />
             </StackPanel>
         </DataTemplate>

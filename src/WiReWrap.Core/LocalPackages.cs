@@ -29,7 +29,7 @@ public sealed partial class ComponentStore
 
     [GeneratedRegex(@"\d+([._]\d+)+")] private static partial Regex VersionNumber();
 
-    public static bool IsPackage(string file) => Path.GetExtension(file).ToLowerInvariant() is ".zip" or ".rar" || IsTar(file);
+    public static bool IsPackage(string file) => Path.GetExtension(file).ToLowerInvariant() is ".zip" or ".rar" or ".7z" || IsTar(file);
 
     /// <summary>
     /// Finds the projects in a package, or in a folder that holds packages or unpacked files. They are told by what is
@@ -73,7 +73,8 @@ public sealed partial class ComponentStore
                 Unpack(extra, data);
                 extras.Add(extra);
             }
-            else if (Path.GetExtension(name).Equals(".rar", StringComparison.OrdinalIgnoreCase)) Add(ComponentKind.DxWnd, file, sha, temp => UnpackRar(ComponentKind.DxWnd, data, temp));
+            else if (Path.GetExtension(name).Equals(".rar", StringComparison.OrdinalIgnoreCase)) Add(ComponentKind.DxWnd, file, sha, temp => UnpackWithTar(ComponentKind.DxWnd, data, temp));
+            else if (Path.GetExtension(name).Equals(".7z", StringComparison.OrdinalIgnoreCase)) Add(ComponentKind.SpecialK, file, sha, temp => UnpackWithTar(ComponentKind.SpecialK, data, temp));
             else if (Of(ComponentKind.DInputTo8).IsAsset(name)) Add(ComponentKind.DInputTo8, file, sha, temp => Guard(name, () => File.WriteAllBytes(Path.Combine(temp, name), data.ToArray())));
             else if (IsTar(name))
             {
@@ -169,6 +170,7 @@ public sealed partial class ComponentStore
             ComponentKind.DxWrapper when info.FileDescription?.StartsWith("Wraps or hooks DirectX", StringComparison.Ordinal) == true => info.FileVersion,
             // (its version number is that of Windows' own file; the package bears the right one)
             ComponentKind.Dxvk when info.ProductName == "DXVK" => "",
+            ComponentKind.SpecialK when info.ProductName == "Special K" => info.FileVersion,
             // (says nothing about itself, but nothing else comes with these files)
             ComponentKind.DxWnd => "",
             _ => null,

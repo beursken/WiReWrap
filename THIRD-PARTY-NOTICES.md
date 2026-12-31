@@ -15,6 +15,7 @@ WiReWrap's own code is under the [MIT License](LICENSE). It contains no code of 
 | [DxWnd](https://sourceforge.net/projects/dxwnd/) by gho, only on request | GPL-3.0, whose text is kept beside it | `dxwnd.dll`, its loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll`, `opengl32.dll` |
 | [dxwrapper](https://github.com/elishacloud/dxwrapper) by Elisha Riedlinger, only on request | zlib, with parts under other licences; its `License.txt` is kept beside it | `dxwrapper.dll`, `dxwrapper.ini`, its loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll` |
 | [DXVK](https://github.com/doitsujin/dxvk) by Philip Rebohle and others, only on request | zlib | `d3d8.dll`, `d3d9.dll` |
+| [Special K](https://github.com/SpecialKO/SpecialK) by Andon M. Coleman and others, only on request | GPL-3.0, whose text is in its repository | `SpecialK32.dll` or `SpecialK64.dll`, installed as `dxgi.dll` |
 
 Each is fetched only once it is set up for a game, as published from their releases on GitHub, or SourceForge for DxWnd, and their files are not changed.
 
@@ -55,6 +56,17 @@ helps which game) from [PCGamingWiki](https://www.pcgamingwiki.com/), whose page
 
 `src/WiReWrap.Core/Data/extras.json` was written for this project as well. It names files and links to the pages of fixes and patches by others.
 These single facts come from [PCGamingWiki](https://www.pcgamingwiki.com/), whose pages are linked; none of its text and none of the linked files is contained.
+
+## Anti-cheat software
+
+The file names in `src/WiReWrap.Core/AntiCheat.cs` follow the [file detection rules](https://github.com/SteamDatabase/FileDetectionRuleSets)
+by SteamDB (MIT). The idea to look for them before Special K is set up comes from
+[SKIF](https://github.com/SpecialKO/SKIF) (MIT); none of its code is contained.
+
+## Stores and this PC
+
+Where the Xbox app, itch.io and the EA app keep their games, and how HDR is asked for, was looked up in
+[SKIF](https://github.com/SpecialKO/SKIF) (MIT); none of its code is contained.
 
 ## Self-contained releases
 

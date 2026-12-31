@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Automation.Peers;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -72,6 +73,45 @@ public class UiTests(Ui ui)
                 Assert.All(controls, c => Assert.True(UIElementAutomationPeer.CreatePeerForElement(c).GetName().Any(char.IsLetterOrDigit), $"{page}, {part}: {c}"));
             }
         }
+    });
+
+    [Fact]
+    public Task WhatDoesNotSuitIsHiddenAndWhatThisComputerLacksSaysWhy() => ui.RunAsync(async (main, window, t) =>
+    {
+        File.WriteAllBytes(t["old.exe"], TempDir.PeThatAsksFor("d3d9.dll", "dinput8.dll"));
+        await main.Games.AddAsync(t["old.exe"]);
+        var game = main.Games.Selected!;
+        Assert.True(game.Offers["Dxvk"] is { IsShown: true, IsEnabled: true, HasWhy: false });
+        Assert.False(game.Offers["DInputTo8"].IsShown);
+
+        main.Computer.Use(SuitabilityTests.Modern with { Cards = [new("Old", "1", 0, null, null)], Sound = new("Two", 2, 48000, false), Screens = [new("", 1, 1, 60, false, false)] });
+        Assert.True(game.Offers["Dxvk"] is { IsShown: true, IsEnabled: false, HasWhy: true });
+        // (who cannot see the reason below the box hears it with the box)
+        main.Games.Part = GamePart.SetUp;
+        game.ShowWrappers = true;
+        await Ui.ShownAsync();
+        var dxvk = Ui.All<CheckBox>(window).Single(b => b.IsVisible && b.Content is string s && s.StartsWith("DXVK"));
+        Assert.Equal((false, game.Offers["Dxvk"].Why), (dxvk.IsEnabled, AutomationProperties.GetHelpText(dxvk)));
+        game.ShowAll = true;
+        Assert.True(game.Offers["DInputTo8"] is { IsShown: true, IsEnabled: true, HasWhy: true });
+        // (what is ticked can be unticked, whatever speaks against it)
+        game.UseDInputTo8 = true;
+        game.ShowAll = false;
+        Assert.True(game.Offers["DInputTo8"] is { IsShown: true, IsEnabled: true });
+        game.UseDInputTo8 = false;
+        Assert.False(game.Offers["DInputTo8"].IsShown);
+
+        var speakers = main.Real.Options.Single(o => o.Option.Key == "speakers");
+        Assert.True(speakers is { IsPossible: true, HasLimit: true });
+        Assert.DoesNotContain(speakers.Choices, c => c.Value == "7.1");
+        speakers.Value = "7.1";
+        Assert.Contains(speakers.Choices, c => c.Value == "7.1");
+        Assert.Equal([true, true, true, false, false], main.Profiles.Profiles.Select(p => p.IsPossible));
+        var hdr = main.SpecialK.Options.Single(o => o.Option == SpecialKOptions.Hdr);
+        Assert.True(hdr is { IsPossible: false, HasLimit: true });
+        main.Computer.Use(SuitabilityTests.Modern);
+        Assert.True(hdr is { IsPossible: true, HasLimit: false });
+        Assert.True(game.Offers["Dxvk"].IsEnabled);
     });
 
     [Fact]
@@ -589,6 +629,37 @@ public class UiTests(Ui ui)
         t.Pe(Path.Combine(dir, "winmm.dll"), text: Real);
         await DoAsync(game, game.Apply);
         Assert.Equal((1, true), (asked, game.State.Winmm));
+    });
+
+    [Fact]
+    public Task SpecialKIsSetUpInAGameWithAntiCheatOnlyAfterAWarning() => ui.RunAsync(async (main, window, t) =>
+    {
+        var dir = Path.Combine(main.Paths.ComponentsDir, "SpecialK", "26.10.10");
+        t.Pe(Path.Combine(dir, "SpecialK32.dll"));
+        t.Pe(Path.Combine(dir, "SpecialK64.dll"), x64: true);
+        File.WriteAllText(Path.Combine(dir, "release.json"), "{\"Version\":\"26.10.10\",\"AssetName\":\"SpecialK.7z\",\"Url\":\"\",\"Notes\":\"\",\"Page\":\"\"}");
+        var exe = t.Pe(@"Shooter\game.exe", text: "d3d11.dll");
+        Directory.CreateDirectory(t[@"Shooter\pb"]);
+        File.WriteAllText(t[@"Shooter\pb\pbsv.dll"], "x");
+        var game = new GameViewModel(main, new FoundGame("Shooter", t["Shooter"], exe, [exe], "Steam", null), null);
+        main.Games.Games.Add(game);
+        await game.LookAsync();
+        game.UseReal = false;
+        game.UseSpecialK = true;
+        Assert.False(game.UseDgVoodoo);
+        var (asked, answer) = (0, false);
+        main.Ask = q =>
+        {
+            Assert.Contains("PunkBuster", q.Text);
+            asked++;
+            return answer;
+        };
+        await DoAsync(game, game.Apply);
+        Assert.Equal((1, false, true), (asked, File.Exists(t[@"Shooter\dxgi.dll"]), game.UseSpecialK));
+        answer = true;
+        await DoAsync(game, game.Apply);
+        Assert.Equal((2, true, true), (asked, File.Exists(t[@"Shooter\dxgi.dll"]), game.HasSpecialK));
+        main.CloseMessage.Execute(null);
     });
 
     [Fact]

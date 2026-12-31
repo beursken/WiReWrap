@@ -138,16 +138,8 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
 
     private static readonly HashSet<string> Projects = [.. OptionFile.Kinds.Where(k => EnginesOf(k) != 0).Select(k => k.ToString())];
 
-    private static Engines EnginesOf(ComponentKind kind) => kind switch
-    {
-        ComponentKind.Real => Engines.Real,
-        ComponentKind.DgVoodoo => Engines.DgVoodoo,
-        ComponentKind.Xidi => Engines.Xidi,
-        ComponentKind.DxWnd => Engines.DxWnd,
-        ComponentKind.DxWrapper => Engines.DxWrapper,
-        ComponentKind.Dxvk => Engines.Dxvk,
-        _ => Engines.None,
-    };
+    // (the settings of OpenAL Soft belong to the listener's equipment)
+    private static Engines EnginesOf(ComponentKind kind) => kind == ComponentKind.OpenAlSoft ? Engines.None : Wrappers.EnginesOf(kind);
 
     /// <summary>What reAL has for single games. The rest belongs to the listener's equipment.</summary>
     private static readonly HashSet<string> RealForGames = ["redm", "a3d", "resampler", "midi", "waveout", "disabledirectmusic"];

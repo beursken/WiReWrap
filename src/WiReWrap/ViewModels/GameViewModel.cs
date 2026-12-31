@@ -129,7 +129,7 @@ public sealed class GameViewModel : ObservableObject
                     engines.HasFlag(Engines.Dsoal) && Gothic.OpensMusicFirst(exe) ? WhyNoLog.MusicFirst : WhyNotPassedOn(exe)));
                 return (EaxSwitch.Find(exe, info), lines, probe ? Installer.CanWrite(Path.GetDirectoryName(exe)!) : (bool?)null,
                     GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).Select(l => new LogLine(l)).ToList(),
-                    OptionFile.Kinds.Where(k => (engines & EnginesOf(k)) != 0).Select(k => new WrapperLine(ComponentStore.NameOf(k), ChangesOf(k, exe), _editWrapper[k])).ToList(),
+                    OptionFile.Kinds.Where(k => (engines & Wrappers.EnginesOf(k)) != 0).Select(k => new WrapperLine(ComponentStore.NameOf(k), ChangesOf(k, exe), _editWrapper[k])).ToList(),
                     LimitsOf(exe),
                     lacks && !SoundLog.ShowsRealAlone(log, started), isAdminGame, lacks && !isAdminGame && Gothic.LosesInstruments(exe, real),
                     installing, wasInstalling && installing is null ? GameAnalyzer.Analyze(exe, info) : null);
@@ -178,10 +178,13 @@ public sealed class GameViewModel : ObservableObject
             await Recommended.LookAsync();
             await Intros.LookAsync();
             if (id != _look) return;
-            if (logs.SequenceEqual(Logs)) return;
-            Logs = logs;
-            RaiseAll(nameof(Logs), nameof(HasLogs), nameof(HasNoLogs), nameof(LogsText), nameof(HasOwnLogs));
-            await ShowLogAsync(logs.Any(l => l.Log.File == ShownLog) ? ShownLog : null);
+            if (!logs.SequenceEqual(Logs))
+            {
+                Logs = logs;
+                RaiseAll(nameof(Logs), nameof(HasLogs), nameof(HasNoLogs), nameof(LogsText), nameof(HasOwnLogs));
+                await ShowLogAsync(logs.Any(l => l.Log.File == ShownLog) ? ShownLog : null);
+            }
+            await LookForAntiCheatAsync(exe);
         }
         finally { _looking--; }
     }
@@ -192,19 +195,6 @@ public sealed class GameViewModel : ObservableObject
     private readonly IReadOnlyDictionary<ComponentKind, ICommand> _editWrapper;
     public IReadOnlyList<WrapperLine> WrapperLines { get; private set; } = [];
     public bool HasNoWrappers => WrapperLines.Count == 0;
-
-    /// <summary>What has to be set up for the options of this project to matter.</summary>
-    private static Engines EnginesOf(ComponentKind kind) => kind switch
-    {
-        ComponentKind.Real => Engines.Real,
-        ComponentKind.OpenAlSoft => Engines.OpenAlSoft | Engines.Dsoal,
-        ComponentKind.DgVoodoo => Engines.DgVoodoo,
-        ComponentKind.Xidi => Engines.Xidi,
-        ComponentKind.DxWnd => Engines.DxWnd,
-        ComponentKind.DxWrapper => Engines.DxWrapper,
-        ComponentKind.Dxvk => Engines.Dxvk,
-        _ => Engines.None,
-    };
 
     private static string ChangesOf(ComponentKind kind, string exe)
     {
@@ -280,10 +270,10 @@ public sealed class GameViewModel : ObservableObject
         return check;
     }
 
-    private enum WhyNoLog { Unknown, MusicFirst, Admin, Steam }
+    private enum WhyNoLog { Unknown, MusicFirst, Admin, Store }
 
     /// <summary>Why a game does not learn that it shall write a log.</summary>
-    private static WhyNoLog WhyNotPassedOn(string exe) => GameScanner.SteamStart(exe) is not null ? WhyNoLog.Steam : AdminStart.IsNeeded(exe) ? WhyNoLog.Admin : WhyNoLog.Unknown;
+    private static WhyNoLog WhyNotPassedOn(string exe) => GameScanner.StoreStart(exe) is not null ? WhyNoLog.Store : AdminStart.IsNeeded(exe) ? WhyNoLog.Admin : WhyNoLog.Unknown;
 
     private CheckLine Describe(ComponentKind kind, string? file, DateTime? started, string name, Func<WhyNoLog> why)
     {
@@ -295,7 +285,7 @@ public sealed class GameViewModel : ObservableObject
                 {
                     WhyNoLog.MusicFirst => new CheckLine(Texts.F("{0} was most likely not loaded: this game opens DirectMusic first, and Windows then loads its own DirectSound. It helps to use reAL with reDM.", name), IsWarning: true),
                     WhyNoLog.Admin => new CheckLine(Texts.F("{0}: no log since the start. Windows starts this game with administrator rights and then does not pass on the request for a log. The sound may work all the same.", name)),
-                    WhyNoLog.Steam => new CheckLine(Texts.F("{0}: no log since the start. Steam starts this game and does not pass on the request for a log. The sound may work all the same.", name)),
+                    WhyNoLog.Store => new CheckLine(Texts.F("{0}: no log since the start. {1} starts this game and does not pass on the request for a log. The sound may work all the same.", name, GameScanner.StoreStart(Exe)?.Store)),
                     _ => new CheckLine(Texts.F("{0}: no log since the start. Either it was not loaded, or a launcher has started the game anew.", name), IsWarning: true),
                 };
         return c is null ? new CheckLine(Texts.F("{0}: not checked yet. Start the game from here, play a moment and look here again.", name))
@@ -372,6 +362,7 @@ public sealed class GameViewModel : ObservableObject
     public bool HasXidi => State.Engines.HasFlag(Engines.Xidi);
     public bool HasDxWrapper => (State.Engines & Engines.DxWrapper) != 0;
     public bool HasDxvk => State.Engines.HasFlag(Engines.Dxvk);
+    public bool HasSpecialK => State.Engines.HasFlag(Engines.SpecialK);
     public bool HasDxWnd => State.Engines.HasFlag(Engines.DxWnd);
     /// <summary>What replaces the sound leaves a log to look into; the wrappers do not.</summary>
     public bool HasLastRun => (State.Engines & Engines.Sound) != 0;
@@ -393,6 +384,7 @@ public sealed class GameViewModel : ObservableObject
             if (State.DxWndVersion is { } w) parts.Add($"DxWnd {w}");
             if (State.DxWrapperVersion is { } p) parts.Add($"dxwrapper {p}");
             if (State.DxvkVersion is { } v) parts.Add($"DXVK {v}");
+            if (State.SpecialKVersion is { } k) parts.Add($"Special K {k}");
             if (State.Engines.HasFlag(Engines.D3drm)) parts.Add("D3DRM");
             if (State.Engines.HasFlag(Engines.LargeAddress)) parts.Add("4 GB");
             if (State.Engines.HasFlag(Engines.OneCore)) parts.Add(Texts.T("one core"));
@@ -483,25 +475,23 @@ public sealed class GameViewModel : ObservableObject
             _choice = value;
             if (Limiter is null) ForgetLimit();
             if (UseDxWnd && _canWrite is null) LookAsync().Go();
-            RaiseAll(nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseDsoal), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
-                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDxvk), nameof(LacksVulkan), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
+            RaiseAll(nameof(IsLocked), nameof(Offers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(ShowAllText), nameof(CanShowAll), nameof(UseReal), nameof(UseWinmm), nameof(UseDsoal), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
+                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
             RefreshLimit();
             Recommended.RefreshPlan();
         }
     }
-    /// <summary>The same for DSOAL.</summary>
-    public bool CanUseOpenAl => Analysis.Bits is Bits.X86 or Bits.X64;
     public bool UseReal { get => Choice.HasFlag(Engines.Real); set => Take(Engines.Real, value); }
-    public bool UseWinmm { get => Choice.HasFlag(Engines.RealWinmm); set => Choice = value ? Wrappers.Adjust(Choice | Engines.Real | Engines.RealWinmm, Engines.Real) : Choice & ~Engines.RealWinmm; }
+    public bool UseWinmm { get => Choice.HasFlag(Engines.RealWinmm); set => Choice = value ? Wrappers.Adjust(Choice | Engines.Real | Engines.RealWinmm, Engines.Real, Analysis) : Choice & ~Engines.RealWinmm; }
     public bool UseDsoal { get => Choice.HasFlag(Engines.Dsoal); set => Take(Engines.Dsoal, value); }
     public bool UseOpenAl { get => Choice.HasFlag(Engines.OpenAlSoft); set => Choice = value ? Choice | Engines.OpenAlSoft : Choice & ~Engines.OpenAlSoft; }
 
     // ---------------------------------------------------------------- the other wrappers: only what the user ticks
 
     private bool Has(Engines e) => (Choice & e) != 0;
-    private void Take(Engines e, bool on) => Choice = Wrappers.Adjust(on ? Choice | e : Choice & ~e, e);
+    private void Take(Engines e, bool on) => Choice = Wrappers.Adjust(on ? Choice | e : Choice & ~e, e, Analysis);
 
-    public bool UseDgVoodoo { get => Has(Engines.DgVoodoo); set { if (value != UseDgVoodoo) Choice = Wrappers.Adjust(value ? Choice | Wrappers.DgVoodooFor(Analysis) : Choice & ~Engines.DgVoodoo, Engines.DgVoodoo); } }
+    public bool UseDgVoodoo { get => Has(Engines.DgVoodoo); set { if (value != UseDgVoodoo) Choice = Wrappers.Adjust(value ? Choice | Wrappers.DgVoodooFor(Analysis) : Choice & ~Engines.DgVoodoo, Engines.DgVoodoo, Analysis); } }
     public bool UseDirectDraw { get => Has(Engines.DgDirectDraw); set => Take(Engines.DgDirectDraw, value); }
     public bool UseDirect3D8 { get => Has(Engines.DgDirect3D8); set => Take(Engines.DgDirect3D8, value); }
     public bool UseDirect3D9 { get => Has(Engines.DgDirect3D9); set => Take(Engines.DgDirect3D9, value); }
@@ -511,11 +501,10 @@ public sealed class GameViewModel : ObservableObject
     public bool UseDInputTo8 { get => Has(Engines.DInputTo8); set => Take(Engines.DInputTo8, value); }
     public bool UseXidi { get => Has(Engines.Xidi); set => Take(Engines.Xidi, value); }
     public bool UseDxWnd { get => Has(Engines.DxWnd); set => Take(Engines.DxWnd, value); }
-    public bool UseDxWrapper { get => Has(Engines.DxWrapper); set { if (value != UseDxWrapper) Choice = Wrappers.Adjust(value ? Choice | Wrappers.DxWrapperFor(Analysis) : Choice & ~Engines.DxWrapper, Engines.DxWrapper); } }
+    public bool UseDxWrapper { get => Has(Engines.DxWrapper); set { if (value != UseDxWrapper) Choice = Wrappers.Adjust(value ? Choice | Wrappers.DxWrapperFor(Analysis) : Choice & ~Engines.DxWrapper, Engines.DxWrapper, Analysis); } }
+    public bool CanUseOpenAl => Analysis.Bits is Bits.X86 or Bits.X64;
     public bool UseDxvk { get => Has(Engines.Dxvk); set => Take(Engines.Dxvk, value); }
-    /// <summary>(What is ticked can always be unticked.)</summary>
-    public bool CanUseDxvk => HasDxvk || Wrappers.CanUseDxvk(Analysis);
-    public bool LacksVulkan => UseDxvk && !Vulkan.IsInstalled(Analysis.Bits);
+    public bool UseSpecialK { get => Has(Engines.SpecialK); set => Take(Engines.SpecialK, value); }
     // (one of four: a button that goes out says nothing, the one that comes on does)
     public bool UseDxDirectDraw { get => Has(Engines.DxDirectDraw); set { if (value) Take(Engines.DxDirectDraw, true); } }
     public bool UseDxDDrawCompat { get => Has(Engines.DxDDrawCompat); set { if (value) Take(Engines.DxDDrawCompat, true); } }
@@ -558,7 +547,7 @@ public sealed class GameViewModel : ObservableObject
                 ShowWrappers = true;
                 Choice |= _tickedForLimit;
             }
-            else if (!value && _tickedForLimit != Engines.None && (Choice & Engines.DgVoodoo) == _tickedForLimit)
+            else if (!value && _tickedForLimit != Engines.None && (Choice & Engines.DgVoodoo) == _tickedForLimit && !UseSpecialK)
             {
                 Take(_tickedForLimit, false);
             }
@@ -598,7 +587,7 @@ public sealed class GameViewModel : ObservableObject
     private static List<(ComponentKind, string)> LimitsOf(string exe)
     {
         var found = new List<(ComponentKind, string)>();
-        foreach (var e in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxDirect3D9, Engines.Dxvk })
+        foreach (var e in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxDirect3D9, Engines.Dxvk, Engines.SpecialK })
         {
             var (kind, option) = Wrappers.FrameLimitOf(e)!.Value;
             try { if (File.Exists(OptionFile.PathOf(kind, exe)) && OptionFile.ForGame(kind, exe).Get(option) is { } value) found.Add((kind, value)); }
@@ -608,7 +597,55 @@ public sealed class GameViewModel : ObservableObject
         return found;
     }
 
-    /// <summary>What only 32-bit games have: all but OpenAL Soft, DSOAL, DXVK, Direct3D 9 and Xidi.</summary>
+    // ---------------------------------------------------------------- what makes sense here
+
+    private (string Exe, IReadOnlyList<string> Found)? _antiCheat;
+    private IReadOnlyList<string> AntiCheats => _antiCheat is { } a && a.Exe == Exe ? a.Found : [];
+
+    /// <summary>The whole folder is read for this, so only for the game in view and once.</summary>
+    private async Task LookForAntiCheatAsync(string exe)
+    {
+        if (_antiCheat?.Exe == exe || _main.Games.Selected != this) return;
+        var folder = _game.Folder;
+        var found = await Task.Run(() => AntiCheat.Find(exe, folder));
+        if (exe != Exe) return;
+        _antiCheat = (exe, found);
+        if (found.Count > 0) RefreshOffers();
+    }
+
+    /// <summary>What the page offers for a part, by its name in the view.</summary>
+    public OfferList Offers => new(this);
+
+    internal Offer OfferOf(Engines part)
+    {
+        var obstacle = ObstacleTo(part);
+        // (what is ticked or set up can always be taken back)
+        var isThere = ((Choice | State.Engines) & part) != 0;
+        return new(isThere || !IsHidden(part) || ShowAll, isThere || obstacle is not { IsCertain: true }, obstacle?.Text);
+    }
+
+    private Obstacle? ObstacleTo(Engines part) => Suitability.Of(part, Analysis, _main.Computer.Info, AntiCheats);
+
+    /// <summary>What does not suit the game is only in the way. What this computer lacks is shown with the reason: that can change.</summary>
+    private bool IsHidden(Engines part) => ((Choice | State.Engines) & part) == 0 && Suitability.Of(part, Analysis, null, AntiCheats) is not null;
+
+    private static readonly Engines[] WrapperParts = [Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.Dxvk, Engines.SpecialK, Engines.D3drm, Engines.DInputTo8, Engines.Xidi];
+    private static readonly Engines[] SubParts = [Engines.DgDirectDraw, Engines.DgDirect3D8, Engines.DgDirect3D9, Engines.DgGlide];
+    private int HiddenCount => WrapperParts.Concat([Engines.Real, Engines.Dsoal, Engines.OpenAlSoft]).Concat(Is32Bit ? [Engines.LargeAddress, Engines.OneCore] : []).Concat(UseDgVoodoo ? SubParts : []).Count(IsHidden);
+
+    public bool HasWrapperOffers => CanUseWrappers && (ShowAll || !WrapperParts.All(IsHidden));
+    public bool HasMarkOffers => Is32Bit && (ShowAll || !IsHidden(Engines.LargeAddress) || !IsHidden(Engines.OneCore));
+    private bool _showAll;
+    public bool ShowAll { get => _showAll; set { if (Set(ref _showAll, value)) RefreshOffers(); } }
+    public bool CanShowAll => ShowAll || HiddenCount > 0;
+    public string ShowAllText => HiddenCount is > 0 and var n ? Texts.F("Also show what does not suit this game ({0})", n) : Texts.T("Also show what does not suit this game");
+
+    internal void RefreshOffers() => RaiseAll(nameof(Offers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(CanShowAll), nameof(ShowAllText));
+
+    /// <summary>Copy protection that Windows itself no longer lets run.</summary>
+    public bool HasSafeDisc => Analysis.Protection == "SafeDisc";
+
+    /// <summary>What only 32-bit games have: all but OpenAL Soft, DSOAL, DXVK, Special K, Direct3D 9 and Xidi.</summary>
     public bool Is32Bit => Analysis.Bits == Bits.X86;
     public bool CanUseWrappers => Wrappers.Possible(Analysis.Bits) != Engines.None;
     public bool CanUseLargeAddress => Is32Bit && (!Analysis.LargeAddress || State.Engines.HasFlag(Engines.LargeAddress));
@@ -657,7 +694,7 @@ public sealed class GameViewModel : ObservableObject
             if (idle.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. It may belong to a mod, which then does not work as long as the wrapper is set up. It is backed up and put back when you restore the original.", string.Join(", ", idle)));
             if (xidi.Count > 0) texts.Add(Texts.F("Already in the folder and not from WiReWrap: {0}. Xidi takes its place and loads it itself, so that a mod can go on working. It is put back when you restore the original.", string.Join(", ", xidi)));
             if (loader.Count > 0) texts.Add(Texts.F("A mod loader (Ultimate ASI Loader) is in the folder as {0}. dxwrapper takes its place and loads the mods (.asi files) itself. The loader is put back when you restore the original.", string.Join(", ", loader)));
-            if (State.ReShade && UseDgVoodoo) texts.Add(Texts.T("ReShade works together with dgVoodoo 2 if you install it for “Direct3D 10/11/12” instead: that is what dgVoodoo 2 draws with."));
+            if (State.ReShade && UseDgVoodoo && !UseSpecialK) texts.Add(Texts.T("ReShade works together with dgVoodoo 2 if you install it for “Direct3D 10/11/12” instead: that is what dgVoodoo 2 draws with."));
             return string.Join("\n\n", texts);
         }
     }
@@ -704,6 +741,7 @@ public sealed class GameViewModel : ObservableObject
             var runtime = _main.Updates.Runtime;
             if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])), canCancel: true)) return;
         }
+        if (UseSpecialK && !HasSpecialK && !await AllowsSpecialKAsync()) return;
         var hadReal = State.Engines.HasFlag(Engines.Real);
         // (what was entered here goes before what is recommended)
         RecommendedSetting? limit = HasNewLimit && Limiter is { } l ? new(l.Kind, l.Option, LimitWanted) : null;
@@ -712,6 +750,17 @@ public sealed class GameViewModel : ObservableObject
         if (CanTurnReDmOn && !hadReal && _main.Ask(new(Texts.T("Turn on reDM?"),
                 Texts.T("This game opens its music through DirectMusic first. Windows then loads its own DirectSound, and reAL most likely stays without effect.\n\nWith reDM, reAL plays the music too and is loaded in time. For this, Windows is told to use it as DirectMusic for your user account. Only games with reDM turned on use it.") + MissingInstruments,
                 Texts.T("Turn on reDM"), Texts.T("Continue without")) { IsDoDefault = !_losesInstruments, IsWarning = _losesInstruments })) await TurnReDmOnAsync();
+    }
+
+    /// <summary>Asks before a game with protection against cheating gets something that may count as such.</summary>
+    private async Task<bool> AllowsSpecialKAsync()
+    {
+        var (exe, folder) = (Exe, _game.Folder);
+        IReadOnlyList<string> found = [];
+        if (!await Job.RunAsync(Texts.F("Examining {0} …", Path.GetFileName(exe)), async () => found = await Task.Run(() => AntiCheat.Find(exe, folder)))) return false;
+        return found.Count == 0 || _main.Ask(new("Special K",
+            Texts.F("This game has protection against cheating: {0}. It can take Special K for a cheat and ban you from playing online, even if you only want a better picture.\n\nSet up Special K all the same? Then play only alone or in your own network.", string.Join(", ", found)),
+            Texts.T("Set up"), Texts.T("Cancel")) { IsWarning = true });
     }
 
     // ---------------------------------------------------------------- a game that opens its music before its sound
@@ -999,7 +1048,7 @@ public sealed class GameViewModel : ObservableObject
         if (!isOn) return;
         if (isNew) SetOwnRealIni(exe);
         _main.Games.Update();
-        _main.Tell(why == WhyNoLog.Steam ? Texts.F("Only Steam can start {0}. So that reAL still writes a log, “Log” is now turned on in its settings for this game.", Title)
+        _main.Tell(why == WhyNoLog.Store ? Texts.F("Only {1} can start {0}. So that reAL still writes a log, “Log” is now turned on in its settings for this game.", Title, GameScanner.StoreStart(exe)?.Store)
             : Texts.F("Windows starts {0} with administrator rights. So that reAL still writes a log, “Log” is now turned on in its settings for this game.", Title));
     }
 
@@ -1010,17 +1059,17 @@ public sealed class GameViewModel : ObservableObject
         var start = ++_starts;
         Failed = null;
         Process? game = null;
-        string? steam = null;
+        string? store = null;
         if (!await Job.RunAsync(Texts.F("Starting {0} …", title), async () =>
         {
             await CheckCompleteAsync(exe);
             await LogByFileAsync(exe, engines);
             await Task.Run(() =>
             {
-                steam = GameScanner.SteamStart(exe);
-                if (steam is not null)
+                store = GameScanner.StoreStart(exe)?.Address;
+                if (store is not null)
                 {
-                    try { Process.Start(new ProcessStartInfo(steam) { UseShellExecute = true })?.Dispose(); }
+                    try { Process.Start(new ProcessStartInfo(store) { UseShellExecute = true })?.Dispose(); }
                     catch (Win32Exception e) { throw new UserException(Texts.F("{0} could not be started: {1}", title, MainViewModel.ReasonOf(e, exe)), e); }
                     return;
                 }
@@ -1044,10 +1093,23 @@ public sealed class GameViewModel : ObservableObject
                 }
             });
         })) _started = null;
-        // (how long Steam takes until the game runs is not known)
+        // (how long the store takes until the game runs is not known)
         if (game is not null) WatchAsync(game, start).Go();
         // (what came of it is what counts when the user comes back)
-        if (_started is not null && HasLastRun && _main.Games.Selected == this && (game ?? (object?)steam) is not null) _main.Games.Part = GamePart.Logs;
+        if (_started is not null && HasLastRun && _main.Games.Selected == this && (game ?? (object?)store) is not null) _main.Games.Part = GamePart.Logs;
         await LookAsync();
     }
+}
+
+/// <summary>How a part is offered for a game.</summary>
+/// <param name="Why">What speaks against it.</param>
+public sealed record Offer(bool IsShown, bool IsEnabled, string? Why)
+{
+    public bool HasWhy => Why is not null;
+}
+
+/// <summary>Lets the view ask for an offer by the name of its part.</summary>
+public sealed class OfferList(GameViewModel game)
+{
+    public Offer this[string part] => game.OfferOf(Enum.Parse<Engines>(part));
 }

@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 First version.
 
-- Finds 517 games with EAX in Steam, GOG, Epic, Ubisoft Connect, the registry and usual folders
+- Finds 517 games with EAX in Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, the registry and usual folders
 - Sets up reAL or OpenAL Soft with backup and restore
 - DSOAL as another way for games with DirectSound, instead of reAL, where you tick it
 - Options of reAL and OpenAL Soft, for all games or a single one
@@ -50,6 +50,9 @@ First version.
 - Shows the logs of a game beside it, its own as well as those of the wrappers, and moves them to the recycle bin on request
 - Sets up dxwrapper, with its main options, as another way for games with DirectDraw or Direct3D up to 9; only after asking
 - Sets up DXVK, with its main options, as a further way for games with Direct3D 8 or 9; never by itself, and it says so if Vulkan is missing
+- Offers only what suits the game and the computer and says why for the rest: “This PC” shows the graphics card, Direct3D, Vulkan, the screens with HDR, and the speakers set up in Windows; what cannot work with them is turned off
+- Recognises DOSBox and ScummVM, copy protection (SafeDisc, SecuROM, StarForce) and anti-cheat software in a game’s files
+- Sets up Special K, with some of its options, for HDR, a steady frame rate and a window without a frame: in games with Direct3D 10 to 12, and in older ones together with dgVoodoo 2; never by itself, and only after a warning if the game has anti-cheat software
 - Shows the interfaces recognised in a game, among them EAX with its version and Direct3D 10 to 12
 - Skips the videos at the start of games: known ones for 75 games and others found by their name, only files that really are videos; they are renamed, not deleted
 - Links to widescreen fixes, fan patches and new engines for 83 games
@@ -63,5 +66,5 @@ First version.
 - Puts reAL where Union and SystemPack load it from in Gothic 1 and 2, and turns off SystemPack's own surround sound (`FixMss`); without either, offers to turn on reDM, without which reAL is not loaded there; it is registered for the user alone, needs no administrator rights and writes a log of its own; says beforehand if instruments will be missing in the music, and offers to turn reDM off again after the last game that uses it
 - Runs once at a time; keeps only the newest version of each project
 - Explains errors in plain words and notes them in a file of its own, which goes into the report
-- The window comes back where it was; Ctrl+F leads to the filter, F5 searches for games or updates again
+- The window comes back where it was; Ctrl+F leads to the filter, F5 searches for games or updates, or looks at this PC, again
 - English, German, French and Spanish

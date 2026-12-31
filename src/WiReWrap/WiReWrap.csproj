@@ -12,6 +12,8 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The search reads hundreds of files at once. Without this, their memory stays with the program although nothing is in it any more -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
     <Resource Include="app.ico" />
     <AssemblyMetadata Include="GitHubRepository" Value="$(GitHubRepository)" Condition="'$(GitHubRepository)' != ''" />
     <AssemblyMetadata Include="Standalone" Value="true" Condition="'$(SelfContained)' == 'true'" />

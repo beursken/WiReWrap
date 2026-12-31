@@ -43,6 +43,8 @@ public enum Engines
     Dsoal = 262144,
     /// <summary>DXVK in place of Direct3D 8 and 9: they are drawn with Vulkan.</summary>
     Dxvk = 524288,
+    /// <summary>Special K as the game's dxgi.dll, for what is drawn with Direct3D 10 to 12, by the game itself or by dgVoodoo.</summary>
+    SpecialK = 1048576,
 
     /// <summary>What is changed in the program file itself.</summary>
     Marks = LargeAddress | OneCore,
@@ -55,7 +57,7 @@ public enum Engines
 [Flags]
 public enum InputApis { None = 0, DirectInput = 1, DirectInput8 = 2, WinMm = 4 }
 
-/// <summary>The interfaces after Direct3D 9. The wrappers here do not reach them; they are only told.</summary>
+/// <summary>The interfaces after Direct3D 9. Of the wrappers here only Special K reaches them.</summary>
 [Flags]
 public enum NewDirect3D { None = 0, Direct3D10 = 1, Direct3D11 = 2, Direct3D12 = 4 }
 
@@ -72,6 +74,10 @@ public sealed record GameAnalysis(Bits Bits, bool DirectSound, bool OpenAl, Engi
     public bool LargeAddress { get; init; }
     /// <summary>The same for the mark for one core.</summary>
     public bool OneCore { get; init; }
+    /// <summary>The copy protection around the program, or null.</summary>
+    public string? Protection { get; init; }
+    /// <summary>What the program is if it is not the game itself but plays it, or null.</summary>
+    public string? Emulator { get; init; }
 
     public bool Supported => Recommended != Engines.None;
 }
@@ -131,9 +137,15 @@ public static partial class GameAnalyzer
                 // (a library that knows waveOut proves nothing, and one for films or sound knows every interface)
                 if (!Middleware().IsMatch(Path.GetFileName(dll))) seen.UnionWith(more);
             }
+            // (some engines keep the part that draws one folder further down)
+            if (!seen.Overlaps(Drawing))
+                foreach (var dll in Directory.EnumerateDirectories(dir).Where(d => !SkipDir().IsMatch(Path.GetFileName(d))).SelectMany(d => Directory.EnumerateFiles(d, "*.dll", new EnumerationOptions()))
+                    .Where(f => !Replacements.Contains(Path.GetFileName(f)) && !Middleware().IsMatch(Path.GetFileName(f))).Take(MaxDlls))
+                    if (PeFile.Read(dll) is var part && part.Bits == pe.Bits) seen.UnionWith(Look(dll, part).Intersect(Drawing));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Examining " + exe); }
-        return Decide(pe.Bits, ds, al, wave, info, fmod) with
+        var emulator = EmulatorOf(Path.GetFileNameWithoutExtension(exe));
+        return (emulator is null ? Decide(pe.Bits, ds, al, wave, info, fmod) : new(pe.Bits, false, false, Engines.None, Texts.Mark("This program plays the game for an old system and does its sound itself: reAL has no effect there."))) with
         {
             Graphics = (seen.Contains("ddraw.dll") ? Engines.DgDirectDraw : 0) | (seen.Contains("d3d8.dll") ? Engines.DgDirect3D8 : 0) | (seen.Contains("d3d9.dll") ? Engines.DgDirect3D9 : 0)
                 | (seen.Overlaps(["glide.dll", "glide2x.dll", "glide3x.dll"]) ? Engines.DgGlide : 0) | (seen.Contains("d3drm.dll") ? Engines.D3drm : 0),
@@ -142,7 +154,7 @@ public static partial class GameAnalyzer
             Newer = (seen.Overlaps(["d3d10.dll", "d3d10_1.dll"]) ? NewDirect3D.Direct3D10 : 0) | (seen.Contains("d3d11.dll") ? NewDirect3D.Direct3D11 : 0) | (seen.Contains("d3d12.dll") ? NewDirect3D.Direct3D12 : 0),
             // (FMOD brings the marks of every version with it)
             Eax = fmod ? 0 : EaxMarks.Where(m => seen.Contains(m.Mark)).Select(m => m.Version).DefaultIfEmpty().Max(),
-            LargeAddress = pe.LargeAddress, OneCore = pe.OneCore,
+            LargeAddress = pe.LargeAddress, OneCore = pe.OneCore, Protection = pe.Protection, Emulator = emulator,
         };
     }
 
@@ -169,6 +181,12 @@ public static partial class GameAnalyzer
         };
         return new GameAnalysis(bits, ds, al, engines, reason);
     }
+
+    private static string? EmulatorOf(string name) =>
+        name.StartsWith("dosbox", StringComparison.OrdinalIgnoreCase) ? "DOSBox" : name.StartsWith("scummvm", StringComparison.OrdinalIgnoreCase) ? "ScummVM" : null;
+
+    /// <summary>What says how the game draws.</summary>
+    private static readonly string[] Drawing = ["ddraw.dll", "d3d8.dll", "d3d9.dll", "glide.dll", "glide2x.dll", "glide3x.dll", "opengl32.dll", "d3d10.dll", "d3d10_1.dll", "d3d11.dll", "d3d12.dll"];
 
     private const string Ds = "dsound.dll", Al = "openal32", Wave = "waveoutopen", Joy = "joygetpos", Fmod = "fmod wasapi output";
     private static readonly string[] Marks =
@@ -228,7 +246,7 @@ public static partial class GameAnalyzer
         }
     }
 
-    [GeneratedRegex(@"unins|uninst|^setup|^install|vc_?redist|dxsetup|dxwebsetup|directx|dotnet|crash|touchup|cleanup|^eareg|^ereg|physx|oalinst|punkbuster|pbsvc|gamespy|7z|register|^lotricon$|dosbox", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"unins|uninst|^setup|^install|vc_?redist|dxsetup|dxwebsetup|directx|dotnet|crash|touchup|cleanup|^eareg|^ereg|physx|oalinst|punkbuster|pbsvc|gamespy|7z|register|^lotricon$|dosbox|gamelaunchhelper", RegexOptions.IgnoreCase)]
     private static partial Regex Never();
     [GeneratedRegex(@"launch|config|setup|settings|editor|server|ded$|worldbuilder|builder|patch|updat|bench|tool|viewer|report|test|sdk|help|radeon|autorun|unrealed|syscheck|cdkey", RegexOptions.IgnoreCase)]
     private static partial Regex Seldom();

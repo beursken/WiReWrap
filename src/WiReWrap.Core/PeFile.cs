@@ -11,6 +11,8 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
     /// <summary>Whether the program may use more than 2 GB of memory.</summary>
     public bool LargeAddress { get; init; }
     public bool OneCore { get; init; }
+    /// <summary>The copy protection around the program, known by the sections it adds, or null.</summary>
+    public string? Protection { get; init; }
 
     public static readonly PeFile None = new(Bits.Unknown, new HashSet<string>());
 
@@ -28,13 +30,21 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
                 Machine.Amd64 => Bits.X64,
                 _ => Bits.Other,
             };
-            return new PeFile(bits, ReadImports(pe)) { LargeAddress = h.CoffHeader.Characteristics.HasFlag(Characteristics.LargeAddressAware), OneCore = h.CoffHeader.Characteristics.HasFlag(Characteristics.UpSystemOnly) };
+            return new PeFile(bits, ReadImports(pe)) { LargeAddress = h.CoffHeader.Characteristics.HasFlag(Characteristics.LargeAddressAware), OneCore = h.CoffHeader.Characteristics.HasFlag(Characteristics.UpSystemOnly), Protection = ProtectionOf(h.SectionHeaders.Select(x => x.Name)) };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentException)
         {
             return None;
         }
     }
+
+    private static string? ProtectionOf(IEnumerable<string> sections) => sections.Select(s => s.ToLowerInvariant() switch
+    {
+        "stxt371" or "stxt774" => "SafeDisc",
+        ".cms_t" or ".cms_d" or ".securom" => "SecuROM",
+        ".sforce" or ".sforce3" => "StarForce",
+        _ => null,
+    }).FirstOrDefault(p => p is not null);
 
     /// <summary>Whether this stands among the resources, where the manifest is. Only they are read, however large the program is.</summary>
     public static bool HasInResources(string path, ReadOnlySpan<byte> text)

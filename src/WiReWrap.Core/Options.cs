@@ -253,6 +253,7 @@ public sealed class OptionFile
         {
             ComponentKind.OpenAlSoft => (false, IniFile.Utf8, true),
             ComponentKind.Dxvk => (false, IniFile.Utf8, false),
+            ComponentKind.SpecialK => (true, IniFile.Utf8, false),
             _ => (true, IniFile.Ansi, false),
         };
         IniFile? ini = null;
@@ -271,6 +272,7 @@ public sealed class OptionFile
         ComponentKind.DxWnd => DxWndOptions.All,
         ComponentKind.DxWrapper => DxWrapperOptions.All,
         ComponentKind.Dxvk => DxvkOptions.All,
+        ComponentKind.SpecialK => SpecialKOptions.All,
         _ => [],
     };
 
@@ -299,6 +301,8 @@ public sealed class OptionFile
         ComponentKind.DxWnd => "dxwnd.dxw",
         ComponentKind.DxWrapper => "dxwrapper.ini",
         ComponentKind.Dxvk => "dxvk.conf",
+        // (it is named after the DLL)
+        ComponentKind.SpecialK => "dxgi.ini",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     });
 
@@ -311,6 +315,8 @@ public sealed class OptionFile
         var v = _ini.Get(o.Section, o.Key, _headless);
         if (o.Bit != 0 && v is not null) v = (Number(v) & o.Bit) != 0 ? "true" : "false";
         if (o.With.Any(w => (Number(_ini.Get(o.Section, w.Key)) & w.Bit) == 0)) return null;
+        // (it writes down every setting itself, a limit of 60 as "60.000000", and one that is off as 0 or less)
+        if (Kind == ComponentKind.SpecialK && o.Type == OptionType.Number && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var d)) v = Math.Max(d, o.Min).ToString("0.###", CultureInfo.InvariantCulture);
         // (to OpenAL Soft an empty value takes back what an earlier file says)
         if (v is "" && Kind == ComponentKind.OpenAlSoft) return o.Default;
         return Complete && v is not null && v.Equals(o.Default, StringComparison.OrdinalIgnoreCase) ? null : v;

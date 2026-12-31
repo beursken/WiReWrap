@@ -25,6 +25,7 @@ game that runs well worse:
 | Graphics: Glide, DirectDraw, Direct3D up to 9 | [dgVoodoo 2](https://github.com/dege-diosg/dgVoodoo2), with its main options. On rendering errors, first try the virtual GeForce 9800 GT with suitable video memory |
 | The same up to Direct3D 9, if dgVoodoo 2 does not help | [dxwrapper](https://github.com/elishacloud/dxwrapper), with its main options and DDrawCompat built in, only after asking |
 | Direct3D 8 and 9, if neither helps | [DXVK](https://github.com/doitsujin/dxvk), with its main options, through Vulkan. It needs a graphics card with Vulkan 1.4; its authors do not support it on Windows. Not for multiplayer, where replaced graphics files can count as cheating |
+| No HDR, an unsteady frame rate, no window without a frame | [Special K](https://github.com/SpecialKO/SpecialK), with some of its options, for games with Direct3D 10 to 12, and for older ones behind dgVoodoo 2. Not for multiplayer: it can count as cheating, and WiReWrap warns if it finds anti-cheat software in the game |
 | Mouse, keyboard, controllers in DirectInput 1 to 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
 | Xbox controllers in DirectInput or WinMM | [Xidi](https://github.com/samuelgr/Xidi), with its main options; needs Microsoft's Visual C++ runtime, which WiReWrap can download from Microsoft |
 | Fullscreen only, or running too fast | [DxWnd](https://sourceforge.net/projects/dxwnd/), with its main options, only after asking (experimental) |
@@ -36,10 +37,11 @@ game that runs well worse:
 - Contains none of these projects: each is downloaded from the project itself, in its current version, only once you set it up for a game
 - Uses packages or unpacked folders that you already have instead of downloading them, compares them with the checksums
   of the project, and asks before it takes anything it cannot verify
-- Knows 517 games with EAX and looks for them in Steam, GOG, Epic, Ubisoft Connect, the registry and usual game folders
+- Knows 517 games with EAX and looks for them in Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, the registry and usual game folders
 - Shows the options of reAL and OpenAL Soft, for all games or a single one; those of OpenAL Soft also apply to DSOAL
 - Shows after a start from WiReWrap whether the game really used EAX
 - Shows which interfaces it recognised in a game: DirectSound, EAX and its version, OpenAL, Direct3D up to 12, Glide, OpenGL, DirectInput
+- Offers only what suits the game and this PC, judged by the program file, the folder, the graphics card, the screens and the speakers, and says why for the rest; “This PC” shows what was recognised
 - Skips the videos at the start of a game, if you like
 - Links to widescreen fixes, fan patches and new engines for 83 games
 - Sound profiles (headphones, two speakers, 5.1, 7.1) set reAL and OpenAL Soft at once
@@ -99,7 +101,7 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 | Another `dinput.dll` or `dinput8.dll`, when you set up Xidi | Xidi takes its place and loads it (`[Import]` in `Xidi.ini`) |
 | Gothic 1 and 2 with Union or SystemPack | Union gets reAL or DSOAL in `System\Autorun` as well; for SystemPack that is named in `pre.load`, and `FixMss` is set to 0. “Restore original” undoes both. Without either, the game opens DirectMusic first and never loads reAL; WiReWrap then offers to turn on reDM, for your user account and without administrator rights. reAL 3.3.1 cannot play compressed instruments, of which Gothic 2 has many: with reDM they are missing in the music, so Union or SystemPack is the better way. A game that Windows starts with administrator rights ignores it |
 | `dinput8.dll`, when you set up dinputto8 | It stays; dinputto8 loads it by itself |
-| ReShade, when you set up dgVoodoo 2 | It is backed up and rests. Install ReShade for “Direct3D 10/11/12”, then both work |
+| ReShade, when you set up dgVoodoo 2 | It is backed up and rests. Install ReShade for “Direct3D 10/11/12”, then both work, but not together with Special K, which has the same file name `dxgi.dll` |
 | Anything else | It is backed up and rests until you remove the wrapper |
 
 ## Where things are
@@ -109,7 +111,8 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 | Downloaded components, logs of OpenAL Soft and reDM, errors of WiReWrap (`WiReWrap.log`), the last report and the program's settings | `%LOCALAPPDATA%\WiReWrap` |
 | reAL, all games | `%APPDATA%\reAL\reAL.ini` (the same file `reALcfg.exe` uses) |
 | OpenAL Soft and DSOAL, all games | `%APPDATA%\alsoft.ini` |
-| A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini` and `dxvk.conf` next to its program file |
+| A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini`, `dxvk.conf` and `dxgi.ini` (Special K) next to its program file |
+| Special K, what it keeps itself | `logs` in the game's folder and `My Mods\SpecialK` in your documents; WiReWrap does not delete them |
 | Backups | `*.reAL-backup` and `*.WiReWrap-backup` in the game's folder |
 | Skipped videos | `*.WiReWrap-skipped`, where the video was |
 
