@@ -67,6 +67,7 @@ public partial class App : Application
         var main = new MainViewModel(paths);
         MainWindow = new MainWindow { DataContext = main };
         MainWindow.Show();
+        main.TellOfBeta(AppInfo.Build);
         main.StartAsync().Go();
         if (AppInfo.Build.CanUpdate) SelfUpdate.CleanUpAsync(AppInfo.Build.Exe).Go();
     }

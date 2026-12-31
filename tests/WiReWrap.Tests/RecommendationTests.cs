@@ -31,13 +31,15 @@ public class RecommendationTests
     public void EveryEntryIsForAGameOfTheList()
     {
         var games = GameDatabase.LoadEmbedded();
-        // (Emperor has no EAX and is therefore not in the list; its entry is found by title)
-        Assert.All(Recommendation.All.Where(r => !r.Name.StartsWith("Emperor", StringComparison.Ordinal)), r => Assert.NotNull(games.Match(r.Name)));
+        // (these have no EAX and are therefore not in the list; their entries are found by title)
+        Assert.All(Recommendation.All.Where(r => !r.Name.StartsWith("Emperor", StringComparison.Ordinal) && r.Name != "Total Annihilation"), r => Assert.NotNull(games.Match(r.Name)));
     }
 
     [Theory]
     [InlineData("Gothic II: Gold Edition", "Gothic 2")]
     [InlineData("Gothic 3", null)]
+    [InlineData("Total Annihilation: Commander Pack", "Total Annihilation")]
+    [InlineData("Total Annihilation: Kingdoms", null)]
     [InlineData("STAR WARS™ Knights of the Old Republic™ II - The Sith Lords™", "Star Wars: Knights of the Old Republic 2")]
     [InlineData("Max Payne 2", null)]
     [InlineData("Supreme Commander 2", null)]
@@ -51,6 +53,20 @@ public class RecommendationTests
         var info = GameDatabase.LoadEmbedded().Match(title) ?? GameDatabase.LoadEmbedded().Match("Unreal Tournament 2004");
         Assert.Matches(@"200[34]$", info!.Name);
         Assert.Null(Recommendation.For(title, info));
+    }
+
+    [Fact]
+    public void AGameThatLacksLiveIsToldOfXLiveLessNess()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"game\game.exe", text: "xlive.dll");
+        var lacks = GameAnalyzer.Analyze(exe, null).LacksLive;
+        Assert.Equal(!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "xlive.dll")), lacks);
+        Assert.Equal(Engines.XLiveLessNess, Recommendation.For("Any game", null, Game() with { Live = true, LacksLive = true })!.Engines);
+        Assert.Null(Recommendation.For("Any game", null, Game() with { Live = true }));
+        // (somebody has put the real one into the folder)
+        t.Pe(@"game\xlive.dll");
+        Assert.False(GameAnalyzer.Analyze(exe, null).LacksLive);
     }
 
     [Fact]

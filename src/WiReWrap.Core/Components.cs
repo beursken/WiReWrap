@@ -191,14 +191,18 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         catch (JsonException e) { throw new UserException(Texts.F("{0} gave an answer that cannot be read. Does this network ask you to sign in first?", HostOf(url)), e); }
     }
 
-    /// <summary>The newest version of WiReWrap itself, in the variant that is running.</summary>
+    /// <summary>The newest version of WiReWrap itself, in the variant that is running. A beta version learns of other beta versions too.</summary>
     /// <returns>Null as long as no version is published.</returns>
     public async Task<Release?> GetLatestAsync(AppBuild app, CancellationToken stop = default)
     {
-        GhRelease gh;
-        try { gh = await AskGitHubAsync(app.Repository, stop); }
+        GhRelease? gh;
+        try
+        {
+            gh = !app.IsBeta ? await AskGitHubAsync(app.Repository, stop)
+                : (await AskAsync<GhRelease[]>($"https://api.github.com/repos/{app.Repository}/releases?per_page=100", stop) ?? []).Where(r => r is { Tag: not null, Assets: not null }).MaxBy(r => r.Tag, VersionComparer.Instance);
+        }
         catch (UserException e) when (e.InnerException is HttpRequestException { StatusCode: HttpStatusCode.NotFound }) { return null; }
-        return Pick(app.Repository, a => a.Equals(app.AssetOf(gh.Tag.TrimStart('v')), StringComparison.OrdinalIgnoreCase), gh);
+        return gh is null ? null : Pick(app.Repository, a => a.Equals(app.AssetOf(gh.Tag.TrimStart('v')), StringComparison.OrdinalIgnoreCase), gh);
     }
 
     /// <summary>The program file out of a release of WiReWrap. Without a checksum it is not taken.</summary>
@@ -621,7 +625,16 @@ public sealed class VersionComparer : IComparer<string?>
 {
     public static readonly VersionComparer Instance = new();
 
+    /// <summary>A beta version comes before the finished one of the same number.</summary>
     public int Compare(string? a, string? b)
+    {
+        string[] x = (a ?? "").Split("-beta"), y = (b ?? "").Split("-beta");
+        return CompareNumbers(x[0], y[0]) is not 0 and var c ? c
+            : x.Length != y.Length ? y.Length.CompareTo(x.Length)
+            : x.Length > 1 ? CompareNumbers(x[1], y[1]) : 0;
+    }
+
+    private static int CompareNumbers(string a, string b)
     {
         int[] x = Numbers(a), y = Numbers(b);
         for (var i = 0; i < Math.Max(x.Length, y.Length); i++)
@@ -632,6 +645,6 @@ public sealed class VersionComparer : IComparer<string?>
         return 0;
     }
 
-    private static int[] Numbers(string? v) =>
-        [.. (v ?? "").Split('.', '-').Select(p => int.TryParse(p.TrimStart('r'), out var n) ? n : 0)];
+    private static int[] Numbers(string v) =>
+        [.. v.Split('.', '-').Select(p => int.TryParse(p.TrimStart('r', 'v'), out var n) ? n : 0)];
 }

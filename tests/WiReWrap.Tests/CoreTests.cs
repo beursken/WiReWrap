@@ -195,6 +195,20 @@ public class AnalyzerTests
         Assert.Equal(("", "-launch"), (FileMarks.StartArguments(old), FileMarks.StartArguments(now)));
     }
 
+    [Fact]
+    public void AGameThatAsksItsStarterIsStartedByIt()
+    {
+        using var t = new TempDir();
+        static string Wide(string s) => string.Concat(s.Select(c => c + "\0"));
+        const string Pipe = @"\\.\pipe\%08x";
+        var game = t.Pe(@"game\UAWEA.exe", text: Wide(Pipe) + new string(' ', 500));
+        Assert.Null(FileMarks.StarterOf(game));
+        t.Pe(@"game\Another.exe", text: Wide("UAWEA.exe"));
+        t.Pe(@"game\testapp.exe", text: Wide(Pipe + "LaunchUAW.exe UAWEA.exe"));
+        var starter = t.Pe(@"game\LaunchUAW.exe", text: Wide(Pipe + "LaunchUAW.exe UAWEA.exe"));
+        Assert.Equal((starter, null), (FileMarks.StarterOf(game), FileMarks.StarterOf(starter)));
+    }
+
     [Theory]
     [InlineData("1026", "Steam"), InlineData("4", null), InlineData("6", null), InlineData("", null)]
     public void SteamSaysWhetherAGameIsComplete(string flags, string? store)
@@ -730,6 +744,9 @@ public class ComponentTests
     [InlineData("3.2.2", "3.2.2", 0)]
     [InlineData("3.2", "3.2.1", -1)]
     [InlineData("r700", "r99", 1)]
+    [InlineData("1.0.0-beta.1", "1.0.0", -1)]
+    [InlineData("1.0.0-beta.10", "v1.0.0-beta.2", 1)]
+    [InlineData("1.0.1-beta.1", "1.0.0", 1)]
     public void ComparesVersionsByNumber(string a, string b, int expected) => Assert.Equal(expected, VersionComparer.Instance.Compare(a, b));
 
     [Fact]

@@ -4,6 +4,8 @@
 
 [English](README.md) · **Deutsch**
 
+> **Beta:** WiReWrap kann noch Fehler haben, auch beim Einrichten und Wiederherstellen von Spielen. Sichere vorher deine Spielstände und [melde](https://github.com/beursken/WiReWrap/issues/new/choose) bitte, was nicht klappt.
+
 WiReWrap (**Wi**ndows **Re**tro **Wrap**per) hilft älteren PC-Spielen, unter heutigem Windows zu laufen. Es bringt EAX und 3D-Klang zurück, als freie Alternative zu Creative ALchemy,
 die keine Sound-Blaster-Karte braucht und auch mit Onboard-Chips von Realtek läuft. Auf Wunsch richtet es außerdem Wrapper für Grafik, Controller und Games for Windows LIVE ein,
 ändert die Kompatibilitätseinstellungen von Windows und holt fehlende Bestandteile von Microsoft. „Original wiederherstellen“ setzt ein Spiel zurück.
@@ -46,7 +48,7 @@ Prüfsummen des Projekts und fragt nach, bevor es etwas Ungeprüftes übernimmt.
 
 ## Starten
 
-Windows 10 oder 11, 64 Bit. Der kleine Download braucht die [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0),
+Windows 10 oder 11, 64 Bit. Die Dateien liegen bei den [Releases](https://github.com/beursken/WiReWrap/releases). Der kleine Download braucht die [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0),
 die Variante `standalone` läuft für sich. Die Sprache (Deutsch, Englisch, Französisch, Spanisch) lässt sich links unten umschalten.
 
 1. „Spiele“ zeigt, was gefunden wurde: Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, die Registrierung und übliche Spieleordner. Was ein Store sonst noch installiert hat, steht darunter. Die Auswahl über der Liste beschränkt sie auf Spiele mit EAX, auf solche, zu denen Audio-, Grafik- oder andere Wrapper passen, oder auf eingerichtete. Angeboten wird, was zum Spiel und zum Rechner passt; beim Rest steht, woran es scheitert. „Dieser PC“ zeigt, was am Rechner erkannt wurde.

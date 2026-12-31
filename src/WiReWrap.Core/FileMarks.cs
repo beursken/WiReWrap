@@ -31,6 +31,20 @@ public static class FileMarks
     public static string StartArguments(string exe) =>
         ReadAll(exe) is { } b && b.AsSpan().IndexOf("Do not check for the presence of Blizzard Launcher"u8) >= 0 ? "-launch" : "";
 
+    /// <summary>
+    /// The program that has to start the game, or null if it starts by itself. Petroglyph's games ask the program that
+    /// started them, through a pipe with its number, and otherwise only say "Game verifier failed to initialize".
+    /// </summary>
+    public static string? StarterOf(string exe)
+    {
+        var pipe = Encoding.Unicode.GetBytes(@"\\.\pipe\%08x");
+        if (ReadAll(exe) is not { } game || game.AsSpan().IndexOf(pipe) < 0) return null;
+        var name = Encoding.Unicode.GetBytes(Path.GetFileName(exe));
+        // (the starter is the smaller one; it may lie there twice)
+        return Directory.EnumerateFiles(Path.GetDirectoryName(exe)!, "*.exe").Order(StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(f => ReadAll(f) is { } b && b.Length < game.Length && b.AsSpan().IndexOf(pipe) >= 0 && b.AsSpan().IndexOf(name) >= 0);
+    }
+
     /// <summary>A few words on a DLL that is neither.</summary>
     public static string Describe(string path)
     {

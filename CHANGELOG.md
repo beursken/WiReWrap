@@ -2,9 +2,9 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - 2026-12-28
+## [1.0.0-beta.1] - 2026-12-31
 
-First version.
+First version, as a beta: it can still have bugs.
 
 - Finds 517 games with EAX in Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, the registry and usual folders, and lists the other games that the stores have installed
 - Points to the extension Union, normal maps and the mod manager Spine for Gothic 1 and 2

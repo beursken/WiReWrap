@@ -15,6 +15,8 @@ public sealed class AboutViewModel : ObservableObject
     public Job Job { get; }
     public ICommand MakeReport { get; }
     public void RefreshTexts() => Raise("");
+    public bool IsBeta => AppInfo.Build.IsBeta;
+    public string BetaText => AppInfo.BetaText;
     public string Version => Texts.F("Version {0}", AppInfo.Build.Version);
     public ICommand Open { get; }
 }

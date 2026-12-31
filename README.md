@@ -4,6 +4,8 @@
 
 **English** · [Deutsch](README.de.md)
 
+> **Beta:** WiReWrap can still have bugs, also when it sets up or restores a game. Back up your saves first, and please [report](https://github.com/beursken/WiReWrap/issues/new/choose) what goes wrong.
+
 WiReWrap (**Wi**ndows **Re**tro **Wrap**per) helps older PC games run on today's Windows. It brings back EAX and 3D sound, as a free alternative to Creative ALchemy
 that needs no Sound Blaster and also works with onboard Realtek chips. On request it also sets up wrappers for graphics, controllers and Games for Windows LIVE,
 changes the compatibility settings of Windows and fetches missing parts from Microsoft. “Restore original” puts a game back.
@@ -66,7 +68,7 @@ game that runs well worse:
 
 ## Getting started
 
-Windows 10 or 11, 64-bit. Download a file from the releases:
+Windows 10 or 11, 64-bit. Download a file from the [releases](https://github.com/beursken/WiReWrap/releases):
 
 - `WiReWrap-…-win-x64.zip` is small and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
 - `WiReWrap-…-win-x64-standalone.zip` runs on its own

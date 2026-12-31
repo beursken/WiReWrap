@@ -62,6 +62,15 @@ public sealed class MainViewModel : ObservableObject
             Tell(Texts.F("{0} cannot be read at the moment, so WiReWrap starts with the default settings and does not save any until it is started again.", paths.StateFile), true);
     }
 
+    /// <summary>Warns of a beta version, once for each.</summary>
+    public void TellOfBeta(AppBuild build)
+    {
+        if (!build.IsBeta || Settings.BetaSeen == build.Version) return;
+        Tell(AppInfo.BetaText);
+        Settings.BetaSeen = build.Version;
+        SaveSettings();
+    }
+
     public async Task StartAsync()
     {
         await Task.WhenAll(Computer.RefreshAsync(), Real.CheckSystemAsync(), Games.ScanAsync(), Updates.StartAsync());

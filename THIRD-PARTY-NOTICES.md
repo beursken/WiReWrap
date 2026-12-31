@@ -15,6 +15,8 @@ WiReWrap's own code is under the [MIT License](LICENSE). It contains no code of 
 | [DxWnd](https://sourceforge.net/projects/dxwnd/) by gho, only on request | GPL-3.0, whose text is kept beside it | `dxwnd.dll`, its loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll`, `opengl32.dll` |
 | [dxwrapper](https://github.com/elishacloud/dxwrapper) by Elisha Riedlinger, only on request | zlib, with parts under other licences; its `License.txt` is kept beside it | `dxwrapper.dll`, `dxwrapper.ini`, its loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll` |
 | [DDrawCompat](https://github.com/narzoul/DDrawCompat) by narzoul, only on request | 0BSD | `ddraw.dll` |
+| [GD3D11](https://github.com/kirides/GD3D11) by ataulien, Kirides and others, only on request | GPL-3.0, whose text is kept beside it | `ddraw.dll`, the folder `GD3D11` and the DLLs it needs |
+| [LegacyAltRenderer](https://github.com/SaiyansKing/Gothic-LegacyAltRenderer) by SaiyansKing, only on request | MIT, whose text is kept beside it | `ddraw.dll` and the DLLs it needs |
 | [DXVK](https://github.com/doitsujin/dxvk) by Philip Rebohle and others, only on request | zlib | `d3d8.dll`, `d3d9.dll` |
 | [Special K](https://github.com/SpecialKO/SpecialK) by Andon M. Coleman and others, only on request | GPL-3.0, whose text is in its repository | `SpecialK32.dll` or `SpecialK64.dll`, installed as `dxgi.dll` |
 | [XLiveLessNess](https://gitlab.com/GlitchyScripts/xlivelessness) by Glitchy Scripts, only on request | LGPL-2.1, whose text is kept beside it | `xlive.dll` and the default values for its profiles |

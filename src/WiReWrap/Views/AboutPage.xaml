@@ -14,6 +14,7 @@
                     <TextBlock Style="{StaticResource Subtle}" Text="{Binding Version, Mode=OneWay}" />
                 </StackPanel>
             </DockPanel>
+            <TextBlock Style="{StaticResource Prose}" Margin="0,16,0,0" Text="{Binding BetaText, Mode=OneWay}" Visibility="{Binding IsBeta, Mode=OneWay, Converter={StaticResource Visible}}" />
 
             <l:Columns MinColumn="{l:Fit 370}" MaxColumn="{l:Fit 680}">
                 <!-- (below each other, the two are as far apart as the sections in them) -->

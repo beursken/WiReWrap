@@ -61,6 +61,12 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         return (info is not null && GameDatabase.HasYear(info.Name) ? titles.Match(info.Name, exact: true) : titles.Match(title) ?? titles.Match(info?.Name)) is { } g ? byName[g.Name] : null;
     }
 
+    /// <summary>For a game in no list that cannot start, because Games for Windows LIVE is missing.</summary>
+    private static readonly Recommendation ForLive = new("", Engines.XLiveLessNess, [], [],
+        Texts.Mark("The game needs Games for Windows LIVE (xlive.dll), which is missing on this PC. Without it, the game does not start."), "https://gitlab.com/GlitchyScripts/xlivelessness", "");
+
+    public static Recommendation? For(string title, GameInfo? info, GameAnalysis a) => For(title, info) ?? (a.LacksLive ? ForLive : null);
+
     // ---------------------------------------------------------------- as a file
 
     public static Recommendation Load(string file)

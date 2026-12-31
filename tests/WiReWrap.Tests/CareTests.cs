@@ -42,6 +42,23 @@ public class CareTests
         Assert.EndsWith("-standalone.zip", (await store.GetLatestAsync(Build with { Standalone = true }))!.AssetName);
     }
 
+    /// <summary>GitHub's "latest" leaves beta versions out.</summary>
+    [Fact]
+    public async Task OnlyABetaVersionLearnsOfOthers()
+    {
+        using var t = new TempDir();
+        static object Made(string version) => new { tag_name = "v" + version, html_url = "", published_at = "2027-01-02T00:00:00Z", body = "", prerelease = version.Contains('-'), assets = new[] { new { name = $"WiReWrap-{version}-win-x64.zip", browser_download_url = $"https://github.com/me/WiReWrap/{version}", digest = "sha256:00" } } };
+        async Task<string?> Latest(AppBuild build, params string[] versions) => (await new ComponentStore(new AppPaths(t["data"], t["roaming"]), new Fake(new Dictionary<string, byte[]>
+        {
+            ["https://api.github.com/repos/me/WiReWrap/releases?per_page=100"] = JsonSerializer.SerializeToUtf8Bytes(versions.Select(Made)),
+        }.GetValueOrDefault)).GetLatestAsync(build))?.Version;
+        var beta = Build with { Version = "1.0.0-beta.1" };
+        Assert.Equal("1.0.0-beta.10", await Latest(beta, "1.0.0-beta.2", "1.0.0-beta.10", "1.0.0-beta.1"));
+        Assert.Equal("1.0.0", await Latest(beta, "1.0.0-beta.2", "1.0.0"));
+        Assert.Null(await Latest(beta));
+        Assert.Null(await Latest(Build, "1.1.0-beta.1"));
+    }
+
     [Fact]
     public async Task NoPublishedVersionIsNoErrorAndIsAskedForOnceADay()
     {

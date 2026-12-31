@@ -33,11 +33,11 @@ public sealed class RecommendationViewModel : ObservableObject
     /// <summary>Only a build that knows its repository has somewhere to tell it.</summary>
     public bool CanTell => AppInfo.Build.Repository.Length > 0 && _game.IsInstalled;
 
-    private Recommendation? Shown => Loaded ?? Recommendation.For(_game.Title, _info);
+    private Recommendation? Shown => Loaded ?? Recommendation.For(_game.Title, _info, _game.Analysis);
     private Engines Engines => Shown?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
 
     /// <summary>What the program's own list says, whatever file is loaded.</summary>
-    internal Engines Advised => Recommendation.For(_game.Title, _info)?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
+    internal Engines Advised => Recommendation.For(_game.Title, _info, _game.Analysis)?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
 
     public IReadOnlyList<GameFix> Fixes => Shown?.Fixes ?? [];
 

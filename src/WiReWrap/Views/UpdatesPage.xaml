@@ -34,11 +34,12 @@
                                 <StackPanel>
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Install}" Content="{l:T 'Update and restart'}" Style="{DynamicResource AccentButtonStyle}"
-                                                Visibility="{Binding HasUpdate, Converter={StaticResource Visible}}" />
+                                                Visibility="{Binding CanInstall, Converter={StaticResource Visible}}" />
                                         <StackPanel>
                                             <TextBlock Text="WiReWrap" Style="{StaticResource SectionTitle}" />
                                             <TextBlock Text="{Binding VersionText}" Margin="0,8,0,0" />
                                             <TextBlock Style="{StaticResource Latest}" Text="{Binding LatestText}" />
+                                            <TextBlock Style="{StaticResource SubtleProse}" Text="{Binding WingetText}" Visibility="{Binding HasWingetUpdate, Converter={StaticResource Visible}}" />
                                         </StackPanel>
                                     </DockPanel>
                                     <ContentControl Content="{Binding Job}" Focusable="False" />

@@ -70,6 +70,14 @@ public static class LiveGames
     // (a title may have more around it: "Colin McRae: DiRT 2"; the longest name in it is the right one. A number behind it makes it another game: "Dark Souls III")
     private static Game? Find(string title) => GameDatabase.Key(title) is var key ? All.Where(g => key.IndexOf(g.Key, StringComparison.Ordinal) is >= 0 and var at && (at + g.Key.Length == key.Length || !char.IsDigit(key[at + g.Key.Length]))).MaxBy(g => g.Key.Length) : null;
 
+    /// <summary>Whether a 32-bit game in this folder finds the service.</summary>
+    internal static bool HasService(string folder)
+    {
+        const string file = "xlive.dll";
+        return File.Exists(Path.Combine(GetFolderPath(SpecialFolder.SystemX86), file))
+            || Path.Combine(folder, file) is var own && File.Exists(own) && System.Diagnostics.FileVersionInfo.GetVersionInfo(own).ProductName != "XLiveLessNess";
+    }
+
     public static LiveState StateOf(string title) => Find(title)?.State ?? LiveState.Unlisted;
 
     /// <summary>The folders with saves of this game that are there. Empty where their place is not known.</summary>

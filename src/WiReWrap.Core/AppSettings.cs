@@ -19,6 +19,8 @@ public sealed class AppSettings
     public WindowPlace? Window { get; set; }
     /// <summary>Which games the list shows.</summary>
     public GameFilter Show { get; set; }
+    /// <summary>The beta version whose warning the user has seen.</summary>
+    public string? BetaSeen { get; set; }
     public bool CheckUpdatesOnStart { get; set; } = true;
     public List<string> ExtraFolders { get; set; } = [];
     public List<string> ManualGames { get; set; } = [];

@@ -7,6 +7,11 @@ namespace WiReWrap.Core;
 /// <param name="Standalone">Whether it carries .NET with it.</param>
 public sealed partial record AppBuild(string Repository, bool Standalone, string Version, string Exe)
 {
+    public bool IsBeta => Version.Contains('-');
+
+    /// <summary>winget keeps the program in a folder of its own, and neither updates nor removes a file that was exchanged there.</summary>
+    public bool IsFromWinget => Exe.Contains(@"\WinGet\", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Only a published build is one file that can be exchanged, and only it knows where new ones appear.</summary>
     public bool CanUpdate => IsRepository().IsMatch(Repository) && !Path.GetFileName(Exe).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase)
         && File.Exists(Exe) && !File.Exists(Path.ChangeExtension(Exe, ".dll"));

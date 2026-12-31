@@ -82,6 +82,8 @@ public sealed record GameAnalysis(Bits Bits, bool DirectSound, bool OpenAl, Engi
     public NewDirect3D Newer { get; init; }
     /// <summary>The game asks for Games for Windows LIVE.</summary>
     public bool Live { get; init; }
+    /// <summary>It asks for it, and neither Windows nor its folder has it. XLiveLessNess there does not count.</summary>
+    public bool LacksLive { get; init; }
     /// <summary>The game is Gothic 1 or 2.</summary>
     public bool IsGothic { get; init; }
     /// <summary>The program in its folder that the renderers for Gothic know, by its name, or null.</summary>
@@ -181,6 +183,7 @@ public static partial class GameAnalyzer
             Input = (seen.Contains("dinput.dll") ? InputApis.DirectInput : 0) | (seen.Contains("dinput8.dll") ? InputApis.DirectInput8 : 0) | (seen.Contains(Joy) ? InputApis.WinMm : 0),
             OpenGl = seen.Contains("opengl32.dll"),
             Live = seen.Contains("xlive.dll"),
+            LacksLive = pe.Bits == Bits.X86 && seen.Contains("xlive.dll") && !LiveGames.HasService(dir),
             Newer = (seen.Overlaps(["d3d10.dll", "d3d10_1.dll"]) ? NewDirect3D.Direct3D10 : 0) | (seen.Contains("d3d11.dll") ? NewDirect3D.Direct3D11 : 0) | (seen.Contains("d3d12.dll") ? NewDirect3D.Direct3D12 : 0),
             // (FMOD brings the marks of every version with it)
             Eax = fmod ? 0 : EaxMarks.Where(m => seen.Contains(m.Mark)).Select(m => m.Version).DefaultIfEmpty().Max(),
