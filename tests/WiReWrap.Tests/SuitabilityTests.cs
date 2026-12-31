@@ -24,8 +24,18 @@ public class SuitabilityTests
         Assert.Equal("Sound", For(old with { Graphics = Engines.DgDirectDraw, OpenGl = true }));
         Assert.Equal("Sound Graphics", For(old with { OpenGl = true }, advised: Engines.DgDirectDraw));
         Assert.Equal("Other", For(modern with { Graphics = Engines.DgDirectDraw }));
-        Assert.Equal("Other", For(modern with { Newer = 0, Live = true }));
+        Assert.Equal("Other", For(modern with { Bits = Bits.X86, Newer = 0, Live = true }));
         Assert.Equal("", For(old with { Recommended = Engines.None, Emulator = "DOSBox", Graphics = Engines.DgDirectDraw, Input = InputApis.DirectInput }));
+    }
+
+    [Fact]
+    public void TheWrappersThatSuitAreNamed()
+    {
+        GameAnalysis old = new(Bits.X86, true, false, Engines.Real, ""), modern = new(Bits.X64, true, false, Engines.None, "") { Newer = NewDirect3D.Direct3D11, Live = true };
+        Engines Other(GameAnalysis a) => Suitability.Fitting(GameFilter.Other, a, Engines.None);
+        Assert.Equal((Engines.DInputTo8 | Engines.Xidi, Engines.Xidi), (Other(old with { Input = InputApis.DirectInput }), Other(old with { Input = InputApis.WinMm })));
+        Assert.Equal((Engines.SpecialK, Engines.SpecialK | Engines.XLiveLessNess), (Other(modern), Other(modern with { Bits = Bits.X86 })));
+        Assert.Equal(Engines.DgDirectDraw | Engines.DDrawCompat, Suitability.Fitting(GameFilter.Graphics, old with { Graphics = Engines.DgDirectDraw }, Engines.None));
     }
 
     internal static readonly Computer Modern = new()

@@ -102,7 +102,7 @@
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource Item}">
                                 <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
-                                <Setter Property="AutomationProperties.HelpText" Value="{Binding Status}" />
+                                <Setter Property="AutomationProperties.HelpText" Value="{Binding Caption}" />
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.GroupStyle>
@@ -129,7 +129,7 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
-                                        <Run Text="{Binding Status, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Folder, Mode=OneWay}" />
+                                        <Run Text="{Binding Caption, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Folder, Mode=OneWay}" />
                                     </TextBlock>
                                 </StackPanel>
                             </DataTemplate>
@@ -231,7 +231,8 @@
                                 <StackPanel Margin="16,12,16,16">
                                     <StackPanel Margin="0,0,0,16" Visibility="{Binding HasSeveralExecutables, Converter={StaticResource Visible}}">
                                         <TextBlock Text="{l:T 'Program file'}" Margin="0,0,0,4" />
-                                        <ComboBox ItemsSource="{Binding Executables}" SelectedItem="{Binding Exe}" IsEnabled="{Binding Job.IsIdle}" AutomationProperties.Name="{l:T 'Program file'}" />
+                                        <ComboBox ItemsSource="{Binding Programs}" SelectedValuePath="Exe" SelectedValue="{Binding Exe}" IsEnabled="{Binding Job.IsIdle}" ToolTip="{Binding Exe}" AutomationProperties.Name="{l:T 'Program file'}" />
+                                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{l:T 'WiReWrap judges by name, size, place and what the program uses. If the game starts with another program, choose that one.'}" />
                                     </StackPanel>
 
                                     <ContentControl DataContext="{Binding Recommended}" Margin="0,2,0,16" Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
@@ -269,8 +270,9 @@
 
                                     <StackPanel IsEnabled="{Binding Job.IsIdle}">
                                         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Reason}" Visibility="{Binding HasReason, Converter={StaticResource Visible}}" />
-                                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Recognised}" Margin="0,4,0,8" />
-                                        <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Real]}"><CheckBox IsChecked="{Binding UseReal}" Content="{l:T 'reAL for DirectSound3D and EAX 1 to 4'}" /></ContentControl>
+                                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Recognised}" Margin="0,4,0,0" />
+                                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Fitting}" Margin="0,4,0,0" Visibility="{Binding HasFitting, Converter={StaticResource Visible}}" />
+                                        <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Real]}" Margin="0,8,0,0"><CheckBox IsChecked="{Binding UseReal}" Content="{l:T 'reAL for DirectSound3D and EAX 1 to 4'}" /></ContentControl>
                                         <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[RealWinmm]}" Margin="24,0,0,0"><CheckBox IsChecked="{Binding UseWinmm}" Content="{l:T 'with winmm.dll for waveOut and A3D'}"
                                                   ToolTip="{l:T 'Only a few games need this. Antivirus software may block this file.'}" /></ContentControl>
                                         <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Dsoal]}"><CheckBox IsChecked="{Binding UseDsoal}" Content="{l:T 'DSOAL instead of reAL, also EAX 1 to 4'}"

@@ -366,6 +366,7 @@ public class UiTests(Ui ui)
         await Ui.ShownAsync();
         Assert.Equal(["draw"], Shown());
         Assert.Same(draw, games.Selected);
+        Assert.Contains("DDrawCompat", draw!.Caption);
         games.Filter = "sound";
         Assert.True(games.HasNoMatch);
 

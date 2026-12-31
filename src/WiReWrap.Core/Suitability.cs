@@ -87,13 +87,31 @@ public static class Suitability
         GameFilter.Eax => info is not null && !a.IsWithoutEax,
         // (for a game in no list, that the interface is only supposed is not enough)
         GameFilter.Sound => (advised & Engines.Sound) != 0 || a.Supported && (info is not null || a.DirectSound || a.OpenAl),
-        // (what draws with something newer as well, or with OpenGL, asks the old interfaces only about the graphics card)
-        GameFilter.Graphics => (advised & (Engines.DgVoodoo | Engines.D3drm | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk | Engines.DDrawCompat | Engines.ForGothic)) != 0
-            || a is { Emulator: null, Newer: 0, OpenGl: false } && (a.Graphics & (Engines.DgDirectDraw | Engines.DgDirect3D8 | Engines.DgGlide | Engines.D3drm)) != 0,
-        GameFilter.Other => (advised & (Engines.DInputTo8 | Engines.Xidi | Engines.SpecialK | Engines.XLiveLessNess)) != 0
-            || a.Live || a.Emulator is null && (a.Newer != 0 ? Wrappers.SpecialKNeeds(a) is not null : (a.Input & (InputApis.DirectInput | InputApis.WinMm)) != 0),
+        GameFilter.Graphics or GameFilter.Other => Fitting(kind, a, advised) != 0,
         _ => false,
     };
+
+    /// <summary>The wrappers for graphics, or the others, that have something to do in the game.</summary>
+    public static Engines Fitting(GameFilter kind, GameAnalysis a, Engines advised)
+    {
+        var fits = Engines.None;
+        if (kind == GameFilter.Graphics)
+        {
+            fits = advised & (Engines.DgVoodoo | Engines.D3drm | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk | Engines.DDrawCompat | Engines.ForGothic);
+            // (what draws with something newer as well, or with OpenGL, asks the old interfaces only about the graphics card)
+            if (a is { Emulator: null, Newer: 0, OpenGl: false, DrawsOtherwise: false } && (a.Graphics & (Engines.DgDirectDraw | Engines.DgDirect3D8 | Engines.DgGlide | Engines.D3drm)) != 0)
+                fits |= a.Graphics | (a.Graphics.HasFlag(Engines.DgDirectDraw) ? Engines.DDrawCompat : 0);
+        }
+        else if (kind == GameFilter.Other)
+        {
+            fits = advised & (Engines.DInputTo8 | Engines.Xidi | Engines.SpecialK | Engines.XLiveLessNess);
+            if (a.Live) fits |= Engines.XLiveLessNess;
+            if (a is { Emulator: null, Newer: not 0 } && Wrappers.SpecialKNeeds(a) is not null) fits |= Engines.SpecialK;
+            if (a is { Emulator: null, Newer: 0 })
+                fits |= (a.Input.HasFlag(InputApis.DirectInput) ? Engines.DInputTo8 | Engines.Xidi : 0) | (a.Input.HasFlag(InputApis.WinMm) ? Engines.Xidi : 0);
+        }
+        return fits & Wrappers.Possible(a.Bits);
+    }
 
     // ---------------------------------------------------------------- single settings
 

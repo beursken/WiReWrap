@@ -94,6 +94,10 @@ public sealed record GameAnalysis(Bits Bits, bool DirectSound, bool OpenAl, Engi
     public int Eax { get; init; }
     /// <summary>The game is known for EAX, but this version of it cannot use it.</summary>
     public bool IsWithoutEax { get; init; }
+    /// <summary>DirectDraw is the only old interface named, but the program is too late for it: it most likely asks it about the graphics card alone.</summary>
+    public bool DrawsOtherwise => Year >= 2004 && (Graphics & Engines.DgVoodoo) == Engines.DgDirectDraw;
+    /// <summary>When the program was built, as far as it says.</summary>
+    public int Year { get; init; }
     /// <summary>The program file has the mark for 4 GB.</summary>
     public bool LargeAddress { get; init; }
     /// <summary>The same for the mark for one core.</summary>
@@ -188,7 +192,7 @@ public static partial class GameAnalyzer
             // (FMOD brings the marks of every version with it)
             Eax = fmod ? 0 : EaxMarks.Where(m => seen.Contains(m.Mark)).Select(m => m.Version).DefaultIfEmpty().Max(),
             IsGothic = isGothic, GothicProgram = known, IsKnownGothic = known is not null && known.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase),
-            IsWithoutEax = isWithoutEax, LargeAddress = pe.LargeAddress, OneCore = pe.OneCore, Protection = pe.Protection, Emulator = emulator,
+            IsWithoutEax = isWithoutEax, LargeAddress = pe.LargeAddress, OneCore = pe.OneCore, Year = pe.Year, Protection = pe.Protection, Emulator = emulator,
         };
     }
 

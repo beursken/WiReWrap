@@ -55,6 +55,35 @@ public class RecommendationTests
         Assert.Null(Recommendation.For(title, info));
     }
 
+    private static readonly InstallState Nothing = new(null, false, null, null);
+    private static Recommendation? Supposed(GameAnalysis a, InstallState? state = null) => Recommendation.For("Any game", null, a, state ?? Nothing);
+
+    [Theory]
+    [InlineData(Engines.DgGlide, Engines.DgGlide, false)]
+    [InlineData(Engines.DgDirectDraw, Engines.DgDirectDraw, true)]
+    [InlineData(Engines.DgDirectDraw | Engines.DgGlide, Engines.DgDirectDraw, true)]
+    [InlineData(Engines.DgDirectDraw | Engines.DgDirect3D8, Engines.DgDirect3D8, true)]
+    public void TheFilesOfAGameSuggestAWrapper(Engines graphics, Engines expected, bool isForTrouble)
+    {
+        var r = Supposed(Game(graphics))!;
+        Assert.Equal((expected, isForTrouble, true), (r.Engines, r.IsForTrouble, r.IsSupposed));
+        // (set up this way it stays; what does the same otherwise ends it)
+        Assert.Same(r, Supposed(Game(graphics), Nothing with { Wrappers = expected }));
+        Assert.Null(Supposed(Game(graphics), Nothing with { Wrappers = Engines.DxWnd }));
+        Assert.Null(Supposed(Game(graphics), Nothing with { ForeignWrappers = "DDraw.dll" }));
+        Assert.Same(r, Supposed(Game(graphics), Nothing with { ForeignWrappers = "dinput.dll|winmm.dll" }));
+    }
+
+    [Fact]
+    public void WhatStillWorksNeedsNoAdvice()
+    {
+        foreach (var a in new[] { Game(), Game(Engines.DgDirectDraw | Engines.DgDirect3D9), Game(Engines.DgDirectDraw) with { OpenGl = true }, Game(Engines.DgDirectDraw) with { Newer = NewDirect3D.Direct3D11 },
+                     Game(Engines.DgDirectDraw) with { Emulator = "DOSBox" }, Game(Engines.DgDirectDraw) with { Year = 2006 }, Game(Engines.DgDirectDraw, Bits.X64) }) Assert.Null(Supposed(a));
+        Assert.NotNull(Supposed(Game(Engines.DgDirect3D8) with { Year = 2006 }));
+        // what somebody has reported counts for more
+        Assert.False(Recommendation.For("Gothic 2", null, Game(Engines.DgDirectDraw), Nothing)!.IsSupposed);
+    }
+
     [Fact]
     public void AGameThatLacksLiveIsToldOfXLiveLessNess()
     {
@@ -62,8 +91,8 @@ public class RecommendationTests
         var exe = t.Pe(@"game\game.exe", text: "xlive.dll");
         var lacks = GameAnalyzer.Analyze(exe, null).LacksLive;
         Assert.Equal(!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "xlive.dll")), lacks);
-        Assert.Equal(Engines.XLiveLessNess, Recommendation.For("Any game", null, Game() with { Live = true, LacksLive = true })!.Engines);
-        Assert.Null(Recommendation.For("Any game", null, Game() with { Live = true }));
+        Assert.Equal(Engines.XLiveLessNess, Supposed(Game() with { Live = true, LacksLive = true })!.Engines);
+        Assert.Null(Supposed(Game() with { Live = true }));
         // (somebody has put the real one into the folder)
         t.Pe(@"game\xlive.dll");
         Assert.False(GameAnalyzer.Analyze(exe, null).LacksLive);

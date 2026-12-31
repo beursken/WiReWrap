@@ -33,23 +33,25 @@ public sealed class RecommendationViewModel : ObservableObject
     /// <summary>Only a build that knows its repository has somewhere to tell it.</summary>
     public bool CanTell => AppInfo.Build.Repository.Length > 0 && _game.IsInstalled;
 
-    private Recommendation? Shown => Loaded ?? Recommendation.For(_game.Title, _info, _game.Analysis);
+    private Recommendation? Shown => Loaded ?? OwnAdvice;
+    private Recommendation? OwnAdvice => Recommendation.For(_game.Title, _info, _game.Analysis, _game.State);
     private Engines Engines => Shown?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
 
     /// <summary>What the program's own list says, whatever file is loaded.</summary>
-    internal Engines Advised => Recommendation.For(_game.Title, _info, _game.Analysis)?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
+    internal Engines Advised => OwnAdvice?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
 
     public IReadOnlyList<GameFix> Fixes => Shown?.Fixes ?? [];
 
     /// <summary>A game that has the 4 GB of its own, say, needs no such advice.</summary>
     public bool IsVisible => Shown is { } r && (r.Engines == Engines.None || Engines != Engines.None || Fixes.Count > 0);
-    public string Heading => Loaded is not null ? Texts.F("Loaded configuration: {0}", Loaded.Name) : Engines == Engines.None && Fixes.Count == 0 ? Texts.T("Hint for this game") : Texts.T("Recommended for this game");
+    public string Heading => Loaded is not null ? Texts.F("Loaded configuration: {0}", Loaded.Name) : Shown is { IsForTrouble: true } ? Texts.T("If the game has trouble with the graphics") : Engines == Engines.None && Fixes.Count == 0 ? Texts.T("Hint for this game") : Texts.T("Recommended for this game");
     public string What => string.Join("\n", new[] { string.Join(" + ", NamesOf(Engines)) }.Concat(Shown?.SettingsFor(Engines).Select(Describe) ?? []).Concat(Fixes.Select(FixesViewModel.Describe).Distinct()).Where(l => l.Length > 0));
     public bool HasWhat => What.Length > 0;
     public string Why => Shown is null ? "" : Loaded is null ? Texts.T(Shown.Why) : Shown.Why;
     public bool HasWhy => Why.Length > 0;
     public bool HasSource => Shown?.Source.Length > 0;
     public string Origin => Shown is not { } r ? "" : Loaded is not null ? (r.Tested.Length > 0 ? Texts.F("Saved with: {0}", r.Tested) : "")
+        : r.IsSupposed ? Texts.T("Supposed from the files of the game, not tested")
         : r.Tested.Length > 0 ? Texts.F("Tested: {0}", r.Tested) : Texts.F("According to {0}, not tested by WiReWrap", new Uri(r.Source).Host.Replace("www.", ""));
     public bool HasOrigin => Origin.Length > 0;
 
@@ -74,7 +76,7 @@ public sealed class RecommendationViewModel : ObservableObject
     }
 
     /// <summary>Whether something is still to be done for it.</summary>
-    public bool IsOpen => CanTake || IsPlanned;
+    public bool IsOpen => CanTake && Shown is not { IsForTrouble: true } || IsPlanned;
 
     public void Drop() => _isTaken = false;
 
@@ -161,7 +163,7 @@ public sealed class RecommendationViewModel : ObservableObject
     private static string LabelOf(RecommendedSetting s) =>
         s.Option.Type == OptionType.Bool ? (s.Value == "true" ? Texts.T("On") : Texts.T("Off")) : Texts.T(s.Option.Choices.FirstOrDefault(c => c.Value == s.Value)?.Label ?? s.Value);
 
-    private static IEnumerable<string> NamesOf(Engines e)
+    internal static IEnumerable<string> NamesOf(Engines e)
     {
         if (e.HasFlag(Engines.Real)) yield return e.HasFlag(Engines.RealWinmm) ? Texts.F("{0} with winmm", "reAL") : "reAL";
         if (e.HasFlag(Engines.Dsoal)) yield return "DSOAL";

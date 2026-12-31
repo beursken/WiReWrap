@@ -14,6 +14,8 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
     /// <summary>Whether the program may use more than 2 GB of memory.</summary>
     public bool LargeAddress { get; init; }
     public bool OneCore { get; init; }
+    /// <summary>The year in which the program was built, as it says. Some say nothing sensible.</summary>
+    public int Year { get; init; }
     /// <summary>The copy protection around the program, known by the sections it adds, or null.</summary>
     public string? Protection { get; init; }
 
@@ -35,7 +37,7 @@ public sealed record PeFile(Bits Bits, IReadOnlySet<string> Imports)
                 Machine.Amd64 => Bits.X64,
                 _ => Bits.Other,
             };
-            return new PeFile(bits, ReadImports(pe)) { LargeAddress = h.CoffHeader.Characteristics.HasFlag(Characteristics.LargeAddressAware), OneCore = h.CoffHeader.Characteristics.HasFlag(Characteristics.UpSystemOnly), Protection = ProtectionOf(h.SectionHeaders.Select(x => x.Name)) };
+            return new PeFile(bits, ReadImports(pe)) { LargeAddress = h.CoffHeader.Characteristics.HasFlag(Characteristics.LargeAddressAware), OneCore = h.CoffHeader.Characteristics.HasFlag(Characteristics.UpSystemOnly), Year = DateTimeOffset.FromUnixTimeSeconds((uint)h.CoffHeader.TimeDateStamp).Year, Protection = ProtectionOf(h.SectionHeaders.Select(x => x.Name)) };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentException)
         {

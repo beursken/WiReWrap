@@ -108,6 +108,7 @@ public sealed class GamesViewModel : ObservableObject
         {
             var last = Selected ?? _hidden;
             if (value is null || !Set(ref _show, value)) return;
+            foreach (var g in Games) g.RefreshCaption();
             RefreshView(last);
             _main.Settings.Show = value.Kind;
             _main.SaveSettings();

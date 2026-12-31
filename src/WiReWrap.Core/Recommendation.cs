@@ -15,6 +15,11 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
 {
     private const int MaxBytes = 64 * 1024;
 
+    /// <summary>Concluded from the game's files, not from what somebody has reported.</summary>
+    public bool IsSupposed { get; init; }
+    /// <summary>Only of use if the game has trouble.</summary>
+    public bool IsForTrouble { get; init; }
+
     private sealed record Entry
     {
         public required string Name { get; init; }
@@ -61,11 +66,40 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         return (info is not null && GameDatabase.HasYear(info.Name) ? titles.Match(info.Name, exact: true) : titles.Match(title) ?? titles.Match(info?.Name)) is { } g ? byName[g.Name] : null;
     }
 
-    /// <summary>For a game in no list that cannot start, because Games for Windows LIVE is missing.</summary>
-    private static readonly Recommendation ForLive = new("", Engines.XLiveLessNess, [], [],
-        Texts.Mark("The game needs Games for Windows LIVE (xlive.dll), which is missing on this PC. Without it, the game does not start."), "https://gitlab.com/GlitchyScripts/xlivelessness", "");
+    private static Recommendation Guess(Engines engines, string why, bool isForTrouble = false) => new("", engines, [], [], why, "", "") { IsSupposed = true, IsForTrouble = isForTrouble };
 
-    public static Recommendation? For(string title, GameInfo? info, GameAnalysis a) => For(title, info) ?? (a.LacksLive ? ForLive : null);
+    private static readonly Recommendation
+        Live = Guess(Engines.XLiveLessNess, Texts.Mark("The game needs Games for Windows LIVE (xlive.dll), which is missing on this PC. Without it, the game does not start.")) with { Source = "https://gitlab.com/GlitchyScripts/xlivelessness" },
+        Glide = Guess(Engines.DgGlide, Texts.Mark("The game seems to draw only with Glide, which was made for graphics cards by 3dfx. Any other card needs a wrapper for it.")),
+        Direct3D8 = Guess(Engines.DgDirect3D8, Texts.Mark("The game draws with Direct3D 8. If it does not start, stutters or draws wrongly, dgVoodoo 2 often helps. If it runs well, leave it as it is."), true),
+        DirectDraw = Guess(Engines.DgDirectDraw, Texts.Mark("The game draws with DirectDraw or Direct3D 1 to 7. If it does not start, is slow or shows wrong colours, dgVoodoo 2 often helps. If it runs well, leave it as it is."), true);
+
+    /// <summary>For a game in no list, what its files suggest.</summary>
+    /// <param name="hasOther">Another wrapper for the graphics is there already.</param>
+    private static Recommendation? Suppose(GameAnalysis a, bool hasOther) => a switch
+    {
+        { LacksLive: true } => Live,
+        not { Bits: Bits.X86, Emulator: null, Newer: 0, OpenGl: false, DrawsOtherwise: false } => null,
+        _ when hasOther => null,
+        _ => (a.Graphics & Engines.DgVoodoo) switch
+        {
+            Engines.DgGlide => Glide,
+            // (a game that knows several mostly draws with the newest, and Direct3D 9 still works well)
+            var g when g.HasFlag(Engines.DgDirect3D9) => null,
+            var g when g.HasFlag(Engines.DgDirect3D8) => Direct3D8,
+            var g when g.HasFlag(Engines.DgDirectDraw) => DirectDraw,
+            _ => null,
+        },
+    };
+
+    public static Recommendation? For(string title, GameInfo? info, GameAnalysis a, InstallState state)
+    {
+        if (For(title, info) is { } known) return known;
+        const Engines drawing = Engines.DgVoodoo | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk | Engines.DDrawCompat | Engines.ForGothic;
+        string[] files = ["ddraw.dll", "d3d8.dll", "d3d9.dll", "dxgi.dll", "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", "glide.dll", "glide2x.dll", "glide3x.dll"];
+        var foreign = state.ForeignWrappers.Split('|').Intersect(files, StringComparer.OrdinalIgnoreCase).Any();
+        return Suppose(a, foreign || (state.Engines & drawing & ~Engines.DgVoodoo) != 0);
+    }
 
     // ---------------------------------------------------------------- as a file
 

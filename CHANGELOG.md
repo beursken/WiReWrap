@@ -8,6 +8,7 @@ First version, as a beta: it can still have bugs.
 
 - Finds 517 games with EAX in Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, the registry and usual folders, and lists the other games that the stores have installed
 - Points to the extension Union, normal maps and the mod manager Spine for Gothic 1 and 2
+- Names the wrappers that suit a game, and suggests one from the files of the game where nobody has reported anything
 - Limits the list to games with EAX, to those that sound, graphics or other wrappers suit, or to those already set up
 - Sets up reAL or OpenAL Soft with backup and restore
 - DSOAL as another way for games with DirectSound, instead of reAL, where you tick it

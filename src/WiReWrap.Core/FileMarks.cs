@@ -32,8 +32,9 @@ public static class FileMarks
         ReadAll(exe) is { } b && b.AsSpan().IndexOf("Do not check for the presence of Blizzard Launcher"u8) >= 0 ? "-launch" : "";
 
     /// <summary>
-    /// The program that has to start the game, or null if it starts by itself. Petroglyph's games ask the program that
-    /// started them, through a pipe with its number, and otherwise only say "Game verifier failed to initialize".
+    /// The program that has to start the game, or null if it starts by itself. Some games for Games for Windows
+    /// LIVE ask the program that started them, through a pipe with its number: Universe at War otherwise only says
+    /// "Game verifier failed to initialize".
     /// </summary>
     public static string? StarterOf(string exe)
     {

@@ -404,6 +404,17 @@ public sealed partial class GameViewModel : ObservableObject
     public string Group => IsInstalled ? Texts.T("Already set up") : IsUnlisted ? Texts.T("Other installed games") : Analysis.Supported ? Texts.T("Found") : Texts.T("Not suitable");
     public int GroupOrder => IsInstalled ? 0 : IsUnlisted ? 3 : Analysis.Supported ? 1 : 2;
     internal bool IsShownFor(GameFilter kind) => kind == GameFilter.SetUp ? IsInstalled : Suitability.IsFor(kind, Analysis, _game.Info, Recommended.Advised);
+    /// <summary>What stands below the name in the list: which wrappers are meant, where it is limited to games that some suit.</summary>
+    public string Caption => FittingFor(_main.Games.Show.Kind) is { Length: > 0 } names ? Texts.F("Suitable: {0}", names) : Status;
+    internal void RefreshCaption() => Raise(nameof(Caption));
+    private string FittingFor(GameFilter kind) => string.Join(", ", RecommendationViewModel.NamesOf(Suitability.Fitting(kind, Analysis, Recommended.Advised)));
+    /// <summary>The same for the page of the game, whatever the list is limited to.</summary>
+    public string Fitting => string.Join("\n", new[]
+    {
+        FittingFor(GameFilter.Graphics) is { Length: > 0 } drawing ? Texts.F("Suitable for graphics: {0}", drawing) : null,
+        FittingFor(GameFilter.Other) is { Length: > 0 } others ? Texts.F("Other suitable wrappers: {0}", others) : null,
+    }.OfType<string>());
+    public bool HasFitting => Fitting.Length > 0;
     public string BitsText => Analysis.Bits switch { Bits.X86 => Texts.T("32-bit"), Bits.X64 => Texts.T("64-bit"), _ => Texts.T("unknown") };
 
     public string Status
@@ -447,7 +458,16 @@ public sealed partial class GameViewModel : ObservableObject
 
     // ---------------------------------------------------------------- which program
 
+    /// <param name="Name">Below the folder of the game.</param>
+    public sealed record ProgramChoice(string Exe, string Name)
+    {
+        public override string ToString() => Name;
+    }
+
     public IReadOnlyList<string> Executables => _game.Executables;
+    /// <summary>The likeliest comes first.</summary>
+    public IReadOnlyList<ProgramChoice> Programs => [.. _game.Executables.Select((exe, i) => (Exe: exe, Name: Path.GetRelativePath(_game.Folder, exe), IsFirst: i == 0))
+        .Select(p => new ProgramChoice(p.Exe, p.IsFirst ? Texts.F("{0} (most likely the game)", p.Name) : p.Name))];
     public bool HasSeveralExecutables => _game.Executables.Count > 1;
     private string _exe;
     public string Exe

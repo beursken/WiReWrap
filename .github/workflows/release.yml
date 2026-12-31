@@ -82,5 +82,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $beta = if ($env:TAG.Contains('-')) { @('--prerelease') } else { @() }
+          $beta = @(if ($env:TAG.Contains('-')) { '--prerelease' })
           gh release create $env:TAG --repo $env:GITHUB_REPOSITORY (Get-ChildItem release).FullName --draft @beta --verify-tag --title "WiReWrap $($env:TAG.TrimStart('v'))" --notes-file notes.md
