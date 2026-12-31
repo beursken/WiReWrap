@@ -98,6 +98,9 @@ for name, note in json.loads((ROOT / "tools/notes.json").read_text(encoding="utf
 for name in "Prey", "Star Wars Battlefront 2", "Star Wars: Battlefront":
     games[key(name)]["x86"] = True
 
+# its maker has taken EAX out of the version that GOG sells
+games[key("SpellForce 2: Shadow Wars")]["gogWithoutEax"] = True
+
 out = sorted(games.values(), key=lambda g: g["name"].lower())
 for g in out:
     for k in [k for k, v in g.items() if v in (None, "", False, [])]:

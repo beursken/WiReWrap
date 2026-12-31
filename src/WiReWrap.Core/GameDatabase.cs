@@ -14,6 +14,8 @@ public sealed record GameInfo
     public string Note { get; init; } = "";
     /// <summary>A later game, for 64-bit Windows only, has the same name.</summary>
     public bool X86 { get; init; }
+    /// <summary>The version sold by GOG cannot use EAX. The one on disc can.</summary>
+    public bool GogWithoutEax { get; init; }
     public string[] Aliases { get; init; } = [];
 }
 
@@ -83,7 +85,7 @@ public sealed partial class GameDatabase
         var sb = new StringBuilder();
         // (a name may hold half of a sign, which cannot be taken apart)
         if (title.Any(char.IsSurrogate)) title = Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(title));
-        foreach (var c in Parens().Replace(title, " ").Normalize(NormalizationForm.FormD))
+        foreach (var c in Initials().Replace(Parens().Replace(title, " "), m => m.Value.Replace(".", "")).Normalize(NormalizationForm.FormD))
         {
             if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark || c is '\'' or '’' or '™' or '®' or '©') continue;
             sb.Append(char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : c is '²' ? '2' : ' ');
@@ -95,6 +97,9 @@ public sealed partial class GameDatabase
 
     [GeneratedRegex(@"\(.*?\)")]
     private static partial Regex Parens();
+    /// <summary>F.E.A.R. is one word, and its A no article.</summary>
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])(\p{L}\.){2,}")]
+    private static partial Regex Initials();
     [GeneratedRegex(@"^(19|20)\d\d$")]
     private static partial Regex YearWord();
 }

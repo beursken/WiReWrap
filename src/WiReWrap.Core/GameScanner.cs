@@ -159,20 +159,32 @@ public sealed partial class GameScanner(GameDatabase database)
     /// <summary>The store that is still installing or updating the game, or null. What is missing by then, no wrapper can make up for.</summary>
     public static string? InstallingStore(string exe)
     {
-        static bool Has(string dir, string pattern) => Directory.EnumerateFiles(dir, pattern, new EnumerationOptions()).Any();
         try
         {
-            for (var d = new FileInfo(exe).Directory; d is { Exists: true, Parent: { } parent }; d = parent)
-            {
-                // (Galaxy calls its files so until all are there)
-                if (Has(d.FullName, "goggame-*")) return Directory.GetDirectories(d.FullName).Prepend(d.FullName).Any(x => Has(x, "*.download")) ? "GOG Galaxy" : null;
-            }
+            // (Galaxy calls its files so until all are there)
+            if (GogFolder(exe) is { } gog) return Directory.GetDirectories(gog).Prepend(gog).Any(x => Has(x, "*.download")) ? "GOG Galaxy" : null;
             return SteamEntries(exe).Any(e => int.TryParse(VdfState().Match(e.Text).Groups[1].Value, out var state) && (state & SteamInstalled) == 0) ? "Steam" : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Looking whether a game is complete"); }
         return null;
     }
     private const int SteamInstalled = 4;
+
+    private static bool Has(string dir, string pattern) => Directory.EnumerateFiles(dir, pattern, new EnumerationOptions()).Any();
+
+    /// <summary>The folder of the game to which the program belongs if it comes from GOG, whose setup leaves its mark there.</summary>
+    private static string? GogFolder(string exe)
+    {
+        for (var d = new FileInfo(exe).Directory; d is { Exists: true, Parent: { } parent }; d = parent)
+            if (Has(d.FullName, "goggame-*")) return d.FullName;
+        return null;
+    }
+
+    internal static bool IsFromGog(string exe)
+    {
+        try { return GogFolder(exe) is not null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Looking whether a game is from GOG"); return false; }
+    }
 
     /// <summary>What Steam has noted on the game to which the program belongs.</summary>
     private static IEnumerable<(string Id, string Text)> SteamEntries(string exe)

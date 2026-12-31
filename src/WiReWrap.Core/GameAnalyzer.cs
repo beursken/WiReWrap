@@ -78,6 +78,8 @@ public sealed record GameAnalysis(Bits Bits, bool DirectSound, bool OpenAl, Engi
     public bool Live { get; init; }
     /// <summary>The highest version of EAX whose marks are in the game's files, or 0.</summary>
     public int Eax { get; init; }
+    /// <summary>The game is known for EAX, but this version of it cannot use it.</summary>
+    public bool IsWithoutEax { get; init; }
     /// <summary>The program file has the mark for 4 GB.</summary>
     public bool LargeAddress { get; init; }
     /// <summary>The same for the mark for one core.</summary>
@@ -117,7 +119,7 @@ public static partial class GameAnalyzer
             if (Seldom().IsMatch(rest) || IsSpare(file, pe)) score -= 20;
             if (pe.Imports.Contains("dsound.dll") || pe.Imports.Contains("openal32.dll")) score += 6;
             if (pe.Imports.Any(i => GraphicsDll().IsMatch(i))) score += 4;
-            if (key.Length > 2 && (wanted.Contains(key) || key.Contains(wanted))) score += 4;
+            if (key.Length > 2 && (wanted.Contains(key) || key.Contains(wanted))) score += key == wanted ? 7 : 4;
             if (hint is not null && file.Equals(hint, StringComparison.OrdinalIgnoreCase)) score += 6;
             found.Add((file, score));
         }
@@ -152,8 +154,10 @@ public static partial class GameAnalyzer
                     if (PeFile.Read(dll) is var part && part.Bits == pe.Bits) seen.UnionWith(Look(dll, part).Intersect(Drawing));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Note(e, "Examining " + exe); }
+        var isWithoutEax = info is { GogWithoutEax: true } && GameScanner.IsFromGog(exe);
         var emulator = EmulatorOf(Path.GetFileNameWithoutExtension(exe));
-        return (emulator is null ? Decide(pe.Bits, ds, al, wave, info, fmod) : new(pe.Bits, false, false, Engines.None, Texts.Mark("This program plays the game for an old system and does its sound itself: reAL has no effect there."))) with
+        // (why, the note on the game says)
+        return (emulator is null ? Decide(pe.Bits, ds, al, wave, info, fmod) is var found && isWithoutEax ? found with { Recommended = Engines.None, Reason = "" } : found : new(pe.Bits, false, false, Engines.None, Texts.Mark("This program plays the game for an old system and does its sound itself: reAL has no effect there."))) with
         {
             Graphics = (seen.Contains("ddraw.dll") ? Engines.DgDirectDraw : 0) | (seen.Contains("d3d8.dll") ? Engines.DgDirect3D8 : 0) | (seen.Contains("d3d9.dll") ? Engines.DgDirect3D9 : 0)
                 | (seen.Overlaps(["glide.dll", "glide2x.dll", "glide3x.dll"]) ? Engines.DgGlide : 0) | (seen.Contains("d3drm.dll") ? Engines.D3drm : 0),
@@ -163,7 +167,7 @@ public static partial class GameAnalyzer
             Newer = (seen.Overlaps(["d3d10.dll", "d3d10_1.dll"]) ? NewDirect3D.Direct3D10 : 0) | (seen.Contains("d3d11.dll") ? NewDirect3D.Direct3D11 : 0) | (seen.Contains("d3d12.dll") ? NewDirect3D.Direct3D12 : 0),
             // (FMOD brings the marks of every version with it)
             Eax = fmod ? 0 : EaxMarks.Where(m => seen.Contains(m.Mark)).Select(m => m.Version).DefaultIfEmpty().Max(),
-            LargeAddress = pe.LargeAddress, OneCore = pe.OneCore, Protection = pe.Protection, Emulator = emulator,
+            IsWithoutEax = isWithoutEax, LargeAddress = pe.LargeAddress, OneCore = pe.OneCore, Protection = pe.Protection, Emulator = emulator,
         };
     }
 
@@ -298,7 +302,7 @@ public static partial class GameAnalyzer
 
     [GeneratedRegex(@"unins|uninst|^setup|^install|vc_?redist|dxsetup|dxwebsetup|directx|dotnet|crash|touchup|cleanup|^eareg|^ereg|physx|oalinst|punkbuster|pbsvc|gamespy|7z|register|^lotricon$|dosbox|gogdosconfig|gamelaunchhelper|eosbootstrapper|binkplay", RegexOptions.IgnoreCase)]
     private static partial Regex Never();
-    [GeneratedRegex(@"launch|config|setup|settings|editor|server|ded$|worldbuilder|builder|patch|updat|bench|tool|viewer|report|test|sdk|help|radeon|autorun|unrealed|syscheck|cdkey", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"launch|config|setup|settings|editor|server|ded$|worldbuilder|builder|patch|updat|bench|tool|viewer|report|test|sdk|help|radeon|autorun|unrealed|syscheck|cdkey|multiplayer|^mp$|(?-i:MP)$", RegexOptions.IgnoreCase)]
     private static partial Regex Seldom();
     [GeneratedRegex(@"^(d3d\d+|ddraw|opengl32|dxgi|binkw32|dinput8?|mss32|fmodex|fmod)\.dll$", RegexOptions.IgnoreCase)]
     private static partial Regex GraphicsDll();

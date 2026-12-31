@@ -73,7 +73,7 @@ public static class Suitability
     public static bool IsFor(GameFilter kind, GameAnalysis a, GameInfo? info, Engines advised) => kind switch
     {
         GameFilter.All => true,
-        GameFilter.Eax => info is not null,
+        GameFilter.Eax => info is not null && !a.IsWithoutEax,
         // (for a game in no list, that the interface is only supposed is not enough)
         GameFilter.Sound => (advised & Engines.Sound) != 0 || a.Supported && (info is not null || a.DirectSound || a.OpenAl),
         // (what draws with something newer as well, or with OpenGL, asks the old interfaces only about the graphics card)

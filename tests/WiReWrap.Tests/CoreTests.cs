@@ -139,6 +139,33 @@ public class AnalyzerTests
         Assert.Null(new GameScanner(GameDatabase.LoadEmbedded()).Resolve(new Candidate("Deus Ex", t["Deus Ex"][2..], "Test")));
     }
 
+    [Theory]
+    [InlineData("F.E.A.R.", "FEAR.exe", "FEARMP.exe")]
+    [InlineData("F.E.A.R.", "FEAR.exe", "FEARXP.exe")]
+    [InlineData("Another Title", "game.exe", "gameMP.exe")]
+    public void AnAdditionOrThePartForSeveralPlayersComesSecond(string title, string game, string other)
+    {
+        using var t = new TempDir();
+        var both = new[] { t.Pe(@"g\" + game), t.Pe(@"g\" + other, text: new string('x', 300000)) };
+        Assert.Equal(both, GameAnalyzer.FindExecutables(t["g"], title));
+    }
+
+    [Fact]
+    public void NothingIsRecommendedForAVersionWithoutEax()
+    {
+        using var t = new TempDir();
+        var exe = t.Pe(@"SpellForce 2\bin\SpellForce2.exe", text: "dsound.dll");
+        var info = GameDatabase.LoadEmbedded().Match("SpellForce 2 - Anniversary Edition");
+        var disc = GameAnalyzer.Analyze(exe, info);
+        Assert.Equal((Engines.Real, true), (disc.Recommended, Suitability.IsFor(GameFilter.Eax, disc, info, Engines.None)));
+        File.WriteAllText(t[@"SpellForce 2\goggame-1.info"], "{}");
+        var gog = GameAnalyzer.Analyze(exe, info);
+        Assert.Equal((false, true), (gog.Supported, gog.DirectSound));
+        Assert.DoesNotContain(new[] { GameFilter.Eax, GameFilter.Sound }, f => Suitability.IsFor(f, gog, info, Engines.None));
+        // (other games by GOG keep theirs)
+        Assert.Equal(Engines.Real, GameAnalyzer.Analyze(exe, info! with { GogWithoutEax = false }).Recommended);
+    }
+
     [Fact]
     public void WhatAStoreHasInstalledIsFoundUnderItsOwnTitle()
     {

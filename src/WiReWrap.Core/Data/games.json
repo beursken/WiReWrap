@@ -369,7 +369,7 @@
 {"name": "Soulbringer", "eax": [1, 2], "api": "dsound"},
 {"name": "Space Force: Rogue Universe", "eax": [3]},
 {"name": "Spec Ops II: Green Berets", "eax": [1]},
-{"name": "SpellForce 2: Shadow Wars", "eax": [1, 2], "note": "The GOG version (Anniversary Edition) cannot use EAX, so the game has no option for it.", "aliases": ["SpellForce 2 - Anniversary Edition", "SpellForce 2"]},
+{"name": "SpellForce 2: Shadow Wars", "eax": [1, 2], "note": "The GOG version (Anniversary Edition) cannot use EAX, so the game has no option for it.", "gogWithoutEax": true, "aliases": ["SpellForce 2 - Anniversary Edition", "SpellForce 2"]},
 {"name": "Spider-Man 2: The Game", "eax": [1, 2, 3], "api": "openal", "note": "EAX is turned on with UseEAX=True in Webhead.ini."},
 {"name": "Spirit of Speed", "eax": [1]},
 {"name": "Star Trek: Bridge Commander", "eax": [1, 2]},
