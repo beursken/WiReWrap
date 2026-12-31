@@ -13,13 +13,13 @@ public static class Wrappers
     [
         "DDraw.dll", "D3DImm.dll", "D3D8.dll", "D3D9.dll", "Glide.dll", "Glide2x.dll", "Glide3x.dll",
         "dinput.dll", "dinput8.dll", "winmm.dll", "Xidi.32.dll", "Xidi.64.dll", "d3drm.dll", "3dfxspl2.dll", "3dfxspl3.dll",
-        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", Dsoal, "dxgi.dll",
+        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", Dsoal, "dxgi.dll", "xlive.dll",
     ];
 
     /// <summary>What a program of this architecture can use.</summary>
     public static Engines Possible(Bits bits) => bits switch
     {
-        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK,
+        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK | Engines.XLiveLessNess,
         Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK,
         _ => Engines.None,
     };
@@ -158,6 +158,7 @@ public static class Wrappers
             .. Of(ComponentKind.DxWrapper, can & Engines.DxWrapper, "", "dxwrapper.dll"),
             .. Of(ComponentKind.Dxvk, Engines.Dxvk, x64 ? "x64" : "x32", vulkan),
             .. Of(ComponentKind.SpecialK, Engines.SpecialK, "", "dxgi.dll").Select(p => p with { From = x64 ? "SpecialK64.dll" : "SpecialK32.dll" }),
+            .. Of(ComponentKind.XLiveLessNess, Engines.XLiveLessNess, "", "xlive.dll"),
             .. OfExtra(ExtraKind.D3drm, Engines.D3drm),
             .. OfExtra(ExtraKind.GlideSplash, Engines.GlideSplash),
         ];

@@ -56,6 +56,7 @@ public sealed class GameViewModel : ObservableObject
         Undo = new Command(() => UndoAsync().Go(), () => Job.IsIdle && CanUndo);
         MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
         Start = new Command(() => StartGameAsync().Go(), () => Job.IsIdle);
+        OpenSavesBackup = new Command(() => main.Open(SavesBackup));
         OpenFolder = new Command(() => main.Open(Path.GetDirectoryName(Exe)!));
         OpenWiki = new Command(() => main.Open("https://www.pcgamingwiki.com/w/index.php?search=" + Uri.EscapeDataString(Title)));
         _editWrapper = OptionFile.Kinds.ToDictionary(k => k, k => (ICommand)new Command(() => main.ShowOptions(k, this)));
@@ -310,6 +311,7 @@ public sealed class GameViewModel : ObservableObject
     public ICommand Repair { get; }
     public ICommand MakeReport { get; }
     public ICommand OpenFolder { get; }
+    public ICommand OpenSavesBackup { get; }
     /// <summary>What others have made for this game.</summary>
     public IReadOnlyList<LinkLine> Links => [.. (GameExtras.For(_game.Info)?.Links ?? []).Select(l => new LinkLine(l.Kind switch
     {
@@ -363,6 +365,12 @@ public sealed class GameViewModel : ObservableObject
     public bool HasDxWrapper => (State.Engines & Engines.DxWrapper) != 0;
     public bool HasDxvk => State.Engines.HasFlag(Engines.Dxvk);
     public bool HasSpecialK => State.Engines.HasFlag(Engines.SpecialK);
+    public bool HasXLiveLessNess => State.Engines.HasFlag(Engines.XLiveLessNess);
+    /// <summary>Whether XLiveLessNess is a matter for this game at all.</summary>
+    public bool IsLive => Is32Bit && Analysis.Live || ((Choice | State.Wanted) & Engines.XLiveLessNess) != 0;
+    /// <summary>The copies made before Games for Windows LIVE was replaced.</summary>
+    private string SavesBackup => LiveGames.BackupsOf(Title, _main.Paths);
+    public bool HasSavesBackup => Directory.Exists(SavesBackup);
     public bool HasDxWnd => State.Engines.HasFlag(Engines.DxWnd);
     /// <summary>What replaces the sound leaves a log to look into; the wrappers do not.</summary>
     public bool HasLastRun => (State.Engines & Engines.Sound) != 0;
@@ -385,6 +393,7 @@ public sealed class GameViewModel : ObservableObject
             if (State.DxWrapperVersion is { } p) parts.Add($"dxwrapper {p}");
             if (State.DxvkVersion is { } v) parts.Add($"DXVK {v}");
             if (State.SpecialKVersion is { } k) parts.Add($"Special K {k}");
+            if (State.XLiveLessNessVersion is { } z) parts.Add($"XLiveLessNess {z}");
             if (State.Engines.HasFlag(Engines.D3drm)) parts.Add("D3DRM");
             if (State.Engines.HasFlag(Engines.LargeAddress)) parts.Add("4 GB");
             if (State.Engines.HasFlag(Engines.OneCore)) parts.Add(Texts.T("one core"));
@@ -476,7 +485,7 @@ public sealed class GameViewModel : ObservableObject
             if (Limiter is null) ForgetLimit();
             if (UseDxWnd && _canWrite is null) LookAsync().Go();
             RaiseAll(nameof(IsLocked), nameof(Offers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(ShowAllText), nameof(CanShowAll), nameof(UseReal), nameof(UseWinmm), nameof(UseDsoal), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
-                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
+                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseXLiveLessNess), nameof(IsLive), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign));
             RefreshLimit();
             Recommended.RefreshPlan();
         }
@@ -505,6 +514,7 @@ public sealed class GameViewModel : ObservableObject
     public bool CanUseOpenAl => Analysis.Bits is Bits.X86 or Bits.X64;
     public bool UseDxvk { get => Has(Engines.Dxvk); set => Take(Engines.Dxvk, value); }
     public bool UseSpecialK { get => Has(Engines.SpecialK); set => Take(Engines.SpecialK, value); }
+    public bool UseXLiveLessNess { get => Has(Engines.XLiveLessNess); set => Take(Engines.XLiveLessNess, value); }
     // (one of four: a button that goes out says nothing, the one that comes on does)
     public bool UseDxDirectDraw { get => Has(Engines.DxDirectDraw); set { if (value) Take(Engines.DxDirectDraw, true); } }
     public bool UseDxDDrawCompat { get => Has(Engines.DxDDrawCompat); set { if (value) Take(Engines.DxDDrawCompat, true); } }
@@ -672,6 +682,7 @@ public sealed class GameViewModel : ObservableObject
             if (n.HasFlag(NewDirect3D.Direct3D12)) names.Add("Direct3D 12");
             if (g.HasFlag(Engines.D3drm)) names.Add("D3DRM");
             if (Analysis.OpenGl) names.Add("OpenGL");
+            if (Analysis.Live) names.Add("Games for Windows LIVE");
             if (i.HasFlag(InputApis.DirectInput)) names.Add("DirectInput");
             if (i.HasFlag(InputApis.DirectInput8)) names.Add("DirectInput 8");
             if (i.HasFlag(InputApis.WinMm)) names.Add("WinMM");
@@ -718,7 +729,7 @@ public sealed class GameViewModel : ObservableObject
     public string ApplyText => IsInstalled ? Texts.T("Apply changes") : Texts.T("Set up");
 
     private Engines Usual => IsInstalled ? State.Wanted : Analysis.Recommended;
-    internal static bool NeedsWrappers(Engines e) => (e & ~(Engines.Sound | Engines.Marks)) != 0;
+    internal static bool NeedsWrappers(Engines e) => (e & ~(Engines.Sound | Engines.Marks | Engines.XLiveLessNess)) != 0;
 
     private void ResetChoice()
     {
@@ -742,6 +753,7 @@ public sealed class GameViewModel : ObservableObject
             if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])), canCancel: true)) return;
         }
         if (UseSpecialK && !HasSpecialK && !await AllowsSpecialKAsync()) return;
+        if (UseXLiveLessNess && !HasXLiveLessNess && !AllowsXLiveLessNess()) return;
         var hadReal = State.Engines.HasFlag(Engines.Real);
         // (what was entered here goes before what is recommended)
         RecommendedSetting? limit = HasNewLimit && Limiter is { } l ? new(l.Kind, l.Option, LimitWanted) : null;
@@ -761,6 +773,21 @@ public sealed class GameViewModel : ObservableObject
         return found.Count == 0 || _main.Ask(new("Special K",
             Texts.F("This game has protection against cheating: {0}. It can take Special K for a cheat and ban you from playing online, even if you only want a better picture.\n\nSet up Special K all the same? Then play only alone or in your own network.", string.Join(", ", found)),
             Texts.T("Set up"), Texts.T("Cancel")) { IsWarning = true });
+    }
+
+    /// <summary>Tells beforehand what becomes of the saves, and what the project says about the game.</summary>
+    private bool AllowsXLiveLessNess()
+    {
+        var saves = LiveGames.SavesOf(Title, _game.Folder, _main.Paths);
+        var text = Texts.T("XLiveLessNess takes the place of Games for Windows LIVE. If that service has encrypted the saves of the game, they cannot be loaded any more, and saves made with XLiveLessNess cannot be loaded once you restore the original. Achievements, friends and online play through Microsoft’s service are gone as well.") + "\n\n"
+            + (saves.Count > 0 ? Texts.F("WiReWrap copies the saves first, from: {0}", string.Join(", ", saves)) : Texts.T("WiReWrap has not found the saves of this game. Please back them up yourself if you want to keep them.")) + "\n\n"
+            + LiveGames.StateOf(Title) switch
+            {
+                LiveState.Works => Texts.T("The project lists this game as working."),
+                LiveState.LosesProgress => Texts.T("According to the project, this game does not keep your progress in single-player mode with it."),
+                _ => Texts.T("The project does not list this game: it may not start, or only partly work."),
+            };
+        return _main.Ask(new("XLiveLessNess", text, Texts.T("Set up"), Texts.T("Cancel")) { IsWarning = true });
     }
 
     // ---------------------------------------------------------------- a game that opens its music before its sound
@@ -873,6 +900,13 @@ public sealed class GameViewModel : ObservableObject
             var (progress, stop) = (Job.Reporter, Job.Stop);
             await Task.Run(() => store.EnsureExtraAsync(extra, progress, stop), stop);
         }
+        var (title, folder, paths, isLive) = (Title, _game.Folder, _main.Paths, engines.HasFlag(Engines.XLiveLessNess));
+        if (isLive && !old.HasFlag(Engines.XLiveLessNess))
+        {
+            var stop = Job.Stop;
+            await Task.Run(() => LiveGames.Backup(title, folder, paths, stop), stop);
+            Raise(nameof(HasSavesBackup));
+        }
         Job.Stop.ThrowIfCancellationRequested();
         Job.CanCancel = false;
         var before = _main.Settings.EaxBefore.ToDictionary(e => e.Key, e => e.Value);
@@ -883,6 +917,7 @@ public sealed class GameViewModel : ObservableObject
         {
             await _main.WriteAsync(() =>
             {
+                if (isLive) LiveGames.PutDefaults(store, paths);
                 var files = Wrappers.Settings(exe, old, engines, store, wanted ?? []);
                 var isNew = files.Select(f => f.Path).Where(f => !File.Exists(f)).ToList();
                 var change = new FixChange(exe, bits, fixes.On, fixes.Off, fixes.Again);

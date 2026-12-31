@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
 
-public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK }
+public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK, XLiveLessNess }
 
 public enum ExtraKind { D3drm, GlideSplash }
 
@@ -46,7 +46,7 @@ public sealed class UserException(string message, Exception? inner = null) : Exc
     public bool IsLimit { get; init; }
 }
 
-/// <summary>Fetches the projects from their releases on GitHub, or SourceForge, and keeps them, one folder per version.</summary>
+/// <summary>Fetches the projects from their releases on GitHub, GitLab or SourceForge, and keeps them, one folder per version.</summary>
 public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? handler = null)
 {
     private readonly HttpClient _http = CreateClient(handler);
@@ -73,10 +73,14 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         // (not "dxvk-native", which is for Linux; of the DLLs only those for Direct3D 8 and 9)
         ComponentKind.Dxvk => new("DXVK", "doitsujin/dxvk", "dxvk", a => DxvkTar().IsMatch(a), [@"x32\d3d9.dll", @"x32\d3d8.dll", @"x64\d3d9.dll"]),
         ComponentKind.SpecialK => new("Special K", "SpecialKO/SpecialK", "SpecialK", a => a.Equals("SpecialK.7z", StringComparison.OrdinalIgnoreCase), ["SpecialK32.dll", "SpecialK64.dll"]),
+        ComponentKind.XLiveLessNess => new("XLiveLessNess", "GlitchyScripts/xlivelessness", "XLiveLessNess", a => XllnZip().IsMatch(a), ["xlive.dll", LiveGames.Defaults + @"\10040002.dat"]),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
     [GeneratedRegex(@"^v(\d+)_(\d+)_(\d+)(_fx\d+)?_build\.rar$", RegexOptions.IgnoreCase)] private static partial Regex DxWndRar();
+    [GeneratedRegex(@"^XLiveLessNess-v\d+(\.\d+)+-Release\.zip$", RegexOptions.IgnoreCase)] private static partial Regex XllnZip();
+    // (the package lies on a server of the author's, and the text of the release on GitLab names it with its checksum)
+    [GeneratedRegex(@"(https://dl\.glitchyscripts\.com/xlln/(XLiveLessNess-v(\d+(?:\.\d+)+)-Release\.zip))\s*(?:<br>\s*)+SHA-256:\s*`?([0-9a-f]{64})\b", RegexOptions.IgnoreCase)] private static partial Regex XllnPackage();
     [GeneratedRegex(@"^dxvk-\d+(\.\d+)*\.tar\.gz$", RegexOptions.IgnoreCase)] private static partial Regex DxvkTar();
     [GeneratedRegex(@"^DSOAL(_r\d+)?\.zip$", RegexOptions.IgnoreCase)] private static partial Regex DsoalZip();
     [GeneratedRegex(@"(?<![A-Za-z0-9])r\d+(?![A-Za-z0-9])")] private static partial Regex DsoalBuild();
@@ -85,7 +89,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     public static string NameOf(ComponentKind kind) => Of(kind).Name;
     public static string Repository(ComponentKind kind) => Of(kind).Repository;
     /// <summary>The project's page, without "https://".</summary>
-    public static string Site(ComponentKind kind) => (kind == ComponentKind.DxWnd ? "sourceforge.net/projects/" : "github.com/") + Repository(kind);
+    public static string Site(ComponentKind kind) => (kind switch { ComponentKind.DxWnd => "sourceforge.net/projects/", ComponentKind.XLiveLessNess => "gitlab.com/", _ => "github.com/" }) + Repository(kind);
 
     private static HttpClient CreateClient(HttpMessageHandler? handler)
     {
@@ -136,6 +140,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     {
         if (kind == ComponentKind.DxWnd) return PickDxWnd(await AskAsync<SfAnswer>($"https://sourceforge.net/projects/{Repository(kind)}/best_release.json", stop));
         if (kind == ComponentKind.Dsoal) return (await DsoalBuildsAsync(stop)).MaxBy(r => r.Version, VersionComparer.Instance) ?? throw new UserException(Texts.T("GitHub gave an empty answer."));
+        if (kind == ComponentKind.XLiveLessNess) return (await XllnReleasesAsync(stop)).MaxBy(r => r.Version, VersionComparer.Instance) ?? throw new UserException(Texts.T("GitLab offers no suitable package of XLiveLessNess at the moment."));
         // (GitHub leaves drafts and prereleases out here, so OpenAL Soft's nightly builds are never offered)
         return Pick(kind, await AskGitHubAsync(Repository(kind), stop));
     }
@@ -149,6 +154,13 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
                    where build.Success && DsoalZip().IsMatch(a.Name)
                    select Pick(ComponentKind.Dsoal, all with { Tag = build.Value, Published = a.Created, Body = "", Assets = [a] })];
     }
+
+    private async Task<List<Release>> XllnReleasesAsync(CancellationToken stop) =>
+        [.. (await AskAsync<GlRelease[]>($"https://gitlab.com/api/v4/projects/{Uri.EscapeDataString(Repository(ComponentKind.XLiveLessNess))}/releases?per_page=100", stop) ?? []).Select(PickXlln).OfType<Release>()];
+
+    /// <summary>The package a release names, or null if there is none with a checksum.</summary>
+    internal static Release? PickXlln(GlRelease r) => XllnPackage().Match(r.Text ?? "") is { Success: true } m && r.Tag == "v" + m.Groups[3].Value
+        ? new Release(m.Groups[3].Value, m.Groups[2].Value, m.Groups[1].Value, m.Groups[4].Value, r.Published, "", $"https://{Site(ComponentKind.XLiveLessNess)}/-/releases/{r.Tag}") : null;
 
     private async Task<GhRelease> AskGitHubAsync(string repository, CancellationToken stop, string which = "latest") =>
         await AskAsync<GhRelease>($"https://api.github.com/repos/{repository}/releases/{which}", stop) is { Tag: not null, Assets: not null } answer
@@ -454,6 +466,9 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         if (kind is ComponentKind.DxWnd or ComponentKind.DInputTo8 or ComponentKind.SpecialK)
             return Of(kind).Needed.FirstOrDefault(n => n.Equals(string.Join('\\', parts), StringComparison.OrdinalIgnoreCase));
         if (parts.Length < 2) return null;
+        // (not the modules for single games: some take away protection, one opens ports in the router; nor the settings, which name the author's server)
+        if (kind == ComponentKind.XLiveLessNess)
+            return parts is [_, "xlive.dll" or "LICENSE.md"] or [_, "XLiveLessNess", "profile", "defaults", _] ? Path.Combine([.. parts.Skip(1)]) : null;
         var rel = string.Join('/', parts.Skip(1));
         if (kind == ComponentKind.Real)
             return rel is "dsound.dll" or "LICENSE" or "LICENSE-HRTF" or "LICENSE-libmysofa" or "README.md" or "reAL.ini.example" ? rel
@@ -531,6 +546,9 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     internal sealed record SfRelease(
         [property: JsonPropertyName("filename")] string File, [property: JsonPropertyName("url")] string Url,
         [property: JsonPropertyName("sha256sum")] string? Sha256, [property: JsonPropertyName("date")] string? Date);
+
+    internal sealed record GlRelease(
+        [property: JsonPropertyName("tag_name")] string? Tag, [property: JsonPropertyName("released_at")] DateTimeOffset Published, [property: JsonPropertyName("description")] string? Text);
 
     internal sealed record GhRelease(
         [property: JsonPropertyName("tag_name")] string Tag, [property: JsonPropertyName("html_url")] string Page,

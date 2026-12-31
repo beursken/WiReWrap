@@ -632,6 +632,41 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task SavesAreCopiedBeforeXLiveLessNessIsSetUpAndOnlyAfterAsking() => ui.RunAsync(async (main, window, t) =>
+    {
+        var dir = Path.Combine(main.Paths.ComponentsDir, "XLiveLessNess", "1.6.2.1");
+        t.Pe(Path.Combine(dir, "xlive.dll"));
+        Directory.CreateDirectory(Path.Combine(dir, LiveGames.Defaults));
+        File.WriteAllText(Path.Combine(dir, LiveGames.Defaults, "10040002.dat"), "x");
+        File.WriteAllText(Path.Combine(dir, "release.json"), "{\"Version\":\"1.6.2.1\",\"AssetName\":\"\",\"Url\":\"\",\"Notes\":\"\",\"Page\":\"\"}");
+        var saves = Path.Combine(main.Paths.Known(Environment.SpecialFolder.MyDocuments), @"My Games\Fallout3\Saves");
+        Directory.CreateDirectory(saves);
+        File.WriteAllText(Path.Combine(saves, "one.fos"), "x");
+        var exe = t.Pe(@"Fallout 3\game.exe", text: "xlive.dll");
+        var game = new GameViewModel(main, new FoundGame("Fallout 3", t["Fallout 3"], exe, [exe], "Steam", null), null);
+        main.Games.Games.Add(game);
+        await game.LookAsync();
+        Assert.True(game.IsLive);
+        Assert.Contains("Games for Windows LIVE", game.Recognised);
+        game.UseReal = false;
+        game.UseXLiveLessNess = true;
+        var (asked, answer) = (0, false);
+        main.Ask = q =>
+        {
+            Assert.Contains(saves, q.Text);
+            asked++;
+            return answer;
+        };
+        await DoAsync(game, game.Apply);
+        Assert.Equal((1, false, false), (asked, File.Exists(t[@"Fallout 3\xlive.dll"]), game.HasSavesBackup));
+        answer = true;
+        await DoAsync(game, game.Apply);
+        Assert.Equal((2, true, true, true), (asked, File.Exists(t[@"Fallout 3\xlive.dll"]), game.HasXLiveLessNess, game.HasSavesBackup));
+        Assert.Single(Directory.GetFiles(LiveGames.BackupsOf("Fallout 3", main.Paths), "one.fos", SearchOption.AllDirectories));
+        main.CloseMessage.Execute(null);
+    });
+
+    [Fact]
     public Task SpecialKIsSetUpInAGameWithAntiCheatOnlyAfterAWarning() => ui.RunAsync(async (main, window, t) =>
     {
         var dir = Path.Combine(main.Paths.ComponentsDir, "SpecialK", "26.10.10");

@@ -150,7 +150,7 @@ public sealed partial class ComponentStore
 
     /// <summary>The same as <see cref="Wanted"/> for a path that begins inside the folder some packages have around their files.</summary>
     private static string? Place(ComponentKind kind, string path) =>
-        Wanted(kind, kind is ComponentKind.Real or ComponentKind.Dsoal or ComponentKind.OpenAlSoft or ComponentKind.Xidi or ComponentKind.Dxvk ? "top/" + path : path);
+        Wanted(kind, kind is ComponentKind.Real or ComponentKind.Dsoal or ComponentKind.OpenAlSoft or ComponentKind.Xidi or ComponentKind.Dxvk or ComponentKind.XLiveLessNess ? "top/" + path : path);
 
     /// <summary>Whether the files are the project's by what they say about themselves. Many a DLL has the name of one of Windows.</summary>
     private static bool Recognise(ComponentKind kind, string folder, string name, out string? version)
@@ -171,6 +171,7 @@ public sealed partial class ComponentStore
             // (its version number is that of Windows' own file; the package bears the right one)
             ComponentKind.Dxvk when info.ProductName == "DXVK" => "",
             ComponentKind.SpecialK when info.ProductName == "Special K" => info.FileVersion,
+            ComponentKind.XLiveLessNess when info.ProductName == "XLiveLessNess" => info.FileVersion,
             // (says nothing about itself, but nothing else comes with these files)
             ComponentKind.DxWnd => "",
             _ => null,
@@ -189,6 +190,7 @@ public sealed partial class ComponentStore
         List<Release> releases;
         if (package.Kind == ComponentKind.DxWnd) releases = [await GetLatestAsync(package.Kind, stop)];
         else if (package.Kind == ComponentKind.Dsoal) releases = await DsoalBuildsAsync(stop);
+        else if (package.Kind == ComponentKind.XLiveLessNess) releases = await XllnReleasesAsync(stop);
         else
             releases = [.. (await AskAsync<GhRelease[]>($"https://api.github.com/repos/{Repository(package.Kind)}/releases?per_page=100", stop) ?? [])
                 .Where(r => r is { IsPrerelease: false, Tag: not null, Assets: not null } && r.Assets.Any(a => Of(package.Kind).IsAsset(a.Name))).Select(r => Pick(package.Kind, r))];

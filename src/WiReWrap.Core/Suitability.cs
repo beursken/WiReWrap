@@ -28,11 +28,12 @@ public static class Suitability
             if (v < OldestVulkan) return Never(Texts.F("Needs Vulkan {0}, the driver of the graphics card brings {1}. A newer driver may help.", OldestVulkan, v.ToString(2)));
         }
         if (part == Engines.SpecialK && Wrappers.SpecialKNeeds(a) is null) return Never(Texts.T("Only for games with Direct3D 10 to 12, or for older ones that dgVoodoo 2 can draw."));
+        if (part == Engines.XLiveLessNess && !a.Live) return Never(Texts.T("Only for games with Games for Windows LIVE."));
         if ((part == Engines.SpecialK || (part & Engines.DgVoodoo) != 0) && pc?.Direct3D is { } level && level < OldestDirect3D) return Never(Texts.F("Needs a graphics card with Direct3D {0}.", OldestDirect3D));
 
         // ---- what makes no sense
         if (a.Emulator is { } emulator) return Hardly(Texts.F("The game runs in {0}, which does this itself.", emulator));
-        if (antiCheat.Count > 0 && (isMark || part is Engines.Dxvk or Engines.SpecialK)) return Hardly(Texts.F("The game has protection against cheating ({0}), which can take this for cheating.", string.Join(", ", antiCheat)));
+        if (antiCheat.Count > 0 && (isMark || part is Engines.Dxvk or Engines.SpecialK or Engines.XLiveLessNess)) return Hardly(Texts.F("The game has protection against cheating ({0}), which can take this for cheating.", string.Join(", ", antiCheat)));
         if (isMark && a.Protection is { } protection) return Hardly(Texts.F("The program is copy-protected ({0}) and may not start once it is changed.", protection));
 
         var old = a.Graphics & (Engines.DgVoodoo | Engines.D3drm);

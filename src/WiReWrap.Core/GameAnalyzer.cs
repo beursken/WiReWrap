@@ -45,6 +45,8 @@ public enum Engines
     Dxvk = 524288,
     /// <summary>Special K as the game's dxgi.dll, for what is drawn with Direct3D 10 to 12, by the game itself or by dgVoodoo.</summary>
     SpecialK = 1048576,
+    /// <summary>XLiveLessNess in place of Games for Windows LIVE (32-bit games).</summary>
+    XLiveLessNess = 2097152,
 
     /// <summary>What is changed in the program file itself.</summary>
     Marks = LargeAddress | OneCore,
@@ -68,6 +70,8 @@ public sealed record GameAnalysis(Bits Bits, bool DirectSound, bool OpenAl, Engi
     public InputApis Input { get; init; }
     public bool OpenGl { get; init; }
     public NewDirect3D Newer { get; init; }
+    /// <summary>The game asks for Games for Windows LIVE.</summary>
+    public bool Live { get; init; }
     /// <summary>The highest version of EAX whose marks are in the game's files, or 0.</summary>
     public int Eax { get; init; }
     /// <summary>The program file has the mark for 4 GB.</summary>
@@ -151,6 +155,7 @@ public static partial class GameAnalyzer
                 | (seen.Overlaps(["glide.dll", "glide2x.dll", "glide3x.dll"]) ? Engines.DgGlide : 0) | (seen.Contains("d3drm.dll") ? Engines.D3drm : 0),
             Input = (seen.Contains("dinput.dll") ? InputApis.DirectInput : 0) | (seen.Contains("dinput8.dll") ? InputApis.DirectInput8 : 0) | (seen.Contains(Joy) ? InputApis.WinMm : 0),
             OpenGl = seen.Contains("opengl32.dll"),
+            Live = seen.Contains("xlive.dll"),
             Newer = (seen.Overlaps(["d3d10.dll", "d3d10_1.dll"]) ? NewDirect3D.Direct3D10 : 0) | (seen.Contains("d3d11.dll") ? NewDirect3D.Direct3D11 : 0) | (seen.Contains("d3d12.dll") ? NewDirect3D.Direct3D12 : 0),
             // (FMOD brings the marks of every version with it)
             Eax = fmod ? 0 : EaxMarks.Where(m => seen.Contains(m.Mark)).Select(m => m.Version).DefaultIfEmpty().Max(),
@@ -191,7 +196,7 @@ public static partial class GameAnalyzer
     private const string Ds = "dsound.dll", Al = "openal32", Wave = "waveoutopen", Joy = "joygetpos", Fmod = "fmod wasapi output";
     private static readonly string[] Marks =
         [Ds, "directsoundcreate", Al, Wave, Joy, Fmod, "ddraw.dll", "d3d8.dll", "d3d9.dll", "glide.dll", "glide2x.dll", "glide3x.dll", "d3drm.dll", "opengl32.dll", "dinput.dll", "dinput8.dll",
-         "d3d10.dll", "d3d10_1.dll", "d3d11.dll", "d3d12.dll"];
+         "d3d10.dll", "d3d10_1.dll", "d3d11.dll", "d3d12.dll", "xlive.dll"];
     private static readonly (string Mark, byte[] Ansi, byte[] Wide)[] MarkBytes = [.. Marks.Select(m => (m, Encoding.ASCII.GetBytes(m), Encoding.Unicode.GetBytes(m)))];
 
     /// <summary>What a game names to ask for EAX: the identifiers of its property sets, and for OpenAL the names of the extensions.</summary>

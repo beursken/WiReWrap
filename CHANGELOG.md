@@ -53,6 +53,7 @@ First version.
 - Offers only what suits the game and the computer and says why for the rest: “This PC” shows the graphics card, Direct3D, Vulkan, the screens with HDR, and the speakers set up in Windows; what cannot work with them is turned off
 - Recognises DOSBox and ScummVM, copy protection (SafeDisc, SecuROM, StarForce) and anti-cheat software in a game’s files
 - Sets up Special K, with some of its options, for HDR, a steady frame rate and a window without a frame: in games with Direct3D 10 to 12, and in older ones together with dgVoodoo 2; never by itself, and only after a warning if the game has anti-cheat software
+- Sets up XLiveLessNess for games that need Games for Windows LIVE; never by itself, only after a warning, and with a copy of the saves made before
 - Shows the interfaces recognised in a game, among them EAX with its version and Direct3D 10 to 12
 - Skips the videos at the start of games: known ones for 75 games and others found by their name, only files that really are videos; they are renamed, not deleted
 - Links to widescreen fixes, fan patches and new engines for 83 games

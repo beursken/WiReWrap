@@ -28,6 +28,7 @@ game that runs well worse:
 | No HDR, an unsteady frame rate, no window without a frame | [Special K](https://github.com/SpecialKO/SpecialK), with some of its options, for games with Direct3D 10 to 12, and for older ones behind dgVoodoo 2. Not for multiplayer: it can count as cheating, and WiReWrap warns if it finds anti-cheat software in the game |
 | Mouse, keyboard, controllers in DirectInput 1 to 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
 | Xbox controllers in DirectInput or WinMM | [Xidi](https://github.com/samuelgr/Xidi), with its main options; needs Microsoft's Visual C++ runtime, which WiReWrap can download from Microsoft |
+| Games for Windows LIVE, which many games of 2007 to 2013 need to start or save | [XLiveLessNess](https://gitlab.com/GlitchyScripts/xlivelessness), offered only to 32-bit games that ask for the service, and only after a warning. Saves that the service has encrypted cannot be loaded with it, so WiReWrap copies the saves first where it knows their place. Its modules for single games and its settings for online play are left out; copy protection and product keys are not touched |
 | Fullscreen only, or running too fast | [DxWnd](https://sourceforge.net/projects/dxwnd/), with its main options, only after asking (experimental) |
 | Direct3D Retained Mode missing | Microsoft's `D3DRM.dll`, from dgVoodoo's author |
 | Glide without the 3dfx start screen | the 3dfx files, from dgVoodoo's author |
@@ -113,6 +114,8 @@ Many mods bring a DLL under the same name that a wrapper needs. WiReWrap says be
 | OpenAL Soft and DSOAL, all games | `%APPDATA%\alsoft.ini` |
 | A single game | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini`, `dxvk.conf` and `dxgi.ini` (Special K) next to its program file |
 | Special K, what it keeps itself | `logs` in the game's folder and `My Mods\SpecialK` in your documents; WiReWrap does not delete them |
+| XLiveLessNess, what it keeps itself | `%LOCALAPPDATA%\XLiveLessNess`, for all games; WiReWrap adds the package's default values there and does not delete anything |
+| Copies of saves, made before XLiveLessNess is set up | `%LOCALAPPDATA%\WiReWrap\saves` |
 | Backups | `*.reAL-backup` and `*.WiReWrap-backup` in the game's folder |
 | Skipped videos | `*.WiReWrap-skipped`, where the video was |
 

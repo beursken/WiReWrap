@@ -28,6 +28,7 @@ denn ein Wrapper kann ein gut laufendes Spiel auch verschlechtern:
 | Kein HDR, ungleichmäßige Bildrate, kein Fenster ohne Rahmen | [Special K](https://github.com/SpecialKO/SpecialK) mit einigen seiner Optionen, für Spiele mit Direct3D 10 bis 12 und für ältere hinter dgVoodoo 2. Nicht für Mehrspieler: Es kann als Schummeln gelten, und WiReWrap warnt, wenn es im Spiel einen Schutz dagegen findet |
 | Maus, Tastatur, Controller bei DirectInput 1 bis 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
 | Xbox-Controller bei DirectInput oder WinMM | [Xidi](https://github.com/samuelgr/Xidi) mit seinen wichtigsten Optionen; braucht die Visual-C++-Laufzeit, die WiReWrap bei Microsoft laden kann |
+| Games for Windows LIVE, das viele Spiele von 2007 bis 2013 zum Starten oder Speichern brauchen | [XLiveLessNess](https://gitlab.com/GlitchyScripts/xlivelessness), nur für 32-Bit-Spiele, die den Dienst verlangen, und nur nach einer Warnung. Spielstände, die der Dienst verschlüsselt hat, lassen sich damit nicht laden; WiReWrap kopiert die Spielstände deshalb vorher, soweit es ihren Ort kennt. Die Module für einzelne Spiele und die Einstellungen fürs Onlinespiel bleiben weg; Kopierschutz und Produktschlüssel werden nicht angerührt |
 | Nur Vollbild, oder läuft zu schnell | [DxWnd](https://sourceforge.net/projects/dxwnd/) mit seinen wichtigsten Optionen, nur nach Rückfrage (experimentell) |
 | Fehlender Direct3D Retained Mode | `D3DRM.dll` von Microsoft, geladen beim Autor von dgVoodoo |
 | Glide ohne 3dfx-Startbild | die 3dfx-Dateien, geladen beim Autor von dgVoodoo |
@@ -118,6 +119,8 @@ Nach Updates der verwendeten Projekte und von WiReWrap selbst sieht das Programm
 | reAL, alle Spiele | `%APPDATA%\reAL\reAL.ini` (dieselbe Datei wie bei `reALcfg.exe`) |
 | OpenAL Soft und DSOAL, alle Spiele | `%APPDATA%\alsoft.ini` |
 | Einzelnes Spiel | `reAL.ini`, `alsoft.ini`, `dgVoodoo.conf`, `Xidi.ini`, `dxwnd.dxw`, `dxwrapper.ini`, `dxvk.conf` und `dxgi.ini` (Special K) neben der Programmdatei |
+| Was XLiveLessNess selbst ablegt | `%LOCALAPPDATA%\XLiveLessNess`, für alle Spiele; WiReWrap ergänzt dort die Standardwerte aus dem Paket und löscht nichts |
+| Kopien der Spielstände, bevor XLiveLessNess eingerichtet wird | `%LOCALAPPDATA%\WiReWrap\saves` |
 | Was Special K selbst ablegt | `logs` im Spielordner und `My Mods\SpecialK` in deinen Dokumenten; WiReWrap löscht das nicht |
 | Übersprungene Videos | `*.WiReWrap-skipped`, dort, wo das Video lag |
 

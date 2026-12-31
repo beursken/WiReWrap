@@ -273,6 +273,11 @@
                                                           ToolTip="{l:T 'For games that swap buttons, treat both triggers as one or do not see the controller. Not together with dinputto8.'}" /></ContentControl>
                                             </StackPanel>
                                         </Expander>
+                                        <StackPanel Visibility="{Binding IsLive, Converter={StaticResource Visible}}" Margin="0,12,0,0">
+                                            <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[XLiveLessNess]}"><CheckBox IsChecked="{Binding UseXLiveLessNess}" Content="{l:T 'XLiveLessNess in place of Games for Windows LIVE'}"
+                                                      ToolTip="{l:T 'For games that do not start or save because this service is missing or no longer works.'}" /></ContentControl>
+                                            <Button Style="{StaticResource LinkButton}" Command="{Binding OpenSavesBackup}" Content="{l:T 'Open the backed-up saves'}" Margin="28,0,0,0" Visibility="{Binding HasSavesBackup, Converter={StaticResource Visible}}" />
+                                        </StackPanel>
                                         <StackPanel Visibility="{Binding HasMarkOffers, Converter={StaticResource Visible}}" Margin="0,12,0,0">
                                             <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[LargeAddress]}"><CheckBox IsChecked="{Binding UseLargeAddress}" IsEnabled="{Binding CanUseLargeAddress}" Content="{l:T 'Let the game use 4 GB of memory'}"
                                                       ToolTip="{l:T 'For demanding games, above all late ones with Direct3D 9, that crash or draw wrongly.'}" /></ContentControl>

@@ -16,8 +16,9 @@ WiReWrap's own code is under the [MIT License](LICENSE). It contains no code of 
 | [dxwrapper](https://github.com/elishacloud/dxwrapper) by Elisha Riedlinger, only on request | zlib, with parts under other licences; its `License.txt` is kept beside it | `dxwrapper.dll`, `dxwrapper.ini`, its loaders `ddraw.dll`, `d3d8.dll`, `d3d9.dll` |
 | [DXVK](https://github.com/doitsujin/dxvk) by Philip Rebohle and others, only on request | zlib | `d3d8.dll`, `d3d9.dll` |
 | [Special K](https://github.com/SpecialKO/SpecialK) by Andon M. Coleman and others, only on request | GPL-3.0, whose text is in its repository | `SpecialK32.dll` or `SpecialK64.dll`, installed as `dxgi.dll` |
+| [XLiveLessNess](https://gitlab.com/GlitchyScripts/xlivelessness) by Glitchy Scripts, only on request | LGPL-2.1, whose text is kept beside it | `xlive.dll` and the default values for its profiles |
 
-Each is fetched only once it is set up for a game, as published from their releases on GitHub, or SourceForge for DxWnd, and their files are not changed.
+Each is fetched only once it is set up for a game, as published from their releases on GitHub, SourceForge for DxWnd, or the author's server for XLiveLessNess, and their files are not changed.
 
 dgVoodoo's readme does not allow bundling it "inside launchers or frameworks, for general use across multiple
 applications". Neither this repository nor its releases contain it. The user's computer downloads the original package
