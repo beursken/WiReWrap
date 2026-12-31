@@ -83,11 +83,11 @@ public sealed class OptionsViewModel : ObservableObject
     /// <summary>Not after each change: an option would move away while it is being set.</summary>
     private void Arrange()
     {
-        foreach (var g in _allGroups) g.Arrange(Scope?.Game is not null);
+        foreach (var g in _allGroups) g.Arrange(Scope?.Game is not null, IsOnlyChanged);
         OptionGroup[] shown = [.. _allGroups.Where(g => g.Main.Count + g.More.Count > 0)];
         if (shown.SequenceEqual(Groups)) return;
         Groups = shown;
-        Raise(nameof(Groups));
+        RaiseAll(nameof(Groups), nameof(IsNothingChanged));
     }
 
     /// <summary>
@@ -146,7 +146,7 @@ public sealed class OptionsViewModel : ObservableObject
             Scopes.Add(new Scope(g.Label, g));
         // (a game may have another program by now, and what was set up for the former one an entry of its own)
         _scope = Scopes.FirstOrDefault(s => s.Game is not null && s.Game.Exe == exe) ?? Scopes.FirstOrDefault(s => PathOf(s) == FilePath) ?? Scopes.FirstOrDefault();
-        RaiseAll(nameof(Scope), nameof(HasScope), nameof(HasNoScope), nameof(HasOptions));
+        RaiseAll(nameof(Scope), nameof(HasScope), nameof(HasNoScope), nameof(HasOptions), nameof(IsNothingChanged));
         var isSame = Scope is { } now && PathOf(now) == FilePath;
         if (!dirty || !isSame) Load(keepEdits: dirty && exe is not null && Scope?.Game?.Exe == exe);
     }
@@ -176,7 +176,7 @@ public sealed class OptionsViewModel : ObservableObject
     public bool IsLoaded { get => _isLoaded; private set => Set(ref _isLoaded, value); }
     private bool _isUnreadable;
     /// <summary>Another program holds the file. It is tried again until it can be read.</summary>
-    public bool IsUnreadable { get => _isUnreadable; private set { if (Set(ref _isUnreadable, value)) Raise(nameof(HasOptions)); } }
+    public bool IsUnreadable { get => _isUnreadable; private set { if (Set(ref _isUnreadable, value)) RaiseAll(nameof(HasOptions), nameof(IsNothingChanged)); } }
     public bool HasOptions => HasScope && !IsUnreadable;
     public Task Loading { get; private set; } = Task.CompletedTask;
 
@@ -245,11 +245,26 @@ public sealed class OptionsViewModel : ObservableObject
     internal void Changed()
     {
         IsDirty = Options.Any(o => o.IsDirty);
-        RaiseAll(nameof(ChangedText), nameof(HasChanged));
+        RaiseAll(nameof(OnlyChangedText), nameof(CanShowOnlyChanged));
     }
 
-    public string ChangedText => Texts.N(Options.Count(o => o.IsSet), "{0} option changed (in bold)", "{0} options changed (in bold)");
-    public bool HasChanged => Options.Any(o => o.IsSet);
+    private bool _isOnlyChanged;
+    /// <summary>Whether only options are shown that differ from the default. One that is reset stays until the view is made anew.</summary>
+    public bool IsOnlyChanged
+    {
+        get => _isOnlyChanged;
+        set
+        {
+            if (!Set(ref _isOnlyChanged, value)) return;
+            Arrange();
+            RaiseAll(nameof(CanShowOnlyChanged), nameof(HasMoreThanOptions), nameof(IsNothingChanged));
+        }
+    }
+    public string OnlyChangedText => Texts.F("Show changed options only ({0})", Options.Count(o => o.IsSet));
+    public bool CanShowOnlyChanged => IsOnlyChanged || Options.Any(o => o.IsSet);
+    public bool IsNothingChanged => IsOnlyChanged && HasOptions && Groups.Count == 0;
+    /// <summary>What reAL offers besides its options.</summary>
+    public bool HasMoreThanOptions => IsReal && !IsOnlyChanged;
 
     internal async Task<bool> SaveAsync()
     {
@@ -389,9 +404,9 @@ public sealed class OptionGroup(string name, IReadOnlyList<OptionViewModel> all)
         }
     }
 
-    internal void Arrange(bool forGame)
+    internal void Arrange(bool forGame, bool onlyChanged)
     {
-        var shown = all.Where(o => forGame || !o.Option.PerGameOnly).ToLookup(o => o.Option.Advanced && !o.IsSet);
+        var shown = all.Where(o => onlyChanged ? o.IsSet : forGame || !o.Option.PerGameOnly).ToLookup(o => o.Option.Advanced && !o.IsSet);
         if (shown[false].SequenceEqual(Main) && shown[true].SequenceEqual(More)) return;
         (Main, More) = ([.. shown[false]], [.. shown[true]]);
         RaiseAll(nameof(Main), nameof(More), nameof(HasMore), nameof(MoreText), nameof(Weight));

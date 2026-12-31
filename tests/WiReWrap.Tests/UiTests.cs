@@ -539,7 +539,7 @@ public class UiTests(Ui ui)
         Assert.Contains(rare, group.More);
         rare.IsOn = !rare.IsOn;
         // (it does not move while it is being set)
-        Assert.Equal((true, true), (group.More.Contains(rare), main.Real.HasChanged));
+        Assert.Equal((true, true), (group.More.Contains(rare), main.Real.CanShowOnlyChanged));
         main.Real.Save.Execute(null);
         for (var i = 0; main.Real.IsDirty && i < 200; i++) await Task.Delay(10);
         await main.Real.Loading;
@@ -636,6 +636,32 @@ public class UiTests(Ui ui)
         var plus = Ui.All<RepeatButton>(window).First(b => b.DataContext == buffers && AutomationProperties.GetName(b) == "Increase");
         plus.Command.Execute(plus.CommandParameter);
         Assert.Equal("3", box.Text);
+    });
+
+    [Fact]
+    public Task OnlyChangedOptionsCanBeShown() => ui.RunAsync(async (main, window, t) =>
+    {
+        var page = main.Real;
+        main.ShownPage = Page.Real;
+        await page.Loading;
+        Assert.False(page.CanShowOnlyChanged);
+        var buffers = page.Options.First(o => o.Option.Key == "buffers");
+        var all = page.Groups;
+        buffers.Value = "8";
+        Assert.True(page.CanShowOnlyChanged);
+        page.IsOnlyChanged = true;
+        await Ui.ShownAsync();
+        Assert.Equal([buffers], page.Groups.SelectMany(g => g.Main.Concat(g.More)));
+        Assert.Equal((false, false), (page.HasMoreThanOptions, page.IsNothingChanged));
+        // (it does not vanish while it is being changed)
+        buffers.Reset.Execute(null);
+        Assert.Single(page.Groups);
+        page.Load();
+        await page.Loading;
+        Assert.True(page.IsNothingChanged && page.CanShowOnlyChanged);
+        page.IsOnlyChanged = false;
+        Assert.Equal(all, page.Groups);
+        Assert.False(page.IsNothingChanged || page.CanShowOnlyChanged);
     });
 
     [Fact]
@@ -1388,7 +1414,7 @@ public class UiTests(Ui ui)
         await page.Loading;
         page.Show(main.Games.Selected!);
         await page.Loading;
-        Assert.True(page.HasOptions && page.HasChanged);
+        Assert.True(page.HasOptions && page.CanShowOnlyChanged);
         using (new FileStream(ini, FileMode.Open, FileAccess.Write, FileShare.None))
         {
             page.Load();
@@ -1402,7 +1428,7 @@ public class UiTests(Ui ui)
             Assert.Contains("(cannot be read at the moment)", File.ReadAllText(t[@"data\logs\WiReWrap-report.txt"]));
         }
         while (!page.IsLoaded) await Task.Delay(50);
-        Assert.True(page.HasOptions && page.HasChanged);
+        Assert.True(page.HasOptions && page.CanShowOnlyChanged);
     });
 
     [Fact]

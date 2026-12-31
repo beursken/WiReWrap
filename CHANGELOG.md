@@ -10,7 +10,7 @@ First version.
 - Sets up reAL or OpenAL Soft with backup and restore
 - DSOAL as another way for games with DirectSound, instead of reAL, where you tick it
 - Options of reAL and OpenAL Soft, for all games or a single one
-- Shows the options in two columns where there is room; what is changed is in bold, and what is rarely needed is folded up
+- Shows the options in two columns where there is room; what is changed is marked and can be shown alone, and what is rarely needed is folded up
 - What takes effect at once has a switch, as in the settings of Windows; what is taken over later has a check box
 - Whole numbers can be changed with buttons in the field and the arrow keys as well
 - Lists the wrappers of a game with what is changed for it; the side bar shows only wrappers that are set up for a game, by sound, graphics and controllers
