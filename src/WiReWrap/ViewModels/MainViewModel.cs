@@ -6,7 +6,7 @@ using WiReWrap.Core;
 
 namespace WiReWrap.ViewModels;
 
-public enum Page { Games, Sound, Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper, DDrawCompat, Dxvk, SpecialK, Computer, Updates, About }
+public enum Page { Games, Sound, Real, Alsoft, DgVoodoo, DxWnd, DxWrapper, DDrawCompat, Dxvk, SpecialK, Xidi, Computer, Updates, About }
 
 public sealed class MainViewModel : ObservableObject
 {
@@ -51,7 +51,7 @@ public sealed class MainViewModel : ObservableObject
         DDrawCompat = new OptionsViewModel(this, ComponentKind.DDrawCompat);
         Dxvk = new OptionsViewModel(this, ComponentKind.Dxvk);
         SpecialK = new OptionsViewModel(this, ComponentKind.SpecialK);
-        OptionPages = [Real, Alsoft, DgVoodoo, Xidi, DxWnd, DxWrapper, DDrawCompat, Dxvk, SpecialK];
+        OptionPages = [Real, Alsoft, DgVoodoo, DxWnd, DxWrapper, DDrawCompat, Dxvk, SpecialK, Xidi];
         Updates = new UpdatesViewModel(this);
         Profiles = new ProfilesViewModel(this);
         About = new AboutViewModel(this);
@@ -97,6 +97,8 @@ public sealed class MainViewModel : ObservableObject
             if (value < 0 || !Set(ref _pageIndex, value)) return;
             DropMessage();
             if (CurrentPage == Profiles) Profiles.Refresh();
+            // (the page has to be in the side bar before it can be chosen there)
+            RefreshSideBar();
             RaiseAll(nameof(CurrentPage), nameof(ShownPage));
             // (its settings may have been changed on another page)
             Games.LookAgain();
@@ -105,6 +107,14 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>The same for the side bar.</summary>
     public Page ShownPage { get => (Page)PageIndex; set => PageIndex = (int)value; }
+
+    /// <summary>Whether the side bar has a wrapper for graphics to show.</summary>
+    public bool OffersGraphics => new[] { DgVoodoo, DxWnd, DxWrapper, DDrawCompat, Dxvk, SpecialK }.Any(p => p.IsInSideBar);
+    internal void RefreshSideBar()
+    {
+        foreach (var p in OptionPages) p.RefreshSideBar();
+        Raise(nameof(OffersGraphics));
+    }
 
     /// <summary>Goes to the options of a wrapper for one game.</summary>
     internal void ShowOptions(ComponentKind kind, GameViewModel game)

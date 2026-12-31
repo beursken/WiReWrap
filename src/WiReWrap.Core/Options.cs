@@ -37,6 +37,19 @@ public sealed record Option(string Section, string Key, string Group, string Tit
     /// <summary>What the value is called, or the value itself.</summary>
     public string LabelOf(string v) => Type == OptionType.Bool ? IsTrue(v) ? Texts.T("On") : Texts.T("Off") : Choices.FirstOrDefault(c => Same(c.Value, v)) is { } c ? Texts.T(c.Label) : v;
 
+    /// <summary>The whole number that lies so far from this value, within what is possible. What is no number counts as the default.</summary>
+    public string StepFrom(string value, int by)
+    {
+        static double? Of(string v) => double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? n : null;
+        var to = Math.Clamp(Math.Round(Of(value) ?? Of(Default) ?? Min) + by, Min, Max);
+        // (between off and the least value there is nothing)
+        if (!IsOffOrEnough(to)) to = by > 0 ? Least : 0;
+        return to.ToString(CultureInfo.InvariantCulture);
+    }
+
+    // (without a least value of its own, only Min counts: it can be negative)
+    private bool IsOffOrEnough(double n) => Least <= 0 || n == 0 || n >= Least;
+
     /// <summary>Null if the value can stand in the file, else what is wrong with it.</summary>
     public string? Validate(string value)
     {
@@ -44,9 +57,9 @@ public sealed record Option(string Section, string Key, string Group, string Tit
         if (Type != OptionType.Number) return null;
         if (Choices.Any(c => c.Value.Equals(value, StringComparison.OrdinalIgnoreCase))) return null;
         var ok = double.TryParse(value, NumberStyles.Float & ~NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out var n)
-                 && n >= Min && n <= Max && (n == 0 || n >= Least) && (!Integer || n == Math.Floor(n));
+                 && n >= Min && n <= Max && IsOffOrEnough(n) && (!Integer || n == Math.Floor(n));
         if (ok) return null;
-        var (min, max) = (Math.Max(Min, Least).ToString(CultureInfo.InvariantCulture), Max.ToString(CultureInfo.InvariantCulture));
+        var (min, max) = ((Least > 0 ? Least : Min).ToString(CultureInfo.InvariantCulture), Max.ToString(CultureInfo.InvariantCulture));
         return Integer ? Texts.F("Please enter a whole number from {0} to {1}.", min, max) : Texts.F("Please enter a number (with a decimal point) from {0} to {1}.", min, max);
     }
 }

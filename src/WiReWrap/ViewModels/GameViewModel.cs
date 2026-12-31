@@ -73,7 +73,7 @@ public sealed class GameViewModel : ObservableObject
 
     private EaxSwitch? _eax;
     public bool HasEaxSwitch => _eax is not null;
-    public string EaxSwitchText => _eax is null ? "" : Texts.F("EAX turned on in {0}", Path.GetFileName(_eax.File));
+    public string EaxSwitchText => _eax is null ? "" : Texts.F("EAX in {0}", Path.GetFileName(_eax.File));
     public string EaxFile => _eax?.File ?? "";
 
     public bool EaxOn
@@ -1013,6 +1013,7 @@ public sealed class GameViewModel : ObservableObject
         _canWrite = null;
         if (resetChoice)
         {
+            _main.RefreshSideBar();
             Recommended.Drop();
             Fixes.Drop();
             ResetChoice();

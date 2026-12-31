@@ -15,6 +15,8 @@ public sealed class OptionsViewModel : ObservableObject
     private readonly SystemIntegration _system;
     internal bool HasReDmServer => _system.ReDmRegistered;
     private int _load;
+    /// <summary>Whether a redirection was turned off at the start, which the user may want back.</summary>
+    private bool _hasLostRedirect;
 
     public Job Job { get; }
     public ComponentKind Kind { get; }
@@ -23,6 +25,13 @@ public sealed class OptionsViewModel : ObservableObject
     /// <summary>A wrapper's settings lie in a game's folder only, so there is nothing to show before one is set up.</summary>
     public bool HasScope => Scope is not null;
     public bool HasNoScope => !HasScope;
+    /// <summary>
+    /// Whether the side bar offers this page: once the wrapper is set up for a game. The page stays while it is open
+    /// or has unsaved values, and that of reAL while it redirects sound for all of Windows, which only it can turn off.
+    /// </summary>
+    public bool IsInSideBar => _main.Games.Games.Any(g => (g.State.Wanted & Wrappers.EnginesOf(Kind)) != 0) || _main.CurrentPage == this || IsDirty
+        || IsReal && (_hasLostRedirect || ForAllOfWindows.Count > 0);
+    internal void RefreshSideBar() => Raise(nameof(IsInSideBar));
     public string NoScopeText => Texts.F("{0} is not set up for any game yet. Tick it for a game under “Games” first; its settings then appear here.", Title);
     public string Title => ComponentStore.NameOf(Kind);
     public string Intro => Kind switch
@@ -320,6 +329,7 @@ public sealed class OptionsViewModel : ObservableObject
     {
         RaiseAll(nameof(ComRedirect), nameof(ReDmServer));
         _main.Games.RefreshRestoreAll();
+        _main.RefreshSideBar();
     }
 
     /// <summary>What is set here for all of Windows, by its label.</summary>
@@ -347,6 +357,7 @@ public sealed class OptionsViewModel : ObservableObject
         await _main.WriteAsync(() => (sound, music) = _system.RemoveDead());
         if (_main.Store.InstalledVersion(ComponentKind.Real) is not null) await RefreshSystemCopiesAsync();
         if (!sound && !music) return;
+        _hasLostRedirect = true;
         RefreshSystem();
         var names = new[] { sound ? Texts.T("Redirect DirectSound over COM to reAL") : null, music ? Texts.T("Redirect DirectMusic to reDM") : null }.OfType<string>();
         _main.Tell(Texts.T("This is turned off again, because the file for it was gone and programs could have been left without sound. You can turn it on again under “reAL”.") + "\n" + string.Join("\n", names.Select(n => "• " + n)), true);
@@ -436,11 +447,13 @@ public sealed class OptionViewModel(OptionsViewModel owner, Option option) : Obs
         OptionType.File or OptionType.Folder when option.Editable => "EditablePath",
         OptionType.File or OptionType.Folder => "Path",
         _ when option.Editable => "Editable",
-        OptionType.Number => "Number",
+        OptionType.Number when option.Integer => "Number",
         _ => "Text",
     };
 
     public ICommand Reset => new Command(() => Value = null);
+    /// <summary>Changes a whole number by the parameter.</summary>
+    public ICommand Step => new Command(by => Value = option.StepFrom(Current, Convert.ToInt32(by)));
     public ICommand Browse => new Command(BrowseNow);
 
     /// <summary>The value for the file; null leaves the setting to what holds without it.</summary>

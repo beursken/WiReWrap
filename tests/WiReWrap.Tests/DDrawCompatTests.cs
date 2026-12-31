@@ -7,6 +7,27 @@ namespace WiReWrap.Tests;
 
 public class DDrawCompatTests
 {
+    [Theory]
+    [InlineData("0", 1, "10")] // (off, and the least value)
+    [InlineData("10", -1, "0")]
+    [InlineData("60", 1, "61")]
+    [InlineData("195", 10, "200")]
+    [InlineData("", -1, "0")]
+    [InlineData("abc", 10, "10")]
+    public void AStepLeadsOnlyToWhatIsPossible(string from, int by, string to)
+    {
+        var limit = DDrawCompatOptions.FrameLimit;
+        Assert.Equal((to, null), (limit.StepFrom(from, by), limit.Validate(limit.StepFrom(from, by))));
+    }
+
+    [Fact]
+    public void NumbersCanBeNegativeWhereTheirRangeSaysSo()
+    {
+        var level = RealOptions.All.Single(o => o.Key == "cmssintensity");
+        Assert.Equal(("-1", null, null), (level.StepFrom("0", -1), level.Validate("-100"), level.Validate("99")));
+        Assert.Equal(("-100", "Please enter a whole number from -100 to 99."), (level.StepFrom("-95", -10), level.Validate("-101")));
+    }
+
     private static readonly byte[] Package = Fake.Zip("content"u8, "ddraw.dll", "LICENSE.txt", "sub/other.dll");
 
     private static GameAnalysis Game(Engines graphics, Bits bits = Bits.X86) => new(bits, false, false, Engines.None, "") { Graphics = graphics };

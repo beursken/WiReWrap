@@ -1,13 +1,16 @@
+<img src="docs/icon.png" width="96" alt="">
+
 # WiReWrap
 
 **English** · [Deutsch](README.de.md)
 
-WiReWrap (**Wi**ndows **Re**tro **Wrap**per) brings EAX and 3D sound back to older PC games: a free alternative to Creative ALchemy. No Sound Blaster needed.
-Output goes through WASAPI and therefore through onboard Realtek chips as well.
+WiReWrap (**Wi**ndows **Re**tro **Wrap**per) helps older PC games run on today's Windows. It brings back EAX and 3D sound, as a free alternative to Creative ALchemy
+that needs no Sound Blaster and also works with onboard Realtek chips. On request it also sets up wrappers for graphics, controllers and Games for Windows LIVE,
+changes the compatibility settings of Windows and fetches missing parts from Microsoft. “Restore original” puts a game back.
 
 ![The list of games](docs/screenshot.png)
 
-WiReWrap computes no sound itself. It finds your games and sets up the project that fits:
+WiReWrap computes no sound itself. It finds your games and sets up the project that fits. For sound:
 
 | Game | What is set up |
 |---|---|
@@ -44,6 +47,10 @@ game that runs well worse:
 - Shows after a start from WiReWrap whether the game really used EAX
 - Shows which interfaces it recognised in a game: DirectSound, EAX and its version, OpenAL, Direct3D up to 12, Glide, OpenGL, DirectInput
 - Offers only what suits the game and this PC, judged by the program file, the folder, the graphics card, the screens and the speakers, and says why for the rest; “This PC” shows what was recognised
+- Limits the frame rate of a game, through the wrapper that is ticked or else dgVoodoo 2
+- Shows and changes the compatibility settings of Windows for a game
+- Says which parts by Microsoft a game lacks (Visual C++, DirectX, DirectPlay), and installs them on request
+- Recommends settings for 87 games, mostly after PCGamingWiki, with the source
 - Skips the videos at the start of a game, if you like
 - Links to widescreen fixes, fan patches and new engines for 83 games
 - Sound profiles (headphones, two speakers, 5.1, 7.1) set reAL and OpenAL Soft at once
@@ -77,7 +84,9 @@ settings files (`.ini`, `.cfg`, `.conf`, `.ltx`, `.txt`) in the folder of the ga
 under `HKCU\Software` and `HKLM\SOFTWARE`. “Save this configuration” writes all of it into a file to pass on. A file from
 somebody else can change nothing that does not seem to belong to the game.
 
-“Skip videos at the start”, on the same page, lists the logos and intros in the folder of the game: those known for the game, and others that only their name points to.
+The side bar lists the wrappers that are set up for at least one game, by sound, graphics and controllers. Their pages hold the options, for all games or a single one.
+
+“Skip videos at the start”, under “Settings”, lists the logos and intros in the folder of the game: those known for the game, and others that only their name points to.
 WiReWrap offers only files that really are videos by their content. A ticked one gets another name, so the game no longer finds it; nothing is deleted. Should a game not start
 without its videos, untick them or choose “Restore original”. Games known to need them are left out.
 

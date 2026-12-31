@@ -17,7 +17,7 @@
                 <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'WiReWrap contains none of these projects. It downloads one only when you set it up for a game, from its author’s own releases, and verifies the checksum.'}" />
                 <WrapPanel Margin="0,16,0,4">
                     <Button Command="{Binding Check}" Content="{l:T 'Check for updates now'}" Margin="0,0,20,0" />
-                    <CheckBox IsChecked="{Binding CheckOnStart}" Content="{l:T 'Check automatically once a day'}" />
+                    <l:ToggleSwitch IsChecked="{Binding CheckOnStart}" Content="{l:T 'Check automatically once a day'}" Margin="0" />
                 </WrapPanel>
                 <TextBlock Style="{StaticResource SubtleProse}" Margin="0,12,0,0" Text="{l:T 'Do you have some of them already? WiReWrap can use your packages or unpacked folders instead of downloading them. You can also drag them here.'}" />
                 <WrapPanel Margin="0,4,0,4">

@@ -613,6 +613,75 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task TheArrowKeysChangeAWholeNumber() => ui.RunAsync(async (main, window, t) =>
+    {
+        main.ShownPage = Page.Real;
+        await main.Real.Loading;
+        await Ui.ShownAsync();
+        var buffers = main.Real.Options.First(o => o.Option.Key == "buffers");
+        var box = Ui.All<NumberBox>(window).First(b => b.DataContext == buffers);
+        void Press(Key key) => box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        Assert.Equal("4", box.Text);
+        Press(Key.Up);
+        Assert.Equal(("5", "5"), (box.Text, buffers.Value));
+        // (back at the default, nothing has to be saved)
+        Press(Key.Down);
+        Assert.Equal(("4", null, false), (box.Text, buffers.Value, main.Real.IsDirty));
+        Press(Key.PageDown);
+        Assert.Equal("2", box.Text);
+        // (the button that empties a text field would lie below the two of this one)
+        box.Focus();
+        await Ui.ShownAsync();
+        Assert.False(Ui.All<Button>(box).Single(b => b.Name == "DeleteButton").IsVisible);
+        var plus = Ui.All<RepeatButton>(window).First(b => b.DataContext == buffers && AutomationProperties.GetName(b) == "Increase");
+        plus.Command.Execute(plus.CommandParameter);
+        Assert.Equal("3", box.Text);
+    });
+
+    [Fact]
+    public Task ASwitchTakesEffectAtOnceAndSaysItsState() => ui.RunAsync(async (main, window, t) =>
+    {
+        main.ShownPage = Page.Updates;
+        await Ui.ShownAsync();
+        var box = Ui.All<ToggleSwitch>(window).Single(b => b.IsVisible);
+        var toggle = (System.Windows.Automation.Provider.IToggleProvider)UIElementAutomationPeer.CreatePeerForElement(box).GetPattern(PatternInterface.Toggle);
+        string State() => Ui.All<TextBlock>(box).Single(b => b.Name == "State").Text;
+        Assert.Equal((true, ToggleState.On, "On"), (main.Settings.CheckUpdatesOnStart, toggle.ToggleState, State()));
+        toggle.Toggle();
+        Assert.Equal((false, ToggleState.Off, "Off"), (main.Settings.CheckUpdatesOnStart, toggle.ToggleState, State()));
+        toggle.Toggle();
+        Assert.True(main.Settings.CheckUpdatesOnStart);
+    });
+
+    [Fact]
+    public Task TheSideBarShowsOnlyWrappersThatAGameUses() => ui.RunAsync(async (main, window, t) =>
+    {
+        async Task<string> Shown()
+        {
+            await Ui.ShownAsync();
+            return string.Join(" ", Ui.All<ListBoxItem>(window).Where(i => i.IsVisible && i.Tag is Page or null && i.Parent is ListBox).Select(i => i.Tag?.ToString() ?? "-"));
+        }
+        // (downloaded, but not used)
+        t.Pe(Path.Combine(main.Paths.ComponentsDir, "reAL", "3.2.2", "dsound.dll"), text: "reAL_winmm_bind reAL-version:3.2.2\0");
+        var (game, _) = await AddGameAsync(main, t);
+        Assert.Equal("Games - Sound Computer Updates About", await Shown());
+
+        Installer.Apply(new InstallRequest(game.Exe, SourceFile.Of(t.Pe(@"src\dsound.dll", text: "reAL.ini reAL-version:3.2.2")), null, null));
+        await game.RefreshAsync();
+        Assert.Equal("Games - Sound Real Computer Updates About", await Shown());
+        main.ShownPage = Page.Xidi;
+        Assert.Equal("Games - Sound Real - Xidi Computer Updates About", await Shown());
+        // (a page that is open stays, so that what is chosen in the side bar is never missing there)
+        main.ShownPage = Page.Real;
+        Installer.Apply(new InstallRequest(game.Exe, null, null, null));
+        await game.RefreshAsync();
+        Assert.Equal("Games - Sound Real Computer Updates About", await Shown());
+        Assert.Equal(Page.Real, Ui.All<ListBox>(window).First(l => l.SelectedValuePath == "Tag").SelectedValue);
+        main.ShownPage = Page.Games;
+        Assert.Equal("Games - Sound Computer Updates About", await Shown());
+    });
+
+    [Fact]
     public Task WinmmIsAskedForOnlyWhereItHasToBeFetched() => ui.RunAsync(async (main, window, t) =>
     {
         const string Real = "reAL_winmm_bind reAL-version:3.2.2\0";

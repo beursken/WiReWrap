@@ -305,8 +305,8 @@
                                                        Text="{l:T 'This only changes marks in the program file. Not for games with copy protection or anti-cheat: they may then not start.'}" />
                                         </StackPanel>
                                         <StackPanel Visibility="{Binding CanShowAll, Converter={StaticResource Visible}}" Margin="0,16,0,0">
-                                            <CheckBox IsChecked="{Binding ShowAll}" Content="{Binding ShowAllText}" />
-                                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'WiReWrap tells this from the program file, the folder and this PC. It can be wrong, above all with packed programs.'}" />
+                                            <l:ToggleSwitch IsChecked="{Binding ShowAll}" Content="{Binding ShowAllText}"
+                                                            Description="{l:T 'WiReWrap tells this from the program file, the folder and this PC. It can be wrong, above all with packed programs.'}" />
                                         </StackPanel>
                                     </StackPanel>
 
@@ -341,8 +341,7 @@
                                                Text="{l:T 'Single values in the settings files and the registry of the game. WiReWrap remembers what stood there before; “Restore original” puts it back.'}" />
                                     <StackPanel IsEnabled="{Binding Job.IsIdle}">
                                         <StackPanel Margin="0,0,0,8" Visibility="{Binding HasEaxSwitch, Converter={StaticResource Visible}}">
-                                            <CheckBox IsChecked="{Binding EaxOn}" Content="{Binding EaxSwitchText}" ToolTip="{Binding EaxFile}" />
-                                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'Takes effect at once.'}" />
+                                            <l:ToggleSwitch IsChecked="{Binding EaxOn}" Content="{Binding EaxSwitchText}" ToolTip="{Binding EaxFile}" />
                                         </StackPanel>
                                         <StackPanel DataContext="{Binding Fixes}">
                                             <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
@@ -381,10 +380,10 @@
                                         <TextBlock Text="{l:T 'Reduced colour mode'}" Margin="0,8,0,4" />
                                         <ComboBox ItemsSource="{Binding Colours}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Colour}"
                                                   AutomationProperties.Name="{l:T 'Reduced colour mode'}" ToolTip="{l:T 'For very old games that ask for few colours.'}" />
-                                        <CheckBox IsChecked="{Binding HasNoOptimisations}" Content="{l:T 'Disable fullscreen optimisations'}" ToolTip="{l:T 'If the game flickers, stutters or shows a wrong picture in full screen.'}" Margin="0,8,0,0" />
-                                        <CheckBox IsChecked="{Binding IsSmall}" Content="{l:T 'Run in 640 × 480 screen resolution'}" />
-                                        <CheckBox IsChecked="{Binding IsAdministrator}" Content="{l:T 'Run as administrator'}" AutomationProperties.HelpText="{l:T 'Only if the game cannot save or start otherwise. Its logs may then be missing.'}" />
-                                        <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'Only if the game cannot save or start otherwise. Its logs may then be missing.'}" />
+                                        <l:ToggleSwitch IsChecked="{Binding HasNoOptimisations}" Content="{l:T 'Disable fullscreen optimisations'}" ToolTip="{l:T 'If the game flickers, stutters or shows a wrong picture in full screen.'}" Margin="0,8,0,0" />
+                                        <l:ToggleSwitch IsChecked="{Binding IsSmall}" Content="{l:T 'Run in 640 × 480 screen resolution'}" />
+                                        <l:ToggleSwitch IsChecked="{Binding IsAdministrator}" Content="{l:T 'Run as administrator'}"
+                                                        Description="{l:T 'Only if the game cannot save or start otherwise. Its logs may then be missing.'}" />
                                         <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding ForAll}" Visibility="{Binding HasForAll, Converter={StaticResource Visible}}" />
                                         <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding Others}" Visibility="{Binding HasOthers, Converter={StaticResource Visible}}" />
                                     </StackPanel>

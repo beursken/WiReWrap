@@ -1,13 +1,16 @@
+<img src="docs/icon.png" width="96" alt="">
+
 # WiReWrap
 
 [English](README.md) · **Deutsch**
 
-WiReWrap (**Wi**ndows **Re**tro **Wrap**per) bringt EAX und 3D-Klang in ältere PC-Spiele zurück, als freie Alternative zu Creative ALchemy. Es braucht keine
-Sound-Blaster-Karte: Die Ausgabe läuft über WASAPI und damit auch über Onboard-Chips von Realtek.
+WiReWrap (**Wi**ndows **Re**tro **Wrap**per) hilft älteren PC-Spielen, unter heutigem Windows zu laufen. Es bringt EAX und 3D-Klang zurück, als freie Alternative zu Creative ALchemy,
+die keine Sound-Blaster-Karte braucht und auch mit Onboard-Chips von Realtek läuft. Auf Wunsch richtet es außerdem Wrapper für Grafik, Controller und Games for Windows LIVE ein,
+ändert die Kompatibilitätseinstellungen von Windows und holt fehlende Bestandteile von Microsoft. „Original wiederherstellen“ setzt ein Spiel zurück.
 
 ![Die Liste der Spiele](docs/screenshot.de.png)
 
-WiReWrap berechnet selbst keinen Klang. Es findet die Spiele und richtet das passende Projekt ein:
+WiReWrap berechnet selbst keinen Klang. Es findet die Spiele und richtet das passende Projekt ein. Für den Klang:
 
 | Spiel | Eingerichtet wird |
 |---|---|
@@ -77,8 +80,11 @@ Windows selbst eingeschaltet. Diese Bestandteile gehören zu Windows und bleiben
 
 „Einrichten“ zeigt, welche Schnittstellen im Spiel erkannt wurden: DirectSound, EAX und seine Version, OpenAL, Direct3D bis 12, Glide, OpenGL und DirectInput.
 Bei 83 Spielen stehen dort auch Links zu Breitbild-Korrekturen, Fan-Patches und neuen Engines. WiReWrap lädt und installiert davon nichts.
+Für 87 Spiele gibt es Empfehlungen, meist nach PCGamingWiki und mit Quelle. Auch die Bildrate lässt sich hier begrenzen: über den angekreuzten Wrapper oder sonst über dgVoodoo 2.
 
-„Klang“ stellt reAL und OpenAL Soft gemeinsam ein: Kopfhörer, zwei Lautsprecher, 5.1 oder 7.1.
+Die Seitenleiste zeigt die Wrapper, die für mindestens ein Spiel eingerichtet sind, geordnet nach Klang, Grafik und Controllern. Auf ihren Seiten stehen die Optionen, für alle Spiele oder ein einzelnes.
+
+„Klangprofile“ stellt reAL und OpenAL Soft gemeinsam ein: Kopfhörer, zwei Lautsprecher, 5.1 oder 7.1.
 Die Einstellungen von OpenAL Soft gelten auch für DSOAL.
 
 „Original wiederherstellen“ nimmt alles heraus, was WiReWrap eingerichtet hat, stellt die Dateien des Spiels wieder her und löscht auf Wunsch auch die Einstellungsdateien, die
@@ -113,7 +119,6 @@ Viele Mods bringen eine DLL mit demselben Namen mit, den auch ein Wrapper brauch
 
 „Protokolle“ beim Spiel zeigt, was reAL, OpenAL Soft, dinputto8, Xidi, DxWnd, dxwrapper, DDrawCompat, DXVK, Special K und das Spiel selbst aufgeschrieben haben,
 und verschiebt sie auf Wunsch in den Papierkorb. Die Protokolle von Xidi liegen sonst auf dem Desktop.
-
 
 Beendet sich ein Spiel gleich nach dem Start, bietet WiReWrap an, die letzte Änderung zurückzunehmen. „Bericht für eine
 Fehlermeldung erstellen“ schreibt Versionen, Einstellungen und Protokolle in eine Textdatei, ohne Ordner, Benutzer- und

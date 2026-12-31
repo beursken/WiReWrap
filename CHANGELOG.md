@@ -11,7 +11,9 @@ First version.
 - DSOAL as another way for games with DirectSound, instead of reAL, where you tick it
 - Options of reAL and OpenAL Soft, for all games or a single one
 - Shows the options in two columns where there is room; what is changed is in bold, and what is rarely needed is folded up
-- Lists the wrappers of a game with what is changed for it
+- What takes effect at once has a switch, as in the settings of Windows; what is taken over later has a check box
+- Whole numbers can be changed with buttons in the field and the arrow keys as well
+- Lists the wrappers of a game with what is changed for it; the side bar shows only wrappers that are set up for a game, by sound, graphics and controllers
 - Turns on EAX in the settings file of games where the entry is known, and puts it back
 - Shows whether the last run of a game really used EAX, or why there is no log; games that Windows starts with administrator rights included
 - Sound profiles that set both projects at once: headphones, two speakers, 5.1, 7.1

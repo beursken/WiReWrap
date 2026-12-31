@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Description>EAX and 3D sound for older games with reAL and OpenAL Soft</Description>
+    <Description>Sound, graphics and controllers of older games on today’s Windows</Description>
     <!-- Compiled ahead of time where the target is known, so that the start and each first click are quicker -->
     <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
     <!-- WPF's Fluent theme is still marked as experimental -->
@@ -15,6 +15,7 @@
     <!-- The search reads hundreds of files at once. Without this, their memory stays with the program although nothing is in it any more -->
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
     <Resource Include="app.ico" />
+    <Resource Include="..\..\docs\icon.png" Link="icon.png" />
     <AssemblyMetadata Include="GitHubRepository" Value="$(GitHubRepository)" Condition="'$(GitHubRepository)' != ''" />
     <AssemblyMetadata Include="Standalone" Value="true" Condition="'$(SelfContained)' == 'true'" />
     <ProjectReference Include="..\WiReWrap.Core\WiReWrap.Core.csproj" />

@@ -236,6 +236,7 @@ public sealed class GamesViewModel : ObservableObject
         Raise(nameof(Summary));
         RefreshRestoreAll();
         foreach (var p in _main.OptionPages) p.RefreshScopes();
+        _main.RefreshSideBar();
         _main.Updates.Refresh();
     }
 

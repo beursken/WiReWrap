@@ -15,6 +15,54 @@
                 <DataTrigger Binding="{Binding IsFlag}" Value="True"><Setter Property="Margin" Value="28,0,0,0" /></DataTrigger>
             </Style.Triggers>
         </Style>
+        <!-- (flat and inside the field, as in the NumberBox of WinUI) -->
+        <Style x:Key="StepButton" TargetType="RepeatButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="MinWidth" Value="32" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Delay" Value="400" />
+            <Setter Property="Interval" Value="60" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border x:Name="B" Background="Transparent" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" /></Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" /></Trigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding (SystemParameters.HighContrast)}" Value="True" />
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding (SystemParameters.HighContrast)}" Value="True" />
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}" />
+                                <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding (SystemParameters.HighContrast)}" Value="True" />
+                                    <Condition Binding="{Binding IsEnabled, RelativeSource={RelativeSource Self}}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" />
+                                <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <DataTemplate x:Key="Bool">
             <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource OptionTitle}" MaxWidth="{l:Fit 260}" />
@@ -25,6 +73,16 @@
         </DataTemplate>
         <DataTemplate x:Key="Text">
             <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
+        </DataTemplate>
+        <DataTemplate x:Key="Number">
+            <!-- (the arrow keys do in the field what the two buttons do, so Tab passes over these) -->
+            <Grid>
+                <l:NumberBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Step="{Binding Step}" Padding="11,5,80,6" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Background="Transparent">
+                    <RepeatButton Style="{StaticResource StepButton}" Command="{Binding Step}" CommandParameter="1" Margin="4" ToolTip="{l:T 'Increase'}" AutomationProperties.Name="{l:T 'Increase'}" AutomationProperties.HelpText="{Binding Title}"><l:Icon Text="&#xE70E;" FontSize="{l:Font 12}" /></RepeatButton>
+                    <RepeatButton Style="{StaticResource StepButton}" Command="{Binding Step}" CommandParameter="-1" Margin="0,4,4,4" ToolTip="{l:T 'Decrease'}" AutomationProperties.Name="{l:T 'Decrease'}" AutomationProperties.HelpText="{Binding Title}"><l:Icon Text="&#xE70D;" FontSize="{l:Font 12}" /></RepeatButton>
+                </StackPanel>
+            </Grid>
         </DataTemplate>
         <DataTemplate x:Key="Editable">
             <ComboBox IsEditable="True" ItemsSource="{Binding Labels}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding SpokenHelp}" />
@@ -50,7 +108,10 @@
                     <Setter Property="Width" Value="Auto" />
                     <Setter Property="ContentTemplate" Value="{StaticResource Bool}" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding Editor}" Value="Number"><Setter Property="Width" Value="{l:Fit 120}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Editor}" Value="Number">
+                    <Setter Property="Width" Value="{l:Fit 208}" />
+                    <Setter Property="ContentTemplate" Value="{StaticResource Number}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Editor}" Value="Choice"><Setter Property="ContentTemplate" Value="{StaticResource Choice}" /></DataTrigger>
                 <DataTrigger Binding="{Binding Editor}" Value="Editable"><Setter Property="ContentTemplate" Value="{StaticResource Editable}" /></DataTrigger>
                 <DataTrigger Binding="{Binding Editor}" Value="Path"><Setter Property="ContentTemplate" Value="{StaticResource Path}" /></DataTrigger>
@@ -124,10 +185,10 @@
                         <StackPanel>
                             <TextBlock Text="{l:T 'For all of Windows'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
                             <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'Rarely needed. These two switches take effect at once and not just for one game.'}" />
-                            <CheckBox IsChecked="{Binding ComRedirect, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Redirect DirectSound over COM to reAL'}" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that ignore the dsound.dll in their folder, such as Hot Wheels: Beat That! WiReWrap leads most of them to it when it sets them up, without this switch. Applies to all 32-bit programs of this user that open DirectSound this way.'}" />
-                            <CheckBox IsChecked="{Binding ReDmServer, Mode=TwoWay}" Margin="0,8,0,0" Content="{l:T 'Redirect DirectMusic to reDM'}" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'For games that open DirectMusic before DirectSound. Only affects games for which reDM is turned on above, and only those that Windows starts without administrator rights.'}" />
+                            <l:ToggleSwitch IsChecked="{Binding ComRedirect, Mode=TwoWay}" Content="{l:T 'Redirect DirectSound over COM to reAL'}"
+                                            Description="{l:T 'For games that ignore the dsound.dll in their folder, such as Hot Wheels: Beat That! WiReWrap leads most of them to it when it sets them up, without this switch. Applies to all 32-bit programs of this user that open DirectSound this way.'}" />
+                            <l:ToggleSwitch IsChecked="{Binding ReDmServer, Mode=TwoWay}" Content="{l:T 'Redirect DirectMusic to reDM'}"
+                                            Description="{l:T 'For games that open DirectMusic before DirectSound. Only affects games for which reDM is turned on above, and only those that Windows starts without administrator rights.'}" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">

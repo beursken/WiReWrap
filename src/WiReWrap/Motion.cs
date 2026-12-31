@@ -5,8 +5,8 @@ using System.Windows.Media.Animation;
 namespace WiReWrap;
 
 /// <summary>
-/// The two animations of the window, with the times and curves Windows itself uses: a page comes in from below, a
-/// message fades in. There are none if animations are turned off in Windows.
+/// The animations of the window, with the times and curves Windows itself uses: a page comes in from below, a
+/// message fades in, the knob of a switch slides. There are none if animations are turned off in Windows.
 /// </summary>
 public static class Motion
 {
@@ -42,6 +42,15 @@ public static class Motion
     private static void OnFade(DependencyObject o, DependencyPropertyChangedEventArgs e)
     {
         if (e.NewValue is not null && o is UIElement element && SystemParameters.ClientAreaAnimation) FadeIn(element);
+    }
+
+    /// <summary>Lets something come to its new place from so far beside it.</summary>
+    internal static void Slide(UIElement element, double from)
+    {
+        if (!SystemParameters.ClientAreaAnimation) return;
+        var move = new TranslateTransform();
+        element.RenderTransform = move;
+        move.BeginAnimation(TranslateTransform.XProperty, FromTo(from, 0, 167, new KeySpline(0, 0, 0, 1)));
     }
 
     private static void FadeIn(UIElement element) => element.BeginAnimation(UIElement.OpacityProperty, FromTo(0, 1, 83, new KeySpline()));

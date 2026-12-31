@@ -6,13 +6,13 @@
         <Grid Margin="0,0,16,0">
             <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{l:Fit 820}" /></Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Sound'}" />
+                <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Sound profiles'}" />
                 <ContentControl Style="{StaticResource Hint}" Margin="0,0,0,12" Visibility="{Binding HasOverridden, Converter={StaticResource Visible}}">
                     <TextBlock TextWrapping="Wrap" Text="{Binding Overridden}" />
                 </ContentControl>
                 <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'What do you listen with? The choice sets reAL and OpenAL Soft for all games at once.'}" Margin="0,0,0,8" />
                 <ContentControl Content="{Binding Job}" Focusable="False" />
-                <ItemsControl AutomationProperties.Name="{l:T 'Sound'}" ItemsSource="{Binding Profiles}" Focusable="False" IsEnabled="{Binding Job.IsIdle}">
+                <ItemsControl AutomationProperties.Name="{l:T 'Sound profiles'}" ItemsSource="{Binding Profiles}" Focusable="False" IsEnabled="{Binding Job.IsIdle}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="16,12">

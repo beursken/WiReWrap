@@ -1,4 +1,4 @@
-# Draws src/WiReWrap/app.ico: an old game in a protective wrapper.
+# Draws src/WiReWrap/app.ico and docs/icon.png: an old game in a protective wrapper.
 Add-Type -AssemblyName System.Drawing
 function Get-Brush($r, $g, $b) { New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb($r, $g, $b)) }
 function Get-Points { , [Drawing.PointF[]]@($args | ForEach-Object { $x, $y = $_ -split ','; New-Object Drawing.PointF $x, $y }) }
@@ -39,3 +39,4 @@ foreach ($i in $images) {
 }
 foreach ($i in $images) { $w.Write([byte[]]$i[1]) }
 [IO.File]::WriteAllBytes("$PSScriptRoot\..\src\WiReWrap\app.ico", $out.ToArray())
+[IO.File]::WriteAllBytes("$PSScriptRoot\..\docs\icon.png", $images[-1][1])
