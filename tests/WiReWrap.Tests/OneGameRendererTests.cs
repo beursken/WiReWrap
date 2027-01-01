@@ -168,6 +168,30 @@ public class OneGameRendererTests
     }
 
     [Fact]
+    public void ARendererDrawsWith32BitsUntilItIsTakenOut()
+    {
+        using var t = new TempDir();
+        var file = t["Game.ini"];
+        var all = Ini + "\r\n[WinDrv.WindowsClient]\r\nWindowedColorBits=16\r\nFullscreenColorBits=16\r\n";
+        File.WriteAllText(file, all);
+        static void Write(IReadOnlyList<FixEdit> edits) { foreach (var e in edits) e.Write(); }
+        var (edits, before) = UnrealEngine.Choosing(file, Engines.UnrealDirect3D10, null);
+        Write(edits);
+        (edits, before) = UnrealEngine.Choosing(file, Engines.UnrealOpenGl, before);
+        Write(edits);
+        Assert.Contains("WindowedColorBits=32\r\nFullscreenColorBits=32\r\n", File.ReadAllText(file));
+        Write(UnrealEngine.Restoring(file, before));
+        Assert.Equal(all, File.ReadAllText(file));
+        // what was there before is left as it is, also if nobody knows any more what that was
+        File.WriteAllText(file, all.Replace("=16", "=32"));
+        (edits, before) = UnrealEngine.Choosing(file, Engines.UnrealDirect3D9, null);
+        Write(edits);
+        Write(UnrealEngine.Restoring(file, before));
+        Assert.Equal(all.Replace("=16", "=32"), File.ReadAllText(file));
+        Assert.DoesNotContain(UnrealEngine.Restoring(file, null), e => e.Key.EndsWith("ColorBits"));
+    }
+
+    [Fact]
     public void WhatAnUpdateOfTheGameOrTheUserHasPutThereIsNotLost()
     {
         using var t = new TempDir();

@@ -18,6 +18,9 @@ public static class UnrealEngine
     public const Engines OfReleases = Engines.ForUnreal & ~Engines.UnrealOpenGlDrv;
     // (the second one draws in a window; the last two only OpenGLDrv replaces)
     private static readonly string[] Keys = ["GameRenderDevice", "WindowedRenderDevice", "Render", "ViewportManager"];
+    // (the games start with 16 bits, and call this the colour depth of the textures. It is that of the screen)
+    private const string Client = "WinDrv.WindowsClient", TrueColour = "32";
+    private static readonly string[] Depths = ["FullscreenColorBits", "WindowedColorBits"];
 
     /// <param name="Package">What the project calls its package for this game.</param>
     /// <param name="Program">How the name of the program begins.</param>
@@ -114,6 +117,12 @@ public static class UnrealEngine
             }
             else if (isOurs) edits.Add(new(FixStyle.Ini, settings, Section, key, first ?? UsualOf(key)));
         }
+        foreach (var key in Depths)
+        {
+            if (file.Get(FixStyle.Ini, Client, key) is not { } now) continue;
+            old[key] = now == TrueColour && before?.GetValueOrDefault(key) is { } first ? first : now;
+            if (now != TrueColour) edits.Add(new(FixStyle.Ini, settings, Client, key, TrueColour));
+        }
         return (edits, old);
     }
 
@@ -121,6 +130,8 @@ public static class UnrealEngine
     public static IReadOnlyList<FixEdit> Restoring(string settings, IReadOnlyDictionary<string, string>? before)
     {
         var file = new SettingsFile(settings);
-        return [.. Keys.Where(k => IsOurs(k, file.Get(FixStyle.Ini, Section, k))).Select(k => new FixEdit(FixStyle.Ini, settings, Section, k, before?.GetValueOrDefault(k) ?? UsualOf(k)))];
+        return [.. Keys.Where(k => IsOurs(k, file.Get(FixStyle.Ini, Section, k))).Select(k => new FixEdit(FixStyle.Ini, settings, Section, k, before?.GetValueOrDefault(k) ?? UsualOf(k))),
+            .. from k in Depths where file.Get(FixStyle.Ini, Client, k) == TrueColour && before?.GetValueOrDefault(k) is { } first && first != TrueColour
+               select new FixEdit(FixStyle.Ini, settings, Client, k, before![k])];
     }
 }

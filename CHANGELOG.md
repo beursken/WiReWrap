@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Sets up Unreal Engine 1 Renderers for Unreal, Unreal Tournament, Deus Ex and a few other games, and takes them out again. It picks the package for the version of the game and enters the renderer in the game's settings; never by itself
 - Sets up D2DX or D2GL for Diablo II and starts the game with the switch they need; never by itself
 - Sets up OpenGLDrv for Deus Ex, Unreal Gold, Nerf Arena Blast, Klingon Honor Guard and X-COM: Enforcer, with all four entries in the settings of the game
+- A newer renderer for a game with Unreal Engine 1 also gets 32 instead of 16 bits of colour, which the game would otherwise go on using
 - Renderers made for one game stand in plain sight under “Set up”, no longer among the wrappers for every game
 - Links to alternative renderers for Unreal, Deus Ex, Rune, The Wheel of Time, Nerf Arena Blast, X-COM: Enforcer and Klingon Honor Guard
 - In a narrow window, such as on a handheld, the side bar shrinks to its icons and opens with a button. On very wide screens the games stay side by side with their details, and options and updates use three columns.
