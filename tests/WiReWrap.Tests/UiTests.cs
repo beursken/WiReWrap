@@ -347,6 +347,40 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task ACrashInAWrapperNamesIt() => ui.RunAsync(async (main, window, t) =>
+    {
+        var exe = t.Pe(@"Two\two.exe", text: "d3d9.dll");
+        Installer.Apply(new InstallRequest(exe, null, null, null) { Wrappers = [new WrapperFile("d3d9.dll", SourceFile.Of(t.Pe(@"src\d3d9.dll", text: "dxvk")), Engines.Dxvk, "3.2.1")] });
+        Crash? crash = null;
+        var since = DateTime.MinValue;
+        main.CrashIn = (_, s) => { since = s; return crash; };
+        var game = new GameViewModel(main, new FoundGame("Two", t["Two"], exe, [exe], "Steam", null), null);
+        main.Games.Games.Add(game);
+        main.Games.Selected = game;
+        await game.LookAsync();
+        Assert.False(game.HasFailed);
+        Assert.Equal(File.GetLastWriteTime(t[@"Two\WiReWrap.json"]), since);
+
+        // in Windows' own code: told, but no wrapper is accused
+        crash = new Crash(exe, @"C:\Windows\System32\x.dll", "c0000005", DateTime.Now);
+        await game.LookAsync();
+        Assert.False(game.HasFailed);
+        Assert.Contains(game.Checks, c => c.IsWarning && c.Text.Contains("x.dll"));
+
+        crash = crash with { Module = t[@"Two\d3d9.dll"] };
+        await game.LookAsync();
+        Assert.True(game is { HasFailed: true, CanTryWithout: true, OffersUndo: false, UseDxvk: true });
+        Assert.Contains("DXVK", game.FailedText);
+        main.Games.Part = GamePart.Logs;
+        game.TryWithout.Execute(null);
+        Assert.True(game is { UseDxvk: false, CanTryWithout: false, HasChanges: true });
+        Assert.Equal(GamePart.SetUp, main.Games.Part);
+        await DoAsync(game, game.Apply);
+        Assert.False(game.HasFailed);
+        Assert.False(File.Exists(t[@"Two\d3d9.dll"]));
+    });
+
+    [Fact]
     public Task ShortcutsOfItsOwn() => ui.RunAsync(async (main, window, t) =>
     {
         // the offer comes once, and never over the warning of a beta version

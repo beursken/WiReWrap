@@ -58,6 +58,7 @@ public static partial class Report
             Line("Recognised", $"graphics {a.Graphics}, input {a.Input}, OpenGL {a.OpenGl}, newer {a.Newer}, DirectSound {a.DirectSound}, OpenAL {a.OpenAl}, EAX {a.Eax}, 4 GB {a.LargeAddress}, one core {a.OneCore}, protection {a.Protection ?? "-"}, emulator {a.Emulator ?? "-"}");
             Line("Recommended", a.Recommended);
             Line("Set up", s.Engines);
+            Line("Last crash", Crash.Last(dir, DateTime.Now.AddDays(-7)) is { } c ? $"{c.Name}, {c.Code}, {c.When:yyyy-MM-dd HH:mm}" : null);
             if (s.Lost != Engines.None) Line("Gone or replaced", $"{s.Lost} ({s.LostFiles})");
             Line("Compatibility settings", game.Compatibility);
             Line("Folder can be written to", Installer.CanWrite(dir));

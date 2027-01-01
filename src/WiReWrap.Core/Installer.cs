@@ -153,6 +153,15 @@ public static class Installer
         };
     }
 
+    /// <summary>What a file in the folder of a game belongs to, if it was set up here.</summary>
+    public static Engines EngineOf(string exe, string file)
+    {
+        var dir = Path.GetDirectoryName(exe)!;
+        if (FileMarks.RealVersion(file) is not null) return Engines.Real;
+        var noted = dir.Equals(Path.GetDirectoryName(file), StringComparison.OrdinalIgnoreCase) ? ReadManifest(dir)?.GetValueOrDefault(Path.GetFileName(file))?.Engine & ~Engines.Marks : null;
+        return noted is { } engine and not Engines.None ? engine : FileTree.EngineOf(dir, file);
+    }
+
     /// <summary>Whether the file is a dsound.dll from here: it may be noted under the name that it has behind a mod loader.</summary>
     private static bool IsNotedDsound(string file, Dictionary<string, Entry> noted) =>
         new[] { "dsound.dll", ModLoader.HookedName("dsound.dll") }.Any(n => noted.TryGetValue(n, out var e) && IsHash(file, e.Sha256));

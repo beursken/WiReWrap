@@ -57,7 +57,8 @@ Die Sprache (Deutsch, Englisch, Französisch, Spanisch) lässt sich links unten 
 2. Spiel auswählen, „Einrichten“.
 3. Im Spiel EAX oder „3D-Hardware“ einschalten.
 4. Das Spiel aus WiReWrap heraus starten. „Protokolle“ zeigt danach unter „Letzter Spielstart“, ob es EAX wirklich verwendet hat.
-   Startet ein Launcher das Spiel neu, kann das Protokoll fehlen.
+   Startet ein Launcher das Spiel neu, kann das Protokoll fehlen. Dort steht auch, ob DXVK, DDrawCompat, Special K und andere Wrapper mit eigenem Protokoll geladen wurden.
+   Ist das Spiel abgestürzt, nennt WiReWrap die Datei, in der es passiert ist (aus der Ereignisanzeige von Windows). Gehört sie zu einem Wrapper, kannst du ihn dort abwählen. All das bleibt auf deinem PC.
 
 Bei einigen Spielen schaltet WiReWrap EAX selbst ein, wenn der Eintrag in ihrer Einstellungsdatei schon steht (meist
 nach dem ersten Start): bei vielen Spielen mit Unreal Engine 1 und 2, Doom 3, Quake 4, Prey, Jedi Outcast und Jedi

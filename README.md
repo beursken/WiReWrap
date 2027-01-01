@@ -109,7 +109,9 @@ in Windows itself. These parts belong to Windows and stay when you restore a gam
 Where there are widescreen fixes, fan patches or new engines for a game, “Set up” links to them. WiReWrap neither downloads nor installs any of them.
 
 “Last run” under “Logs” shows what the game did. Start it from WiReWrap for this: reAL and OpenAL Soft, also the one in DSOAL, then write a log, for that start
-only. A launcher that starts the game anew can prevent it.
+only. A launcher that starts the game anew can prevent it. For DXVK, DDrawCompat, Special K and other wrappers with a log of their own it says
+whether they were loaded. If the game crashed, it names the file in which that happened, from the event log of Windows; if the file belongs to a
+wrapper, WiReWrap offers to untick it. All of this stays on your computer.
 
 You can also drag program files, shortcuts and folders into the window. Ctrl+F leads to the search field, F5 searches for games again,
 or for new versions under “Updates”.

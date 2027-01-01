@@ -63,6 +63,7 @@ public sealed partial class GameViewModel : ObservableObject
         Repair = new Command(() => RunAsync(State.Wanted, FixPlan.None).Go(), () => Job.IsIdle && HasLost);
         TurnReDmOn = new Command(() => TurnReDmOnAsync().Go(), () => Job.IsIdle);
         Undo = new Command(() => UndoAsync().Go(), () => Job.IsIdle && CanUndo);
+        TryWithout = new Command(LeaveOutCulprit);
         MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
         Start = new Command(() => StartGameAsync().Go(), () => Job.IsIdle);
         OpenSavesBackup = new Command(() => main.Open(SavesBackup));
@@ -112,7 +113,7 @@ public sealed partial class GameViewModel : ObservableObject
     private int _look, _looking;
     public bool IsLooking => _looking > 0;
     private IReadOnlyList<CheckLine> _checks = [];
-    public IReadOnlyList<CheckLine> Checks { get => _checks; private set { if (!_checks.SequenceEqual(value)) Set(ref _checks, value); } }
+    public IReadOnlyList<CheckLine> Checks { get => _checks; private set { if (!_checks.SequenceEqual(value) && Set(ref _checks, value)) RaiseAll(nameof(HasLastRun), nameof(HasNoLogs)); } }
 
     /// <summary>Reads them again, and the logs. Where this is called again before it is done, the last call counts.</summary>
     /// <param name="isRepeat">While the game is starting: only what a start changes, and not what the whole folder is read for.</param>
@@ -120,12 +121,12 @@ public sealed partial class GameViewModel : ObservableObject
     {
         var id = ++_look;
         var real = _main.Store.InstalledVersion(ComponentKind.Real);
-        var (exe, info, engines, started, paths, probe, wasInstalling) = (Exe, _game.Info, State.Engines, _started, _main.Paths, UseDxWnd && _canWrite is null, IsInstalling);
+        var (exe, folder, info, engines, started, paths, probe, wasInstalling) = (Exe, _game.Folder, _game.Info, State.Engines, _started, _main.Paths, UseDxWnd && _canWrite is null, IsInstalling);
         _looking++;
         try
         {
             var fixes = Fixes.LookAsync();
-            var (eax, checks, canWrite, logs, wrappers, limits, lacksReDm, isAdmin, loses, store, complete) = await Task.Run(() =>
+            var (eax, checks, canWrite, logs, wrappers, limits, lacksReDm, isAdmin, loses, store, complete, crash, culprit) = await Task.Run(() =>
             {
                 var installing = GameScanner.InstallingStore(exe);
                 var lines = new List<CheckLine>();
@@ -139,12 +140,17 @@ public sealed partial class GameViewModel : ObservableObject
                 var openAl = new[] { ComponentKind.Dsoal, ComponentKind.OpenAlSoft }.Where(k => engines.HasFlag(k == ComponentKind.Dsoal ? Engines.Dsoal : Engines.OpenAlSoft)).Select(ComponentStore.NameOf).ToList();
                 if (openAl.Count > 0) lines.Add(Describe(ComponentKind.OpenAlSoft, SoundLog.AlsoftFile(paths, exe), started, string.Join(" / ", openAl), () =>
                     engines.HasFlag(Engines.Dsoal) && Gothic.OpensMusicFirst(exe) ? WhyNoLog.MusicFirst : WhyNotPassedOn(exe)));
+                var written = GameLogs.Find(paths, exe);
+                lines.AddRange(WrapperCheck.All(exe, engines, written).Select(w => Describe(w.Kind, w.Check, started)).OfType<CheckLine>());
+                var last = CrashSince(exe, started) is { } since ? _main.CrashIn(folder, since) : null;
+                var engine = last is null ? Engines.None : Installer.EngineOf(exe, last.Module) & engines;
+                if (last is not null) lines.Add(new CheckLine(Describe(last, engine), IsWarning: true));
                 return (EaxSwitch.Find(exe, info), lines, probe ? Installer.CanWrite(Path.GetDirectoryName(exe)!) : (bool?)null,
-                    GameLogs.Find(paths, exe).OrderBy(l => l.Source is null).ThenByDescending(l => l.When).ToList(),
+                    written.OrderBy(l => l.Source is null).ThenByDescending(l => l.When).ToList(),
                     OptionFile.Kinds.Where(k => (engines & Wrappers.EnginesOf(k)) != 0).Select(k => new WrapperLine(ComponentStore.NameOf(k), ChangesOf(k, exe), _editWrapper[k])).ToList(),
                     LimitsOf(exe),
                     lacks && !SoundLog.ShowsRealAlone(log, started), isAdminGame, lacks && !isAdminGame && Gothic.LosesInstruments(exe, real),
-                    installing, wasInstalling && installing is null ? GameAnalyzer.Analyze(exe, info) : null);
+                    installing, wasInstalling && installing is null ? GameAnalyzer.Analyze(exe, info) : null, last, engine);
             });
             await Compatibility.LookAsync();
             var show = await fixes;
@@ -178,6 +184,11 @@ public sealed partial class GameViewModel : ObservableObject
                 RaiseAll(nameof(CanTurnReDmOn), nameof(LacksReDmText));
             }
             (Checks, LacksReDm) = (checks, lacksReDm);
+            if (crash != _crash || culprit != _culprit)
+            {
+                (_crash, _culprit) = (crash, culprit);
+                RaiseFailure();
+            }
             if (!wrappers.SequenceEqual(WrapperLines))
             {
                 WrapperLines = wrappers;
@@ -324,6 +335,37 @@ public sealed partial class GameViewModel : ObservableObject
             }, c.IsGood, !c.IsGood);
     }
 
+    /// <summary>From when on a crash says something about the game as it is set up now: since its start here, or else since the last change, but no longer than a week ago.</summary>
+    private static DateTime? CrashSince(string exe, DateTime? started)
+    {
+        if (started is not null) return started;
+        var noted = Path.Combine(Path.GetDirectoryName(exe)!, Installer.ManifestName);
+        if (!File.Exists(noted)) return null;
+        var (changed, weekAgo) = (File.GetLastWriteTime(noted), DateTime.Now.AddDays(-7));
+        return changed > weekAgo ? changed : weekAgo;
+    }
+
+    private static string Describe(Crash crash, Engines culprit) =>
+        culprit != Engines.None ? Texts.F("The game crashed in {0}, which belongs to {1} ({2:g}).", crash.Name, NameOf(culprit), crash.When)
+        : crash.IsInDriver ? Texts.F("The game crashed in {0}, a part of a driver ({1:g}). Mostly that is the one of the graphics card: a newer one may help, or another wrapper for graphics.", crash.Name, crash.When)
+        : crash.IsInProgram ? Texts.F("The game crashed in its own program ({0:g}). The reason cannot be told from that.", crash.When)
+        : Texts.F("The game crashed in {0} ({1:g}).", crash.Name, crash.When);
+
+    private static string NameOf(Engines engine) => Wrappers.KindOf(engine) is { } kind ? ComponentStore.NameOf(kind) : "D3DRM";
+
+    /// <summary>The same for a wrapper that is not about sound. Null where there is nothing to say.</summary>
+    private static CheckLine? Describe(ComponentKind kind, WrapperCheck? check, DateTime? started)
+    {
+        var name = ComponentStore.NameOf(kind);
+        if (started is { } start && (check is null || check.When < start))
+            return (WrapperCheck.AlwaysLogged & Wrappers.EnginesOf(kind)) == 0 ? null
+                : DateTime.Now - start < TimeSpan.FromSeconds(30) ? new CheckLine(Texts.F("{0}: waiting for the game …", name))
+                : new CheckLine(Texts.F("{0}: no log since the start. Either it was not loaded, or a launcher has started the game anew.", name));
+        return check is null ? new CheckLine(Texts.F("{0}: not checked yet. Start the game from here, play a moment and look here again.", name))
+            : check.LacksVulkan ? new CheckLine(Texts.F("{0} has found no graphics card with the Vulkan version that it needs ({1:g}). A newer graphics driver may help, or else dgVoodoo 2 instead.", name, check.When), IsWarning: true)
+            : new CheckLine(Texts.F("{0} was loaded ({1:g}).", name, check.When), IsGood: true);
+    }
+
     public Job Job { get; }
     public ICommand Apply { get; }
     public ICommand Remove { get; }
@@ -403,7 +445,7 @@ public sealed partial class GameViewModel : ObservableObject
     public bool HasSavesBackup => Directory.Exists(SavesBackup);
     public bool HasDxWnd => State.Engines.HasFlag(Engines.DxWnd);
     /// <summary>What replaces the sound leaves a log to look into; the wrappers do not.</summary>
-    public bool HasLastRun => (State.Engines & Engines.Sound) != 0;
+    public bool HasLastRun => (State.Engines & (Engines.Sound | WrapperCheck.AlwaysLogged)) != 0 || Checks.Count > 0;
     /// <summary>A store has installed it, and it is in no list: nothing is set up there unasked.</summary>
     internal bool IsUnlisted => _game.Info is null && !IsManual;
     public string Group => IsInstalled ? Texts.T("Already set up") : IsUnlisted ? Texts.T("Other installed games") : IsUsable ? Texts.T("Found") : Texts.T("Not suitable");
@@ -592,20 +634,43 @@ public sealed partial class GameViewModel : ObservableObject
         set
         {
             _failed = value;
-            RaiseAll(nameof(HasFailed), nameof(FailedText), nameof(CanUndo));
-            CommandManager.InvalidateRequerySuggested();
+            RaiseFailure();
         }
     }
-    public bool HasFailed => Failed is not null;
+    private Crash? _crash;
+    /// <summary>The wrapper in whose code the game crashed.</summary>
+    private Engines _culprit;
+
+    private void RaiseFailure()
+    {
+        RaiseAll(nameof(HasFailed), nameof(FailedText), nameof(CanUndo), nameof(OffersUndo), nameof(CanTryWithout), nameof(TryWithoutText));
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    public bool HasFailed => Failed is not null || _culprit != Engines.None;
     public bool CanUndo => _main.Settings.Before.ContainsKey(Exe);
-    public string FailedText => Failed is not { } t ? "" : Texts.N(Math.Max(1, (int)t.TotalSeconds), "The game ended {0} second after its start.", "The game ended {0} seconds after its start.") + " " + (CanUndo
+    public bool OffersUndo => Failed is not null && CanUndo;
+    public bool CanTryWithout => (_culprit & Choice) != 0;
+    public string TryWithoutText => CanTryWithout ? Texts.F("Untick {0}", NameOf(_culprit)) : "";
+    public ICommand TryWithout { get; }
+
+    /// <summary>Only unticks it: whether the game is changed is up to the user.</summary>
+    private void LeaveOutCulprit()
+    {
+        Take(Wrappers.KindOf(_culprit) is { } kind ? Wrappers.EnginesOf(kind) & Choice : _culprit, false);
+        _main.Games.Part = GamePart.SetUp;
+    }
+
+    public string FailedText => string.Join(" ", new[] { EndedText, _crash is null ? null : Describe(_crash, _culprit), Failed is not null && _crash is null ? WhatToDo : null }.OfType<string>());
+    private string? EndedText => Failed is not { } t ? null : Texts.N(Math.Max(1, (int)t.TotalSeconds), "The game ended {0} second after its start.", "The game ended {0} seconds after its start.");
+    private string WhatToDo => CanUndo
         ? Texts.T("If you did not quit it yourself, the last change here may be the reason.")
-        : Texts.T("If you did not quit it yourself, try it without what is set up here: “Restore original” brings back the original files."));
+        : Texts.T("If you did not quit it yourself, try it without what is set up here: “Restore original” brings back the original files.");
 
     /// <summary>After a change that is made at once, the one before it is no longer the last.</summary>
     internal void ForgetUndo(string exe)
     {
-        if (_main.Settings.Before.Remove(exe)) RaiseAll(nameof(CanUndo), nameof(FailedText));
+        if (_main.Settings.Before.Remove(exe)) RaiseFailure();
     }
 
     private async Task UndoAsync()
@@ -618,7 +683,9 @@ public sealed partial class GameViewModel : ObservableObject
         using (game)
         {
             var lasted = await StartWatch.EndedEarlyAsync(game, _game.Folder, StartWatch.Early, StartWatch.Grace);
-            if (start == _starts && IsInstalled) Failed = lasted;
+            if (start != _starts || lasted is null) return;
+            if (IsInstalled) Failed = lasted;
+            await LookAsync(isRepeat: true);
         }
     }
 

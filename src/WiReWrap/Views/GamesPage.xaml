@@ -160,7 +160,11 @@
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding HasFailed, Converter={StaticResource Visible}}">
                                     <StackPanel>
                                         <TextBlock Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" l:Speech.SayOn="{Binding FailedText}" />
-                                        <Button Command="{Binding Undo}" Content="{l:T 'Undo the last change'}" Margin="0,8,0,0" Visibility="{Binding CanUndo, Converter={StaticResource Visible}}" />
+                                        <WrapPanel>
+                                            <Button Command="{Binding TryWithout}" Content="{Binding TryWithoutText}" Margin="0,8,8,0" Visibility="{Binding CanTryWithout, Converter={StaticResource Visible}}"
+                                                    ToolTip="{l:T 'The game itself is only changed once you choose “Apply changes”'}" />
+                                            <Button Command="{Binding Undo}" Content="{l:T 'Undo the last change'}" Margin="0,8,0,0" Visibility="{Binding OffersUndo, Converter={StaticResource Visible}}" />
+                                        </WrapPanel>
                                     </StackPanel>
                                 </ContentControl>
                                 <ContentControl Style="{StaticResource Warning}" Margin="0,12,0,0" Visibility="{Binding State.IsUnreadable, Converter={StaticResource Visible}}">

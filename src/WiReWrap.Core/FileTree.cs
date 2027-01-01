@@ -67,6 +67,8 @@ internal static class FileTree
         return lost.Count > 0 ? (n.Engine, lost) : (Engines.None, []);
     }
 
+    internal static Engines EngineOf(string dir, string file) => Read(dir) is { } n && n.Files.Keys.Any(f => At(dir, f).Equals(file, StringComparison.OrdinalIgnoreCase)) ? n.Engine : Engines.None;
+
     /// <summary>All files that <see cref="Put"/> and <see cref="Clear"/> will change, make or take away.</summary>
     public static IEnumerable<string> Touched(string dir, IReadOnlyList<TreeFile> wanted)
     {

@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- “Last run” also tells whether DXVK, DDrawCompat, Special K and other wrappers with a log were loaded, and when DXVK lacks a graphics card with Vulkan
+- Reads from the event log of Windows in which file a game crashed. If that file belongs to a wrapper, WiReWrap names it and offers to untick it. Nothing is sent.
+
 ## [1.0.0-beta.3] - 2027-01-01
 
 - Can be put into the Start menu: on the page “About”, or with the button that WiReWrap offers once

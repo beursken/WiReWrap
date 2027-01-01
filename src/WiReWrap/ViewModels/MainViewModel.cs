@@ -208,6 +208,8 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public Func<Question, bool> Ask { get; set; } = QuestionWindow.Ask;
+    /// <summary>The last crash of a program in a folder since some time.</summary>
+    public Func<string, DateTime, Crash?> CrashIn { get; set; } = Crash.Last;
 
     /// <summary>The same with a way back: null if the user wants neither.</summary>
     public Func<Question, bool?> AskOrBack { get; set; } = QuestionWindow.AskOrBack;

@@ -62,8 +62,13 @@ public static class Wrappers
         ComponentKind.DDrawCompat => Engines.DDrawCompat,
         ComponentKind.Gd3d11 => Engines.Gd3d11,
         ComponentKind.AltRenderer => Engines.AltRenderer,
+        ComponentKind.DInputTo8 => Engines.DInputTo8,
+        ComponentKind.XLiveLessNess => Engines.XLiveLessNess,
         _ => Engines.None,
     };
+
+    /// <summary>The project that a part of a game's set-up comes from, or null for what is none.</summary>
+    public static ComponentKind? KindOf(Engines engine) => Enum.GetValues<ComponentKind>().Where(k => (EnginesOf(k) & engine) != 0).Select(k => (ComponentKind?)k).FirstOrDefault();
 
     /// <summary>The setting that holds down the frame rate with this choice, or null where nothing in it can.</summary>
     public static (ComponentKind Kind, Option Option)? FrameLimitOf(Engines choice) =>

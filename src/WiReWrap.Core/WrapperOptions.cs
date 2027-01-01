@@ -255,6 +255,8 @@ public static class DDrawCompatOptions
 
     public static Option FrameLimit { get; } = new(S, "FpsLimiter", Picture, "Highest frame rate", "From 10 to 200, only in full screen. 0 means no limit.", OptionType.Number, "0") { Max = 200, Least = 10, Mode = "flipstart" };
 
+    public static Option LogLevel { get; } = Pick(S, "LogLevel", Log, "Write a log", "", "info", ("info", "On"), ("none", "Off"));
+
     public static IReadOnlyList<Option> All { get; } =
     [
         FrameLimit,
@@ -276,7 +278,7 @@ public static class DDrawCompatOptions
         Pick(S, "AlternatePixelCenter", Compat, "Shift the picture by half a pixel", "Against thin lines between tiles and blurred text.", "off", ("off", "Off"), ("on", "On")) with { Advanced = true },
         Pick(S, "SoftwareDevice", Compat, "Software drawing", "Lets the graphics card do what the game would work out itself.", "rgb", ("rgb", "As the game does it"), ("hal", "Through the graphics card")) with { Advanced = true },
 
-        Pick(S, "LogLevel", Log, "Write a log", "", "info", ("info", "On"), ("none", "Off")),
+        LogLevel,
     ];
 }
 
