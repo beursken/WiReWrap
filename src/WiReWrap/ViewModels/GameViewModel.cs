@@ -424,7 +424,6 @@ public sealed partial class GameViewModel : ObservableObject
     private readonly GameAnalysis _likeliest;
     /// <summary>What speaks for this choice, beyond what was recognised.</summary>
     public string Reason => Texts.T(Analysis.Reason);
-    public bool HasReason => Reason.Length > 0;
     public InstallState State { get; private set; }
     public bool IsInstalled => State.Wanted != Engines.None || Fixes.Applied.Count > 0 || Intros.Skipped.Count > 0 || Compatibility.IsChanged;
     internal void RefreshInstalled()
@@ -452,14 +451,8 @@ public sealed partial class GameViewModel : ObservableObject
     /// <summary>What stands below the name in the list: which wrappers are meant, where it is limited to games that some suit.</summary>
     public string Caption => FittingFor(_main.Games.Show.Kind) is { Length: > 0 } names ? Texts.F("Suitable: {0}", names) : Status;
     internal void RefreshCaption() => Raise(nameof(Caption));
-    private string FittingFor(GameFilter kind) => string.Join(", ", RecommendationViewModel.NamesOf(Suitability.Fitting(kind, Analysis, Recommended.Advised)));
-    /// <summary>The same for the page of the game, whatever the list is limited to.</summary>
-    public string Fitting => string.Join("\n", new[]
-    {
-        FittingFor(GameFilter.Graphics) is { Length: > 0 } drawing ? Texts.F("Suitable for graphics: {0}", drawing) : null,
-        FittingFor(GameFilter.Other) is { Length: > 0 } others ? Texts.F("Other suitable wrappers: {0}", others) : null,
-    }.OfType<string>());
-    public bool HasFitting => Fitting.Length > 0;
+    private string FittingFor(GameFilter kind) => string.Join(", ", RecommendationViewModel.NamesOf(FittingTo(kind)));
+    private Engines FittingTo(GameFilter kind) => Suitability.Fitting(kind, Analysis, Recommended.Advised);
     public string BitsText => Analysis.Bits switch { Bits.X86 => Texts.T("32-bit"), Bits.X64 => Texts.T("64-bit"), _ => Texts.T("unknown") };
 
     public string Status

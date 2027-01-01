@@ -1132,7 +1132,7 @@ public class UiTests(Ui ui)
         main.Games.Games.Add(game);
         await game.LookAsync();
         Assert.True(game.IsLive);
-        Assert.Contains("Games for Windows LIVE", game.Recognised);
+        Assert.True(game.HasOtherOffers);
         game.UseReal = false;
         game.UseXLiveLessNess = true;
         var (asked, answer) = (0, false);

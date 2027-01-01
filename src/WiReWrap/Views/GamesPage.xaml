@@ -11,10 +11,14 @@
         <Style TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
             <Setter Property="ContentTemplate" Value="{StaticResource Wrapped}" />
         </Style>
+        <!-- (the details get wide here, and explanations use some of that) -->
+        <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+            <Setter Property="MaxWidth" Value="{l:Fit 560}" />
+        </Style>
     </UserControl.Resources>
     <!-- (on a very wide screen the list and the game stay close to each other) -->
     <Grid>
-        <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{l:Fit 1300}" /></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{l:Fit 1800}" /></Grid.ColumnDefinitions>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,16">
             <Button DockPanel.Dock="Right" VerticalAlignment="Center" Command="{Binding RemoveAll}" Margin="8,0,0,0" Visibility="{Binding CanRestoreAll, Converter={StaticResource Visible}}"
@@ -31,7 +35,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="260" />
                 <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="1.35*" MinWidth="312" MaxWidth="{l:Fit 600}" />
+                <ColumnDefinition Width="1.35*" MinWidth="312" MaxWidth="{l:Fit 920}" />
             </Grid.ColumnDefinitions>
 
             <DockPanel>
@@ -299,18 +303,23 @@
                                     </StackPanel>
 
                                     <StackPanel IsEnabled="{Binding Job.IsIdle}">
-                                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Reason}" Visibility="{Binding HasReason, Converter={StaticResource Visible}}" />
-                                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Recognised}" Margin="0,4,0,0" />
-                                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Fitting}" Margin="0,4,0,0" Visibility="{Binding HasFitting, Converter={StaticResource Visible}}" />
+                                        <TextBlock Text="{l:T 'Sound'}" Style="{StaticResource SmallTitle}" />
+                                        <TextBlock Style="{StaticResource Subtle}" Text="{Binding SoundFacts}" />
                                         <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Real]}" Margin="0,8,0,0"><CheckBox IsChecked="{Binding UseReal}" Content="{l:T 'reAL for DirectSound3D and EAX 1 to 4'}" /></ContentControl>
-                                        <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[RealWinmm]}" Margin="24,0,0,0"><CheckBox IsChecked="{Binding UseWinmm}" Content="{l:T 'with winmm.dll for waveOut and A3D'}"
-                                                  ToolTip="{l:T 'Only a few games need this. Antivirus software may block this file.'}" /></ContentControl>
+                                        <StackPanel Margin="24,0,0,0" Visibility="{Binding UseReal, Converter={StaticResource Visible}}">
+                                            <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[RealWinmm]}"><CheckBox IsChecked="{Binding UseWinmm}" Content="{l:T 'with winmm.dll for waveOut and A3D'}"
+                                                      ToolTip="{l:T 'Only a few games need this. Antivirus software may block this file.'}" /></ContentControl>
+                                        </StackPanel>
                                         <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Dsoal]}"><CheckBox IsChecked="{Binding UseDsoal}" Content="{l:T 'DSOAL instead of reAL, also EAX 1 to 4'}"
                                                   ToolTip="{l:T 'If reAL does not help, or for 64-bit games. Not together with reAL. Its settings are those of OpenAL Soft.'}" /></ContentControl>
                                         <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[OpenAlSoft]}"><CheckBox IsChecked="{Binding UseOpenAl}" Content="{l:T 'OpenAL Soft for OpenAL and EAX up to 5'}" /></ContentControl>
-                                        <StackPanel Visibility="{Binding HasOneGameOffers, Converter={StaticResource Visible}}" Margin="0,16,0,0">
+                                        <StackPanel Visibility="{Binding CanUseWrappers, Converter={StaticResource Visible}}" Margin="0,16,0,0">
+                                            <TextBlock Text="{l:T 'Graphics'}" Style="{StaticResource SmallTitle}" />
+                                            <TextBlock Style="{StaticResource Subtle}" Text="{Binding GraphicsFacts}" />
+                                        </StackPanel>
+                                        <StackPanel Visibility="{Binding HasOneGameOffers, Converter={StaticResource Visible}}" Margin="0,8,0,0">
                                             <StackPanel Visibility="{Binding HasOwnRenderers, Converter={StaticResource Visible}}" Margin="0,0,0,4">
-                                                <TextBlock Text="{l:T 'Renderers made for this game'}" Style="{StaticResource SmallTitle}" />
+                                                <TextBlock Text="{l:T 'Renderers made for this game'}" TextWrapping="Wrap" />
                                                 <TextBlock Style="{StaticResource Caption}" Text="{l:T 'They replace the old graphics output. WiReWrap downloads what you tick when it sets up the game.'}" />
                                             </StackPanel>
                                             <StackPanel Visibility="{Binding Analysis.IsGothic, Converter={StaticResource Visible}}" Margin="0,0,0,8">
@@ -342,7 +351,7 @@
                                             <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Visibility="{Binding UsesGlideSwitch, Converter={StaticResource Visible}}"
                                                        Text="{l:T 'For versions 1.09d to 1.14d, not for Battle.net: you can be banned there. It works only when the game starts with -3dfx. WiReWrap adds that when you start the game here or through its shortcut; for other shortcuts add it yourself.'}" />
                                         </StackPanel>
-                                        <StackPanel Visibility="{Binding CanUseWrappers, Converter={StaticResource Visible}}" Margin="0,16,0,0">
+                                        <StackPanel Visibility="{Binding CanUseWrappers, Converter={StaticResource Visible}}" Margin="0,8,0,0">
                                             <WrapPanel IsEnabled="{Binding CanLimit}">
                                                 <CheckBox IsChecked="{Binding IsLimited}" Content="{l:T 'Limit the frame rate'}" AutomationProperties.HelpText="{Binding LimitHint}" Margin="0,0,16,0" />
                                                 <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{x:Static vm:GameViewModel.UsualLimits}" Text="{Binding LimitText, UpdateSourceTrigger=PropertyChanged}"
@@ -351,7 +360,7 @@
                                             </WrapPanel>
                                             <TextBlock Style="{StaticResource Caption}" Margin="28,4,0,0" Text="{Binding LimitHint}" />
                                         </StackPanel>
-                                        <Expander Header="{l:T 'Graphics and controllers'}" IsExpanded="{Binding ShowWrappers}" Visibility="{Binding HasWrapperOffers, Converter={StaticResource Visible}}" Margin="0,12,0,0">
+                                        <Expander Header="{l:T 'Wrappers for graphics'}" IsExpanded="{Binding ShowWrappers}" Visibility="{Binding HasWrapperOffers, Converter={StaticResource Visible}}" Margin="0,12,0,0">
                                             <StackPanel Margin="4,8,4,4">
                                                 <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'Only tick something here if the game has a problem: a wrapper can also make a game that runs well worse.'}" Margin="0,0,0,8" />
                                                 <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[DgVoodoo]}"><CheckBox IsChecked="{Binding UseDgVoodoo}" Content="{l:T 'dgVoodoo 2 for old graphics'}" ToolTip="{l:T 'Against rendering errors, wrong colours, missing resolutions and slow drawing'}" /></ContentControl>
@@ -380,21 +389,27 @@
                                                           ToolTip="{l:T 'For games with Direct3D 10 to 12. Older ones need dgVoodoo 2 with it, which is then ticked as well. Not for multiplayer: Special K can count as cheating.'}" /></ContentControl>
                                                 <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[D3drm]}"><CheckBox IsChecked="{Binding UseD3drm}" Content="{l:T 'D3DRM.dll for Direct3D Retained Mode'}"
                                                           ToolTip="{l:T 'Some old games and demos need this file by Microsoft, which Windows no longer has since Vista.'}" /></ContentControl>
-                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[DInputTo8]}"><CheckBox IsChecked="{Binding UseDInputTo8}" Content="{l:T 'dinputto8 for DirectInput 1 to 7'}"
-                                                          ToolTip="{l:T 'Against trouble with mouse, keyboard and controllers in old games. Not together with Xidi.'}" /></ContentControl>
-                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Xidi]}"><CheckBox IsChecked="{Binding UseXidi}" Content="{l:T 'Xidi for Xbox controllers'}"
-                                                          ToolTip="{l:T 'For games that swap buttons, treat both triggers as one or do not see the controller. Not together with dinputto8.'}" /></ContentControl>
                                             </StackPanel>
                                         </Expander>
-                                        <StackPanel Visibility="{Binding IsLive, Converter={StaticResource Visible}}" Margin="0,12,0,0">
+                                        <StackPanel Visibility="{Binding HasControllerOffers, Converter={StaticResource Visible}}" Margin="0,16,0,0">
+                                            <TextBlock Text="{l:T 'Controllers'}" Style="{StaticResource SmallTitle}" />
+                                            <TextBlock Style="{StaticResource Subtle}" Text="{Binding ControllerFacts}" Visibility="{Binding HasControllerFacts, Converter={StaticResource Visible}}" />
+                                            <TextBlock Style="{StaticResource Caption}" Text="{l:T 'Only needed if mouse, keyboard or controller cause trouble.'}" />
+                                            <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[DInputTo8]}"><CheckBox IsChecked="{Binding UseDInputTo8}" Content="{l:T 'dinputto8 for DirectInput 1 to 7'}"
+                                                      ToolTip="{l:T 'Against trouble with mouse, keyboard and controllers in old games. Not together with Xidi.'}" /></ContentControl>
+                                            <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Xidi]}"><CheckBox IsChecked="{Binding UseXidi}" Content="{l:T 'Xidi for Xbox controllers'}"
+                                                      ToolTip="{l:T 'For games that swap buttons, treat both triggers as one or do not see the controller. Not together with dinputto8.'}" /></ContentControl>
+                                        </StackPanel>
+                                        <TextBlock Text="{l:T 'Other'}" Style="{StaticResource SmallTitle}" Margin="0,16,0,0" Visibility="{Binding HasOtherOffers, Converter={StaticResource Visible}}" />
+                                        <StackPanel Visibility="{Binding IsLive, Converter={StaticResource Visible}}">
                                             <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[XLiveLessNess]}"><CheckBox IsChecked="{Binding UseXLiveLessNess}" Content="{l:T 'XLiveLessNess in place of Games for Windows LIVE'}"
                                                       ToolTip="{l:T 'For games that do not start or save because this service is missing or no longer works.'}" /></ContentControl>
                                             <Button Style="{StaticResource LinkButton}" Command="{Binding OpenSavesBackup}" Content="{l:T 'Open the backed-up saves'}" Margin="28,0,0,0" Visibility="{Binding HasSavesBackup, Converter={StaticResource Visible}}" />
                                         </StackPanel>
-                                        <StackPanel Visibility="{Binding HasMarkOffers, Converter={StaticResource Visible}}" Margin="0,12,0,0">
+                                        <StackPanel Visibility="{Binding HasMarkOffers, Converter={StaticResource Visible}}">
                                             <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[LargeAddress]}"><CheckBox IsChecked="{Binding UseLargeAddress}" IsEnabled="{Binding CanUseLargeAddress}" Content="{l:T 'Let the game use 4 GB of memory'}"
                                                       ToolTip="{l:T 'For demanding games, above all late ones with Direct3D 9, that crash or draw wrongly.'}" /></ContentControl>
-                                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'This game may already use 4 GB.'}" Visibility="{Binding HasLargeAddress, Converter={StaticResource Visible}}" />
+                                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" Text="{l:T 'This game may already use 4 GB.'}" Visibility="{Binding ShowsLargeAddress, Converter={StaticResource Visible}}" />
                                             <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[OneCore]}"><CheckBox IsChecked="{Binding UseOneCore}" IsEnabled="{Binding CanUseOneCore}" Content="{l:T 'Run the game on one processor core'}"
                                                       ToolTip="{l:T 'For games from before about 2005 that crash, stutter or run too fast on several cores. Newer games become slower.'}" /></ContentControl>
                                             <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0"

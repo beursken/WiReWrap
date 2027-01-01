@@ -61,6 +61,23 @@ public class SuitabilityTests
     }
 
     [Fact]
+    public void AGameWithEarlyEaxNeedsNeitherOpenAlNorA3dInSurround()
+    {
+        var unreal = new GameAnalysis(Bits.X86, false, false, Engines.Real, "");
+        var info = new GameInfo { Name = "Unreal", Eax = [1] };
+        Computer Pc(int channels, bool headphones = false) => new() { Sound = new("x", channels, 48000, headphones) };
+        bool Is(Engines part, GameInfo? i, Computer? pc, GameAnalysis? a = null) => Suitability.Of(part, a ?? unreal, pc, [], i) is null;
+        Assert.False(Is(Engines.OpenAlSoft, info, null));
+        Assert.True(Is(Engines.OpenAlSoft, info, null, unreal with { OpenAl = true }));
+        Assert.True(Is(Engines.OpenAlSoft, new() { Name = "x", Eax = [5] }, null));
+        Assert.False(Is(Engines.RealWinmm, info, Pc(6)));
+        Assert.True(Is(Engines.RealWinmm, info, Pc(2)));
+        Assert.True(Is(Engines.RealWinmm, info, Pc(8, headphones: true)));
+        Assert.True(Is(Engines.RealWinmm, null, Pc(6)));
+        Assert.True(Is(Engines.RealWinmm, info, Pc(6), unreal with { Recommended = Engines.Real | Engines.RealWinmm }));
+    }
+
+    [Fact]
     public void TheComputerHasToBeAbleToDoIt()
     {
         var a = Game(Engines.DgDirect3D9);

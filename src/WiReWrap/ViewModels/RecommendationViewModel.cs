@@ -37,7 +37,7 @@ public sealed class RecommendationViewModel : ObservableObject
 
     private Recommendation? Shown => Loaded ?? OwnAdvice;
     private Recommendation? ListAdvice => Recommendation.For(_game.Title, _info, _game.Analysis, _game.State);
-    private Recommendation? OwnAdvice => ListAdvice is not { InSurround: { } surround } r ? ListAdvice : _main.Computer.Info?.Sound is { Channels: > 2, IsHeadphones: false } ? surround : r;
+    private Recommendation? OwnAdvice => ListAdvice is not { InSurround: { } surround } r ? ListAdvice : _main.Computer.Info?.Sound is { IsSurround: true } ? surround : r;
     private Engines Engines => Shown?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
 
     /// <summary>What the program's own list says, whatever file is loaded.</summary>

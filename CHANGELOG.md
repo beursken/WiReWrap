@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
-## [1.0.0-beta.4] - 2027-01-01
+## [1.0.0-beta.4] - 2027-01-02
 
 - “Does something bother you about the game?” under “Set up”: choose what is wrong, and WiReWrap suggests one remedy after the other. What does not help is taken back.
 - “Last run” also tells whether DXVK, DDrawCompat, Special K and other wrappers with a log were loaded, and when DXVK lacks a graphics card with Vulkan
@@ -17,8 +17,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Renderers made for one game stand in plain sight under “Set up”, no longer among the wrappers for every game
 - Links to alternative renderers for Unreal, Deus Ex, Rune, The Wheel of Time, Nerf Arena Blast, X-COM: Enforcer and Klingon Honor Guard
 - With more than two speakers, WiReWrap recommends EAX instead of A3D for Unreal, Unreal Tournament and Nerf Arena Blast
+- “Set up” is divided into sound, graphics, controllers and other. What was recognised in the game and which wrappers suit it stands with the options it is about.
+- Hides OpenAL Soft for games with EAX 1 to 4 in which no OpenAL was recognised, winmm.dll for games with EAX on more than two speakers, and marks that the game already has. “Also show what does not suit this game” brings them back.
 - A recommendation that is carried out takes only one green line
-- In a narrow window, such as on a handheld, the side bar shrinks to its icons and opens with a button. On very wide screens the games stay side by side with their details, and options and updates use three columns.
+- In a narrow window, such as on a handheld, the side bar shrinks to its icons and opens with a button. On wide screens the details of a game get more room, and options and updates use three columns.
 - Long lists of games respond at once to what is typed into the search field, and need far less memory. The search for games no longer slows down with many of them.
 - A second click while a game is starting no longer starts it twice
 - While several games are set up one after the other, what is decided for one of them meanwhile stays

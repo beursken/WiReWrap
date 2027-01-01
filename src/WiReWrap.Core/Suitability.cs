@@ -19,7 +19,8 @@ public static class Suitability
     /// <summary>What speaks against a part for this game, or null.</summary>
     /// <param name="pc">Null as long as it is not known.</param>
     /// <param name="antiCheat">The protection against cheating that was found.</param>
-    public static Obstacle? Of(Engines part, GameAnalysis a, Computer? pc, IReadOnlyList<string> antiCheat)
+    /// <param name="info">What the list of the games with EAX says.</param>
+    public static Obstacle? Of(Engines part, GameAnalysis a, Computer? pc, IReadOnlyList<string> antiCheat, GameInfo? info = null)
     {
         static Obstacle Never(string text) => new(text, true);
         static Obstacle Hardly(string text) => new(text, false);
@@ -76,6 +77,9 @@ public static class Suitability
             Engines.Dxvk when !Wrappers.CanUseDxvk(a) => Hardly(Texts.T("Only for games with Direct3D 8 or 9.")),
             Engines.Real or Engines.Dsoal when a is { OpenAl: true, DirectSound: false } && !a.Recommended.HasFlag(Engines.Real) => Hardly(Texts.T("The game plays through OpenAL and not through DirectSound.")),
             Engines.OpenAlSoft when a is { OpenAl: false, DirectSound: true } && !a.Recommended.HasFlag(Engines.OpenAlSoft) => Hardly(Texts.T("The game plays through DirectSound and not through OpenAL.")),
+            // (up to EAX 4 a game can do without OpenAL, and then nothing of it is in its files)
+            Engines.OpenAlSoft when !a.OpenAl && !a.Recommended.HasFlag(Engines.OpenAlSoft) && info is { Api: not "openal", Eax.Length: > 0 } && info.Eax.Max() <= 4 => Hardly(Texts.T("No OpenAL was recognised in the game.")),
+            Engines.RealWinmm when pc?.Sound is { IsSurround: true } && !a.Recommended.HasFlag(Engines.RealWinmm) && info is { Eax.Length: > 0 } => Hardly(Texts.T("With more than two speakers, EAX suits the game better than A3D.")),
             Engines.DgVoodoo when modern => Hardly(DrawsWith(a)),
             Engines.DgDirectDraw or Engines.DgDirect3D8 or Engines.DgDirect3D9 or Engines.DgGlide or Engines.D3drm when drawsKnown && (old & part) == 0 => Absent(),
             Engines.DxWnd when modern && !a.OpenGl => Hardly(DrawsWith(a)),

@@ -187,20 +187,25 @@ public sealed partial class GameViewModel
         return new(isThere || !IsHidden(part) || ShowAll, isThere || obstacle is not { IsCertain: true }, obstacle?.Text);
     }
 
-    private Obstacle? ObstacleTo(Engines part) => Suitability.Of(part, Analysis, _main.Computer.Info, AntiCheats);
+    private Obstacle? ObstacleTo(Engines part) => Suitability.Of(part, Analysis, _main.Computer.Info, AntiCheats, _game.Info);
 
     /// <summary>What does not suit the game is only in the way. What this computer lacks is shown with the reason: that can change.</summary>
-    private bool IsHidden(Engines part) => ((Choice | State.Engines) & part) == 0 && Suitability.Of(part, Analysis, null, AntiCheats) is { CanChange: false };
+    private bool IsHidden(Engines part) => ((Choice | State.Engines) & part) == 0
+        && (part == Engines.LargeAddress && !CanUseLargeAddress || part == Engines.OneCore && !CanUseOneCore
+            || Suitability.Of(part, Analysis, part == Engines.RealWinmm ? _main.Computer.Info : null, AntiCheats, _game.Info) is { CanChange: false });
 
     private static readonly Engines[] OneGameParts = [Engines.Gd3d11, Engines.AltRenderer, Engines.ForUnreal, Engines.D2dx, Engines.D2gl];
     private static readonly Engines[] WrapperParts = [Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk, Engines.SpecialK, Engines.D3drm, Engines.DInputTo8, Engines.Xidi];
     private static readonly Engines[] SubParts = [Engines.DgDirectDraw, Engines.DgDirect3D8, Engines.DgDirect3D9, Engines.DgGlide];
-    private int HiddenCount => WrapperParts.Concat(OneGameParts).Concat([Engines.Real, Engines.Dsoal, Engines.OpenAlSoft]).Concat(Is32Bit ? [Engines.LargeAddress, Engines.OneCore] : []).Concat(UseDgVoodoo ? SubParts : []).Count(IsHidden);
+    private int HiddenCount => WrapperParts.Concat(OneGameParts).Concat([Engines.Real, Engines.Dsoal, Engines.OpenAlSoft]).Concat(Is32Bit ? [Engines.LargeAddress, Engines.OneCore] : []).Concat(UseDgVoodoo ? SubParts : []).Concat(UseReal ? [Engines.RealWinmm] : []).Count(IsHidden);
 
     /// <summary>Somebody has made a renderer for just this game.</summary>
     public bool HasOwnRenderers => CanUseWrappers && !OneGameParts.All(IsHidden);
     public bool HasOneGameOffers => CanUseWrappers && ShowAll || HasOwnRenderers;
-    public bool HasWrapperOffers => CanUseWrappers && (ShowAll || !WrapperParts.All(IsHidden));
+    public bool HasWrapperOffers => CanUseWrappers && (ShowAll || !WrapperParts.Where(p => (p & ForControllers) == 0).All(IsHidden));
+    private const Engines ForControllers = Engines.DInputTo8 | Engines.Xidi;
+    public bool HasControllerOffers => CanUseWrappers && (ShowAll || !IsHidden(Engines.DInputTo8) || !IsHidden(Engines.Xidi));
+    public bool HasOtherOffers => IsLive || HasMarkOffers;
     public bool HasMarkOffers => Is32Bit && (ShowAll || !IsHidden(Engines.LargeAddress) || !IsHidden(Engines.OneCore));
     private bool _showAll;
     public bool ShowAll { get => _showAll; set { if (Set(ref _showAll, value)) RefreshOffers(); } }
@@ -220,7 +225,7 @@ public sealed partial class GameViewModel
 
     internal void RefreshOffers()
     {
-        RaiseAll(nameof(Offers), nameof(HasOwnRenderers), nameof(HasOneGameOffers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(CanShowAll), nameof(ShowAllText));
+        RaiseAll(nameof(Offers), nameof(HasOwnRenderers), nameof(HasOneGameOffers), nameof(HasWrapperOffers), nameof(HasControllerOffers), nameof(ShowsLargeAddress), nameof(HasMarkOffers), nameof(HasOtherOffers), nameof(CanShowAll), nameof(ShowAllText));
         Problems.Refresh();
     }
 
@@ -233,34 +238,32 @@ public sealed partial class GameViewModel
     public bool CanUseLargeAddress => Is32Bit && (!Analysis.LargeAddress || State.Engines.HasFlag(Engines.LargeAddress));
     /// <summary>The game came with the mark.</summary>
     public bool HasLargeAddress => Is32Bit && !CanUseLargeAddress;
+    public bool ShowsLargeAddress => HasLargeAddress && ShowAll;
     public bool CanUseOneCore => Is32Bit && (!Analysis.OneCore || State.Engines.HasFlag(Engines.OneCore));
 
-    /// <summary>The interfaces that the game's files ask for or name.</summary>
-    public string Recognised
+    /// <summary>What was recognised of the sound, and what speaks for the choice.</summary>
+    public string SoundFacts => Lines(Reason, Recognised((Analysis.DirectSound, "DirectSound"), (Analysis.OpenAl, "OpenAL"),
+        (Analysis.Eax > 0, Analysis.Eax == 1 ? "EAX 1" : Texts.F("EAX up to {0}", Analysis.Eax))));
+
+    /// <summary>What the game draws with, and which wrappers have something to do there.</summary>
+    public string GraphicsFacts
     {
         get
         {
-            var (g, i, n) = (Analysis.Graphics, Analysis.Input, Analysis.Newer);
-            var names = new List<string>();
-            if (Analysis.DirectSound) names.Add("DirectSound");
-            if (Analysis.OpenAl) names.Add("OpenAL");
-            if (Analysis.Eax is > 0 and var eax) names.Add(eax == 1 ? "EAX 1" : Texts.F("EAX up to {0}", eax));
-            if (g.HasFlag(Engines.DgGlide)) names.Add("Glide");
-            if (g.HasFlag(Engines.DgDirectDraw)) names.Add("DirectDraw");
-            if (g.HasFlag(Engines.DgDirect3D8)) names.Add("Direct3D 8");
-            if (g.HasFlag(Engines.DgDirect3D9)) names.Add("Direct3D 9");
-            if (n.HasFlag(NewDirect3D.Direct3D10)) names.Add("Direct3D 10");
-            if (n.HasFlag(NewDirect3D.Direct3D11)) names.Add("Direct3D 11");
-            if (n.HasFlag(NewDirect3D.Direct3D12)) names.Add("Direct3D 12");
-            if (g.HasFlag(Engines.D3drm)) names.Add("D3DRM");
-            if (Analysis.OpenGl) names.Add("OpenGL");
-            if (Analysis.Live) names.Add("Games for Windows LIVE");
-            if (i.HasFlag(InputApis.DirectInput)) names.Add("DirectInput");
-            if (i.HasFlag(InputApis.DirectInput8)) names.Add("DirectInput 8");
-            if (i.HasFlag(InputApis.WinMm)) names.Add("WinMM");
-            return names.Count > 0 ? Texts.F("Recognised in the game: {0}", string.Join(", ", names)) : Texts.T("The interfaces of the game could not be recognised.");
+            var (g, n) = (Analysis.Graphics, Analysis.Newer);
+            var drawing = Recognised((g.HasFlag(Engines.DgGlide), "Glide"), (g.HasFlag(Engines.DgDirectDraw), "DirectDraw"), (g.HasFlag(Engines.DgDirect3D8), "Direct3D 8"), (g.HasFlag(Engines.DgDirect3D9), "Direct3D 9"),
+                (n.HasFlag(NewDirect3D.Direct3D10), "Direct3D 10"), (n.HasFlag(NewDirect3D.Direct3D11), "Direct3D 11"), (n.HasFlag(NewDirect3D.Direct3D12), "Direct3D 12"), (g.HasFlag(Engines.D3drm), "D3DRM"), (Analysis.OpenGl, "OpenGL"));
+            return Lines(drawing.Length > 0 ? drawing : Texts.T("What the game draws with could not be recognised."), Suitable(FittingTo(GameFilter.Graphics) | FittingTo(GameFilter.Other) & Engines.SpecialK));
         }
     }
+
+    public string ControllerFacts => Lines(Recognised((Analysis.Input.HasFlag(InputApis.DirectInput), "DirectInput"), (Analysis.Input.HasFlag(InputApis.DirectInput8), "DirectInput 8"), (Analysis.Input.HasFlag(InputApis.WinMm), "WinMM")),
+        Suitable(FittingTo(GameFilter.Other) & ForControllers));
+    public bool HasControllerFacts => ControllerFacts.Length > 0;
+
+    private static string Recognised(params (bool Is, string Name)[] names) => names.Any(n => n.Is) ? Texts.F("Recognised in the game: {0}", string.Join(", ", names.Where(n => n.Is).Select(n => n.Name))) : "";
+    private static string Suitable(Engines engines) => engines == Engines.None ? "" : Texts.F("Suitable: {0}", string.Join(", ", RecommendationViewModel.NamesOf(engines)));
+    private static string Lines(params string[] lines) => string.Join("\n", lines.Where(l => l.Length > 0));
 
     /// <summary>Files of the game or of a mod that the choice would set aside.</summary>
     public string Replaced
@@ -304,7 +307,7 @@ public sealed partial class GameViewModel
     internal bool IsDecided => State.Wanted != Engines.None || Fixes.Applied.Count > 0;
     // (while the user tries the game without any wrapper, none is offered either)
     private Engines Usual => IsDecided || Problems.IsTrying ? State.Wanted : Analysis.Recommended;
-    internal static bool NeedsWrappers(Engines e) => (e & ~(Engines.Sound | Engines.Marks | Engines.XLiveLessNess | Engines.ForOneGame)) != 0;
+    internal static bool NeedsWrappers(Engines e) => (e & ~(Engines.Sound | Engines.Marks | Engines.XLiveLessNess | Engines.ForOneGame | ForControllers)) != 0;
 
     internal void ResetChoice()
     {

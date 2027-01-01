@@ -18,6 +18,8 @@ public sealed record SoundOutput(string Name, int Channels, int Rate, bool IsHea
 {
     /// <summary>How the sound is packed on its way to the receiver, or null.</summary>
     public string? Encoding { get; init; }
+    /// <summary>More than two speakers, which tell by themselves where a sound comes from.</summary>
+    public bool IsSurround => Channels > 2 && !IsHeadphones;
 }
 
 /// <summary>An older part by Microsoft, and for which kinds of programs it is installed.</summary>
