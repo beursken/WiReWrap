@@ -347,6 +347,71 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task OneRemedyAfterTheOther() => ui.RunAsync(async (main, window, t) =>
+    {
+        var dir = Path.Combine(main.Paths.ComponentsDir, "dgVoodoo2", "2.0");
+        foreach (var n in new[] { @"MS\x86\DDraw.dll", @"MS\x86\D3DImm.dll", @"MS\x86\D3D8.dll", @"MS\x86\D3D9.dll", @"MS\x64\D3D9.dll", @"3Dfx\x86\Glide2x.dll" }) t.Pe(Path.Combine(dir, n), text: "dgVoodoo");
+        File.WriteAllText(Path.Combine(dir, "dgVoodoo.conf"), "[GeneralExt]\r\nFPSLimit = 0\r\n");
+        File.WriteAllText(Path.Combine(dir, "release.json"), System.Text.Json.JsonSerializer.Serialize(new Release("2.0", "a.zip", "", null, default, "", "")));
+        var exe = t.Pe(@"Fast\fast.exe", text: "d3d8.dll Direct3DCreate8");
+        await main.Games.AddAsync(exe);
+        var (game, original) = (main.Games.Selected!, File.ReadAllBytes(exe));
+        while (game.Job.IsRunning) await Task.Delay(10);
+        var problems = game.Problems;
+        Assert.False(problems.IsShown);
+        problems.Chosen = Problem.TooFast;
+        await Ui.ShownAsync();
+        Assert.True(problems is { CanTry: true, IsTrying: false });
+
+        // the frame rate, with the wrapper that it needs and nothing that was only ticked
+        await DoAsync(game, problems.Try);
+        Assert.Equal(Engines.DgDirect3D8, game.State.Wanted);
+        var conf = OptionFile.PathOf(ComponentKind.DgVoodoo, exe);
+        Assert.Equal("60", OptionFile.ForGame(ComponentKind.DgVoodoo, exe).Get(DgVoodooOptions.FrameLimit));
+        Assert.True(problems is { IsTrying: true, CanChoose: false, CanTry: false });
+        // (the next start of WiReWrap still knows)
+        Assert.Equal(Remedy.FrameLimit, AppSettings.Load(main.Paths).Searches[exe].Trial!.Remedy);
+
+        await DoAsync(game, problems.HelpedNot);
+        Assert.Equal(Engines.None, game.State.Wanted);
+        Assert.False(File.Exists(conf));
+        Assert.Equal([Remedy.FrameLimit], main.Settings.Searches[exe].Tried);
+
+        await DoAsync(game, problems.Try);
+        Assert.Equal(Engines.OneCore, game.State.Wanted);
+        await DoAsync(game, problems.HelpedNot);
+        Assert.Equal(original, File.ReadAllBytes(exe));
+        Assert.True(problems is { IsAtEnd: true, CanTry: false });
+
+        // a setting of Windows, kept this time
+        problems.Chosen = Problem.SmallOrBlurred;
+        problems.Try.Execute(null);
+        while (!problems.IsTrying) await Task.Delay(10);
+        Assert.Equal("~ HIGHDPIAWARE", main.CompatibilityStore.Read(exe));
+        problems.HelpedNot.Execute(null);
+        while (problems.IsTrying) await Task.Delay(10);
+        Assert.Null(main.CompatibilityStore.Read(exe));
+        Assert.True(problems.CanTry);
+        await DoAsync(game, problems.Try);
+        problems.Helped.Execute(null);
+        Assert.False(problems.IsShown);
+        Assert.Equal(Engines.DgDirect3D8, game.State.Wanted);
+        Assert.Empty(main.Settings.Searches);
+
+        // once the user sets up something else, it is no longer being tried
+        problems.Chosen = Problem.Crashes;
+        await DoAsync(game, problems.Try);
+        Assert.Equal(Engines.None, game.State.Wanted);
+        Assert.True(problems.IsTrying);
+        Assert.False(game.HasChanges);
+        game.UseOneCore = true;
+        await DoAsync(game, game.Apply);
+        Assert.Equal(Engines.OneCore, game.State.Wanted);
+        Assert.False(problems.IsTrying);
+        Assert.True(problems.CanTry);
+    });
+
+    [Fact]
     public Task ACrashInAWrapperNamesIt() => ui.RunAsync(async (main, window, t) =>
     {
         var exe = t.Pe(@"Two\two.exe", text: "d3d9.dll");

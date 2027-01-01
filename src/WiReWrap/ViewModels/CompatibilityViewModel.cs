@@ -11,6 +11,7 @@ public sealed class CompatibilityViewModel(MainViewModel main, GameViewModel gam
 
     public bool IsChanged => ChangeOf(game.Exe) is not null;
     private CompatibilityChange? ChangeOf(string exe) => main.Settings.Compatibility.GetValueOrDefault(exe);
+    internal Compatibility Now => _now;
     internal string? Line => _now.ToLine();
 
     public async Task LookAsync()
@@ -20,6 +21,7 @@ public sealed class CompatibilityViewModel(MainViewModel main, GameViewModel gam
         if (exe != game.Exe || turns != _turns || (own, all) == (_now, _forAll)) return;
         (_now, _forAll) = (own, all);
         Raise("");
+        game.Problems.Refresh();
     }
 
     public IReadOnlyList<Choice> Versions => Compatibility.VersionsFor(game.Analysis.Bits) is var usual && usual.Any(c => c.Value == _now.Version) ? usual : [.. usual, new(_now.Version, _now.Version)];

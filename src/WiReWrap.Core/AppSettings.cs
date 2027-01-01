@@ -52,6 +52,9 @@ public sealed class AppSettings
     /// <summary>Program files of games whose compatibility settings of Windows were changed here.</summary>
     public Dictionary<string, CompatibilityChange> Compatibility { get; set => field = AnyCase(value); } = AnyCase<CompatibilityChange>([]);
 
+    /// <summary>Program files of games for which a remedy is being looked for.</summary>
+    public Dictionary<string, Search> Searches { get; set => field = AnyCase(value); } = AnyCase<Search>([]);
+
     /// <summary>For paths, which may be written otherwise the next time.</summary>
     private static Dictionary<string, T> AnyCase<T>(Dictionary<string, T> from)
     {

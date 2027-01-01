@@ -37,7 +37,7 @@ public static class Wrappers
 
     /// <summary>Whether DXVK can do something for the game: it draws with Direct3D 8 or 9, or with what cannot be told.</summary>
     public static bool CanUseDxvk(GameAnalysis a) => Possible(a.Bits).HasFlag(Engines.Dxvk)
-        && ((a.Graphics & (Engines.DgDirect3D8 | Engines.DgDirect3D9)) != 0 || (a.Graphics & Engines.DgVoodoo) == 0 && !a.OpenGl && a.Newer == 0);
+        && ((a.Graphics & (Engines.DgDirect3D8 | Engines.DgDirect3D9)) != 0 || ((a.Graphics & Engines.DgVoodoo) == 0 || a.DrawsOtherwise) && !a.OpenGl && a.Newer == 0);
 
     /// <summary>
     /// What Special K has to be set up with: nothing where the game draws with Direct3D 10 to 12, otherwise dgVoodoo, which

@@ -272,6 +272,26 @@
                                         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Note}" Margin="0,2,0,0" />
                                     </StackPanel>
 
+                                    <StackPanel DataContext="{Binding Problems}" Margin="0,0,0,16">
+                                        <TextBlock Text="{l:T 'Does something bother you about the game?'}" Style="{StaticResource SmallTitle}" Margin="0,0,0,4" />
+                                        <ComboBox ItemsSource="{Binding Choices}" SelectedValuePath="Problem" SelectedValue="{Binding Chosen}" IsEnabled="{Binding CanChoose}" HorizontalAlignment="Stretch"
+                                                  AutomationProperties.Name="{l:T 'Does something bother you about the game?'}" />
+                                        <StackPanel Margin="0,12,0,0" TextBlock.LineHeight="{l:Font 20}" Visibility="{Binding IsShown, Converter={StaticResource Visible}}">
+                                            <TextBlock Text="{Binding First}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding HasFirst, Converter={StaticResource Visible}}" />
+                                            <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" l:Speech.SayOn="{Binding Heading}" />
+                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                            <Button Command="{Binding Try}" Content="{l:T 'Try this'}" Margin="0,8,0,0" HorizontalAlignment="Left" Visibility="{Binding CanTry, Converter={StaticResource Visible}}"
+                                                    ToolTip="{l:T 'Sets this up at once. If it does not help, WiReWrap takes it back.'}" />
+                                            <WrapPanel Visibility="{Binding IsTrying, Converter={StaticResource Visible}}">
+                                                <Button Command="{Binding Helped}" Content="{l:T 'It has helped'}" Margin="0,8,8,0" />
+                                                <Button Command="{Binding HelpedNot}" Content="{l:T 'It has not helped'}" Margin="0,8,0,0"
+                                                        ToolTip="{l:T 'Takes it back and shows the next suggestion'}" />
+                                            </WrapPanel>
+                                            <Button Style="{StaticResource LinkButton}" Command="{Binding DataContext.OpenWiki, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Content="PCGamingWiki" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                                    Visibility="{Binding IsAtEnd, Converter={StaticResource Visible}}" />
+                                        </StackPanel>
+                                    </StackPanel>
+
                                     <StackPanel IsEnabled="{Binding Job.IsIdle}">
                                         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Reason}" Visibility="{Binding HasReason, Converter={StaticResource Visible}}" />
                                         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Recognised}" Margin="0,4,0,0" />

@@ -55,6 +55,7 @@ public sealed partial class GameViewModel : ObservableObject
         Intros = new IntrosViewModel(main, this, game);
         Compatibility = new CompatibilityViewModel(main, this);
         Parts = new PartsViewModel(main, this);
+        Problems = new ProblemViewModel(main, this);
         (_choice, _showWrappers) = (Usual, NeedsWrappers(Usual));
         Job = new Job(main);
         Recommended = new RecommendationViewModel(main, this, game.Info);
@@ -198,6 +199,7 @@ public sealed partial class GameViewModel : ObservableObject
             {
                 _limits = limits;
                 RefreshLimit();
+                Problems.Refresh();
             }
             await Recommended.LookAsync();
             if (!isRepeat) await Intros.LookAsync();
@@ -589,6 +591,7 @@ public sealed partial class GameViewModel : ObservableObject
         Compatibility.Refresh();
         Parts.Refresh();
         Recommended.Refresh();
+        Problems.Refresh();
         // (the others are looked at once they are chosen)
         if (_main.Games.Selected == this) LookAsync().Go();
     }
@@ -621,6 +624,7 @@ public sealed partial class GameViewModel : ObservableObject
         Fixes.Refresh();
         Recommended.Refresh();
         await LookAsync();
+        Problems.Refresh();
     }
 
     // ---------------------------------------------------------------- a game that ends right after its start

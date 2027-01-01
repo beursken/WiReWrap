@@ -22,6 +22,7 @@ public sealed partial class GameViewModel
                 nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDDrawCompat), nameof(UseGd3d11), nameof(UseAltRenderer), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseXLiveLessNess), nameof(IsLive), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign), nameof(CanTryWithout), nameof(TryWithoutText));
             RefreshLimit();
             Recommended.RefreshPlan();
+            Problems.Refresh();
         }
     }
     public bool UseReal { get => Choice.HasFlag(Engines.Real); set => Take(Engines.Real, value); }
@@ -189,7 +190,11 @@ public sealed partial class GameViewModel
     public bool CanShowAll => ShowAll || HiddenCount > 0;
     public string ShowAllText => HiddenCount is > 0 and var n ? Texts.F("Also show what does not suit this game ({0})", n) : Texts.T("Also show what does not suit this game");
 
-    internal void RefreshOffers() => RaiseAll(nameof(Offers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(CanShowAll), nameof(ShowAllText));
+    internal void RefreshOffers()
+    {
+        RaiseAll(nameof(Offers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(CanShowAll), nameof(ShowAllText));
+        Problems.Refresh();
+    }
 
     /// <summary>Copy protection that Windows itself no longer lets run.</summary>
     public bool HasSafeDisc => Analysis.Protection == "SafeDisc";
@@ -269,32 +274,39 @@ public sealed partial class GameViewModel
 
     /// <summary>Whether the user has already decided what is set up here. Films and compatibility settings, which are changed at once, say nothing about that.</summary>
     internal bool IsDecided => State.Wanted != Engines.None || Fixes.Applied.Count > 0;
-    private Engines Usual => IsDecided ? State.Wanted : Analysis.Recommended;
+    // (while the user tries the game without any wrapper, none is offered either)
+    private Engines Usual => IsDecided || Problems.IsTrying ? State.Wanted : Analysis.Recommended;
     internal static bool NeedsWrappers(Engines e) => (e & ~(Engines.Sound | Engines.Marks | Engines.XLiveLessNess)) != 0;
 
-    private void ResetChoice()
+    internal void ResetChoice()
     {
         ForgetLimit();
         Choice = Usual;
         if (NeedsWrappers(Choice)) ShowWrappers = true;
     }
 
-    private async Task ApplyClickedAsync()
+    /// <summary>Asks what has to be asked before this choice is set up.</summary>
+    private async Task<bool> MayApplyAsync()
     {
         if (Choice.HasFlag(Engines.RealWinmm) && !State.Winmm && !_main.Store.HasRealWinmm && !_main.Ask(new(Texts.T("winmm.dll from reAL"),
                 Texts.T("Microsoft Defender reported the winmm.dll of reAL 3.2.2 as “Trojan:Win32/Wacatac.H!ml” on 28 December 2026, a judgement made by machine learning. One day later it reported neither that file nor the one of 3.3.0. Both were rebuilt from their source code and are identical except for the time stamp; a review of that source code found nothing harmful. So this was most likely a false alarm.\n\nOnly games that play their sound through waveOut or A3D need this file. WiReWrap changes nothing about your antivirus software: if it blocks the file, the file is not installed.\n\nDownload it anyway?"),
-                Texts.T("Download"), Texts.T("Cancel")) { IsWarning = true })) return;
+                Texts.T("Download"), Texts.T("Cancel")) { IsWarning = true })) return false;
         var bits = Analysis.Bits;
         if (VcRuntime.LackedBy(Choice, bits) is { } lacking)
         {
             if (!_main.Ask(new(Texts.T("Visual C++ runtime"),
                 Texts.F("{0} needs the Visual C++ runtime by Microsoft, which is missing or too old on this computer.\n\nDownload it from Microsoft now? Microsoft’s own setup then opens, shows the terms and asks for administrator rights.", lacking),
-                Texts.T("Download"), Texts.T("Cancel")) { IsDoDefault = true })) return;
+                Texts.T("Download"), Texts.T("Cancel")) { IsDoDefault = true })) return false;
             var runtime = _main.Updates.Runtime;
-            if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])), canCancel: true)) return;
+            if (!await Job.RunAsync(runtime.JobText, () => Job.FollowAsync(runtime.Job, runtime.FetchAsync([bits])), canCancel: true)) return false;
         }
-        if (UseSpecialK && !HasSpecialK && !await AllowsSpecialKAsync()) return;
-        if (UseXLiveLessNess && !HasXLiveLessNess && !AllowsXLiveLessNess()) return;
+        if (UseSpecialK && !HasSpecialK && !await AllowsSpecialKAsync()) return false;
+        return !UseXLiveLessNess || HasXLiveLessNess || AllowsXLiveLessNess();
+    }
+
+    private async Task ApplyClickedAsync()
+    {
+        if (!await MayApplyAsync()) return;
         var hadReal = State.Engines.HasFlag(Engines.Real);
         // (what was entered here goes before what is recommended)
         RecommendedSetting? limit = HasNewLimit && Limiter is { } l ? new(l.Kind, l.Option, LimitWanted) : null;
@@ -395,11 +407,43 @@ public sealed partial class GameViewModel
 
     internal Task RestoreAsync() => RunAsync(Engines.None, All);
 
-    private async Task RunAsync(Engines engines, FixPlan fixes, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
+    // ---------------------------------------------------------------- one remedy after the other
+
+    public ProblemViewModel Problems { get; }
+
+    internal Remedies.Situation Situation => new(Analysis, State.Wanted, Wrappers.FrameLimitOf(State.Wanted) is { } l && _limits.Any(x => x.Kind == l.Kind && x.Value != l.Option.Default),
+        Compatibility.Now, part => Single(part).All(p => ObstacleTo(p) is null));
+
+    private static IEnumerable<Engines> Single(Engines engines) => Enum.GetValues<Engines>().Where(e => uint.IsPow2((uint)e) && engines.HasFlag(e));
+
+    /// <summary>Sets up a remedy and nothing else: what is only ticked would blur what has helped.</summary>
+    internal async Task<bool> TryAsync(Engines engines, bool limit)
     {
-        if (Job.IsRunning) return;
-        List<string> delete = engines == Engines.None && (State.Wanted != Engines.None || fixes.On.Count == 0) ? OwnFiles() : [];
-        if (delete.Count > 0 && !_main.Ask(new(Title,
+        Recommended.Drop();
+        ForgetLimit();
+        Choice = engines;
+        IReadOnlyList<RecommendedSetting> wanted = limit && Limiter is { } l ? [new(l.Kind, l.Option, FirstLimit)] : [];
+        var ok = await MayApplyAsync() && await RunAsync(engines, FixPlan.None, wanted: wanted, delete: []);
+        if (!ok) ResetChoice();
+        return ok;
+    }
+
+    internal Task<bool> TakeBackAsync(Trial trial)
+    {
+        List<string> made = [.. OwnFiles().Where(f => trial.NewFiles.Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase))];
+        IReadOnlyList<RecommendedSetting> wanted = trial.Remedy == Remedy.FrameLimit && Wrappers.FrameLimitOf(trial.After) is { } l && !made.Contains(OptionFile.PathOf(l.Kind, Exe), StringComparer.OrdinalIgnoreCase)
+            ? [new(l.Kind, l.Option, l.Option.Default)] : [];
+        return RunAsync(trial.Before, FixPlan.None, undo: true, wanted, made);
+    }
+
+    /// <param name="delete">Settings files to delete. Without it, the user is asked about them.</param>
+    /// <returns>Whether it was carried out.</returns>
+    private async Task<bool> RunAsync(Engines engines, FixPlan fixes, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null, List<string>? delete = null)
+    {
+        if (Job.IsRunning) return false;
+        var asks = delete is null;
+        delete ??= engines == Engines.None && (State.Wanted != Engines.None || fixes.On.Count == 0) ? OwnFiles() : [];
+        if (asks && delete.Count > 0 && !_main.Ask(new(Title,
                 Texts.F("Also delete the settings that WiReWrap has made for this game?\n\n{0}\n\nIf you keep them, they apply again as soon as you set up the game anew.", string.Join("\n", delete.Select(f => "• " + Path.GetFileName(f)))),
                 Texts.T("Delete"), Texts.T("Keep")))) delete = [];
         var hadReDm = !engines.HasFlag(Engines.Real) && UsesReDm;
@@ -407,6 +451,7 @@ public sealed partial class GameViewModel
         _main.Games.Update();
         if (ok && hadReDm) await OfferReDmOffAsync();
         if (ok) _main.Tell(DoneText(engines));
+        return ok;
     }
 
     private string DoneText(Engines engines)

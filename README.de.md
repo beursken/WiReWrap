@@ -64,6 +64,9 @@ Bei einigen Spielen schaltet WiReWrap EAX selbst ein, wenn der Eintrag in ihrer 
 nach dem ersten Start): bei vielen Spielen mit Unreal Engine 1 und 2, Doom 3, Quake 4, Prey, Jedi Outcast und Jedi
 Academy, Knights of the Old Republic 1 und 2, Schlacht um Mittelerde, S.T.A.L.K.E.R., Spider-Man 2 und Path of Neo.
 
+Wenn dich etwas an einem Spiel stört, wähle es unter „Stört dich etwas am Spiel?“ aus. WiReWrap schlägt dann eine Abhilfe nach der anderen vor, richtet sie zum Ausprobieren ein
+und nimmt sie zurück, wenn sie nicht geholfen hat. Die Vorschläge ergeben sich aus den Dateien des Spiels, sie sind nicht für jedes Spiel getestet.
+
 Die Seite eines Spiels hat drei Bereiche: „Einrichten“, „Einstellungen“ und „Protokolle“. „Einstellungen“ ändert beim jeweiligen Spiel einzelne Werte in seinen Einstellungsdateien und seinem Teil
 der Registrierung: empfohlene aus der Liste und eigene Einträge mit Beschreibung. Du siehst den alten und den neuen Wert und
 kreuzt an, was du möchtest. „Original wiederherstellen“ setzt den früheren Wert zurück, außer das Spiel oder du habt ihn
