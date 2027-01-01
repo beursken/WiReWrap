@@ -8,8 +8,7 @@ public partial class App : Application
 {
     public App()
     {
-        var isElevated = Environment.GetCommandLineArgs().Contains(Elevation.Switch);
-        if (!isElevated) ErrorLog.Place = AppPaths.Default();
+        ErrorLog.Place = AppPaths.Default();
         // (before anything else, so that there is no end without a word)
         AppDomain.CurrentDomain.UnhandledException += (_, x) =>
         {
@@ -18,7 +17,7 @@ public partial class App : Application
             MessageBox.Show(Trouble.TextOf(fatal, LogFile), Texts.T("Unexpected error"), MessageBoxButton.OK, MessageBoxImage.Error);
         };
         TaskScheduler.UnobservedTaskException += (_, x) => ErrorLog.Note(x.Exception, "Unexpected, in the background");
-        if (!isElevated) DispatcherUnhandledException += OnUnexpected;
+        DispatcherUnhandledException += OnUnexpected;
         Motion.Settle();
     }
 
@@ -41,24 +40,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if (e.Args is [Elevation.Switch, var file, var hash])
-        {
-            // the second, elevated start: one job, no window
-            var code = 0;
-            ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            // (the language of Windows, until the job names the chosen one)
-            Texts.Current.Use(null);
-            try { Elevation.RunJobFile(file, hash); }
-            catch (Exception x)
-            {
-                code = Trouble.ExitCodeOf(x);
-                QuestionWindow.Tell(Texts.T("Change with administrator rights"), Trouble.TextOf(x));
-            }
-            Shutdown(code);
-            return;
-        }
         var paths = AppPaths.Default();
-        _instance = SingleInstance.TryTake(paths, () => Dispatcher.BeginInvoke(ShowWindow));
+        var game = e.Args is [OwnShortcuts.Play, var exe] ? exe : null;
+        _instance = SingleInstance.TryTake(paths, g => Dispatcher.BeginInvoke(() => ShowWindow(g)), game);
         if (_instance is null)
         {
             Shutdown();
@@ -67,8 +51,10 @@ public partial class App : Application
         var main = new MainViewModel(paths);
         MainWindow = new MainWindow { DataContext = main };
         MainWindow.Show();
-        main.TellOfBeta(AppInfo.Build);
+        if (game is null) main.TellOfBeta(AppInfo.Build);
         main.StartAsync().Go();
+        if (game is not null) main.Games.PlayAsync(game).Go();
+        Task.Run(main.Shortcuts.RepairStartMenu).Go();
         if (AppInfo.Build.CanUpdate) SelfUpdate.CleanUpAsync(AppInfo.Build.Exe).Go();
     }
 
@@ -88,11 +74,13 @@ public partial class App : Application
     }
 
     /// <summary>The program was started a second time.</summary>
-    private void ShowWindow()
+    /// <param name="game">What for, if it was by the shortcut of a game.</param>
+    private void ShowWindow(string? game)
     {
         if (MainWindow is not { } w) return;
         // (a window that filled the screen does so again)
         if (w.WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(w);
         w.Activate();
+        if (game is not null && w.DataContext is MainViewModel main) main.Games.PlayAsync(game).Go();
     }
 }

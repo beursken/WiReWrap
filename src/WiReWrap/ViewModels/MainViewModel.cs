@@ -15,6 +15,7 @@ public sealed class MainViewModel : ObservableObject
     public ComponentStore Store { get; }
     public SystemIntegration Registered { get; }
     public CompatibilityStore CompatibilityStore { get; }
+    public OwnShortcuts Shortcuts { get; }
 
     public ComputerViewModel Computer { get; }
     public GamesViewModel Games { get; }
@@ -40,6 +41,7 @@ public sealed class MainViewModel : ObservableObject
         Store = store ?? new ComponentStore(paths);
         Registered = registered ?? new SystemIntegration(paths);
         CompatibilityStore = compatibility ?? new CompatibilityStore();
+        Shortcuts = new OwnShortcuts(paths, AppInfo.Build.Exe);
         Computer = new ComputerViewModel(this);
         Games = new GamesViewModel(this);
         Real = new OptionsViewModel(this, ComponentKind.Real);
@@ -55,6 +57,7 @@ public sealed class MainViewModel : ObservableObject
         Updates = new UpdatesViewModel(this);
         Profiles = new ProfilesViewModel(this);
         About = new AboutViewModel(this);
+        AddToStartMenu = new Command(() => About.IsInStartMenu = true);
         CloseMessage = new Command(() => (Message, IsError) = (null, false));
         if (Settings.SetAside is { } file)
             Tell(Texts.F("The settings of WiReWrap were damaged, so it starts with the default ones. What is set up in your games stays. Games and folders that you added yourself have to be added again. The damaged file is kept as {0}.", file), true);
@@ -62,10 +65,30 @@ public sealed class MainViewModel : ObservableObject
             Tell(Texts.F("{0} cannot be read at the moment, so WiReWrap starts with the default settings and does not save any until it is started again.", paths.StateFile), true);
     }
 
+    /// <summary>Once, and not together with the warning of a beta version.</summary>
+    private void OfferStartMenu()
+    {
+        if (HasMessage || Settings.StartMenuOffered) return;
+        Settings.StartMenuOffered = true;
+        SaveSettings();
+        if (About.IsInStartMenu) return;
+        Tell(Texts.T("WiReWrap is not in the Start menu yet. You can change this later on the page “About”."));
+        OffersStartMenu = true;
+    }
+
+    private bool _offersStartMenu;
+    /// <summary>Whether the message on top has a button for it.</summary>
+    public bool OffersStartMenu { get => _offersStartMenu; private set => Set(ref _offersStartMenu, value); }
+    public ICommand AddToStartMenu { get; }
+
     /// <summary>Warns of a beta version, once for each.</summary>
     public void TellOfBeta(AppBuild build)
     {
-        if (!build.IsBeta || Settings.BetaSeen == build.Version) return;
+        if (!build.IsBeta || Settings.BetaSeen == build.Version)
+        {
+            OfferStartMenu();
+            return;
+        }
         Tell(AppInfo.BetaText);
         Settings.BetaSeen = build.Version;
         SaveSettings();
@@ -143,7 +166,7 @@ public sealed class MainViewModel : ObservableObject
     // ---------------------------------------------------------------- what came of it
 
     private string? _message;
-    public string? Message { get => _message; private set { Set(ref _message, value); Raise(nameof(HasMessage)); } }
+    public string? Message { get => _message; private set { Set(ref _message, value); Raise(nameof(HasMessage)); OffersStartMenu = false; } }
     public bool HasMessage => Message is not null;
     private bool _isError;
     public bool IsError { get => _isError; private set => Set(ref _isError, value); }

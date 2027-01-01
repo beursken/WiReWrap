@@ -43,7 +43,7 @@ public static class ErrorLog
     }
 
     /// <summary>Clears something away. If that fails, it stays for the next time.</summary>
-    internal static void TryDelete(string path)
+    public static void TryDelete(string path)
     {
         try
         {

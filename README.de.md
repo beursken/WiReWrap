@@ -49,7 +49,9 @@ Prüfsummen des Projekts und fragt nach, bevor es etwas Ungeprüftes übernimmt.
 ## Starten
 
 Windows 10 oder 11, 64 Bit. Die Dateien liegen bei den [Releases](https://github.com/beursken/WiReWrap/releases). Der kleine Download braucht die [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0),
-die Variante `standalone` läuft für sich. Die Sprache (Deutsch, Englisch, Französisch, Spanisch) lässt sich links unten umschalten.
+die Variante `standalone` läuft für sich. Entpacke sie in einen eigenen Ordner, nicht direkt in den für Downloads.
+Auf der Seite „Info“ kannst du WiReWrap ins Startmenü aufnehmen; „Auf den Desktop legen“ auf der Seite eines Spiels legt eine Verknüpfung an, die das Spiel über WiReWrap startet.
+Die Sprache (Deutsch, Englisch, Französisch, Spanisch) lässt sich links unten umschalten.
 
 1. „Spiele“ zeigt, was gefunden wurde: Steam, GOG, Epic, Ubisoft Connect, EA app, Xbox, itch.io, die Registrierung und übliche Spieleordner. Was ein Store sonst noch installiert hat, steht darunter. Die Auswahl über der Liste beschränkt sie auf Spiele mit EAX, auf solche, zu denen Audio-, Grafik- oder andere Wrapper passen, oder auf eingerichtete. Angeboten wird, was zum Spiel und zum Rechner passt; beim Rest steht, woran es scheitert. „Dieser PC“ zeigt, was am Rechner erkannt wurde.
 2. Spiel auswählen, „Einrichten“.
@@ -97,7 +99,7 @@ WiReWrap für das Spiel angelegt hat. Eigene DLLs des Spiels bleiben als
 Hat ein Update oder eine Reparatur des Spiels die Dateien ersetzt, oder ein Virenscanner sie entfernt, dann steht das
 oben beim Spiel. „Erneut einrichten“ setzt sie wieder ein und sichert dabei die neuen Dateien des Spiels.
 
-„Alle wiederherstellen“ macht das für alle eingerichteten Spiele auf einmal, zum Beispiel bevor du WiReWrap löschst. Auch die Umleitung von DirectSound über COM und reDM werden dann ausgeschaltet.
+„Alle wiederherstellen“ macht das für alle eingerichteten Spiele auf einmal, zum Beispiel bevor du WiReWrap löschst (nimm es dann zuerst aus dem Startmenü). Auch die Umleitung von DirectSound über COM und reDM werden dann ausgeschaltet.
 Programmdateien, Verknüpfungen und Ordner lassen sich auch ins Fenster ziehen. Strg+F führt ins Suchfeld, F5 sucht erneut nach Spielen
 oder unter „Updates“ nach neuen Versionen.
 

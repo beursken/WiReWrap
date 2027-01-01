@@ -347,6 +347,48 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task ShortcutsOfItsOwn() => ui.RunAsync(async (main, window, t) =>
+    {
+        // the offer comes once, and never over the warning of a beta version
+        var beta = new AppBuild("a/b", false, "1.0.0-beta.9", "");
+        main.TellOfBeta(beta);
+        Assert.False(main.OffersStartMenu);
+        main.CloseMessage.Execute(null);
+        main.TellOfBeta(beta);
+        Assert.True(main.OffersStartMenu);
+        main.AddToStartMenu.Execute(null);
+        Assert.True(main.About.IsInStartMenu);
+        Assert.False(main.OffersStartMenu);
+        main.PageIndex = (int)Page.About;
+        await Ui.ShownAsync();
+        Ui.All<ToggleSwitch>(window).Single().IsChecked = false;
+        Assert.False(main.About.IsInStartMenu);
+        main.CloseMessage.Execute(null);
+        main.TellOfBeta(beta);
+        Assert.False(main.HasMessage);
+
+        // a game that the list hides is shown before it is started
+        var exe = t.Pe(@"One\one.exe");
+        var game = new GameViewModel(main, new FoundGame("One", t["One"], exe, [exe], "Steam", null), null);
+        main.Games.Games.Add(game);
+        main.Games.Filter = "other";
+        game.MakeShortcut.Execute(null);
+        while (game.Job.IsRunning) await Task.Delay(10);
+        Assert.Contains("One (WiReWrap)", main.Message);
+        game.Exe = t.Pe(@"One\gone.exe");
+        File.Delete(game.Exe);
+        await main.Games.PlayAsync(exe);
+        Assert.Same(game, main.Games.Selected);
+        Assert.Equal(Page.Games, main.ShownPage);
+        // (there is nothing to start here; the trouble is told a moment after the job has ended)
+        while (!main.IsError) await Task.Delay(10);
+        main.CloseMessage.Execute(null);
+        await main.Games.PlayAsync(t["nowhere.exe"]);
+        Assert.Contains("nowhere.exe", main.Message);
+        main.CloseMessage.Execute(null);
+    });
+
+    [Fact]
     public Task AGameStaysInTheListWithAnotherProgram() => ui.RunAsync(async (main, window, t) =>
     {
         var games = main.Games;

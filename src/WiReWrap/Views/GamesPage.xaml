@@ -364,6 +364,7 @@
                                     <Button Style="{StaticResource LinkButton}" Command="{Binding OpenWiki}" Content="{l:T 'Look up on PCGamingWiki'}" />
                                     <WrapPanel Margin="0,8,0,0">
                                         <Button Margin="0,0,8,8" Command="{Binding OpenFolder}" Content="{l:T 'Open folder'}" />
+                                        <Button Margin="0,0,8,8" Command="{Binding MakeShortcut}" Content="{l:T 'Put on the desktop'}" ToolTip="{l:T 'Creates a shortcut that starts the game through WiReWrap'}" />
                                         <Button Margin="0,0,8,8" Command="{Binding Recommended.Save}" Content="{l:T 'Save this configuration'}" Visibility="{Binding CanShare, Converter={StaticResource Visible}}" />
                                         <Button Margin="0,0,8,8" Command="{Binding Recommended.Load}" Content="{l:T 'Load a configuration'}" />
                                         <Button Margin="0,0,8,8" Command="{Binding Forget}" Content="{l:T 'Take off the list'}" Visibility="{Binding IsManual, Converter={StaticResource Visible}}" />

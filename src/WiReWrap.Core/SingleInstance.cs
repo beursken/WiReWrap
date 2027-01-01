@@ -13,21 +13,24 @@ public sealed class SingleInstance : IDisposable
     private readonly EventWaitHandle? _place, _signal;
     private readonly RegisteredWaitHandle? _wait;
 
-    private SingleInstance(EventWaitHandle? place, EventWaitHandle? signal, Action onSecond)
+    private SingleInstance(EventWaitHandle? place, EventWaitHandle? signal, Action<string?> onSecond, string playFile)
     {
         (_place, _signal) = (place, signal);
-        if (signal is not null) _wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => onSecond(), null, Timeout.Infinite, false);
+        if (signal is not null) _wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => onSecond(TakeGame(playFile)), null, Timeout.Infinite, false);
     }
 
     /// <summary>Null if the program is running already; that one has been told.</summary>
-    public static SingleInstance? TryTake(AppPaths paths, Action onSecond)
+    /// <param name="onSecond">Gets the game that the second start was meant for, if any.</param>
+    /// <param name="game">The game that this start is meant for.</param>
+    public static SingleInstance? TryTake(AppPaths paths, Action<string?> onSecond, string? game = null)
     {
         try
         {
             var name = @"Local\WiReWrap-" + Installer.Hash(Encoding.UTF8.GetBytes(Path.GetFullPath(paths.DataDir).ToUpperInvariant()))[..16];
             var signal = new EventWaitHandle(false, EventResetMode.AutoReset, name + "-signal");
             var place = new EventWaitHandle(false, EventResetMode.ManualReset, name, out var isFirst);
-            if (isFirst) return new SingleInstance(place, signal, onSecond);
+            if (isFirst) return new SingleInstance(place, signal, onSecond, paths.PlayFile);
+            if (game is not null) Patience.Try(() => File.WriteAllText(paths.PlayFile, game));
             // (only the program that was just started may let another one come to the front)
             AllowSetForegroundWindow(-1);
             signal.Set();
@@ -36,7 +39,23 @@ public sealed class SingleInstance : IDisposable
             return null;
         }
         // (the other runs with administrator's rights and cannot be told: better twice than not at all)
-        catch (UnauthorizedAccessException) { return new SingleInstance(null, null, onSecond); }
+        catch (UnauthorizedAccessException) { return new SingleInstance(null, null, onSecond, paths.PlayFile); }
+    }
+
+    private static string? TakeGame(string file)
+    {
+        try
+        {
+            if (!File.Exists(file)) return null;
+            var game = File.ReadAllText(file);
+            File.Delete(file);
+            return game;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Note(e, "Reading which game to start");
+            return null;
+        }
     }
 
     public void Dispose()

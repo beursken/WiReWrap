@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [1.0.0-beta.3] - 2027-01-01
+
+- Can be put into the Start menu: on the page “About”, or with the button that WiReWrap offers once
+- Puts a game on the desktop: the shortcut starts it through WiReWrap, so that “Last run” shows what came of it
+- Security: the standalone build no longer unpacks libraries into the folder for temporary files, from where they were loaded unchecked, also with administrator rights. WiReWrap now compares them each time, and does without them where it has such rights.
+
 ## [1.0.0-beta.2] - 2026-12-31
 
 - A game stays in the list, and in its place there, when another program file is chosen for it

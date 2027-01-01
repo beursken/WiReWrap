@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <StartupObject>WiReWrap.Program</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Description>Sound, graphics and controllers of older games on today’s Windows</Description>
@@ -27,4 +28,25 @@
   <ItemGroup>
     <InternalsVisibleTo Include="WiReWrap.Tests" />
   </ItemGroup>
+
+  <!-- NativeParts unpacks WPF's own libraries itself, and only after comparing them -->
+  <PropertyGroup>
+    <CarriesNativeParts Condition="'$(SelfContained)' == 'true' and '$(PublishSingleFile)' == 'true'">true</CarriesNativeParts>
+  </PropertyGroup>
+  <Target Name="FindNativeParts" DependsOnTargets="ResolveRuntimePackAssets" Condition="'$(CarriesNativeParts)' == 'true'">
+    <ItemGroup>
+      <NativePart Include="@(RuntimePackAsset)" Condition="'%(AssetType)' == 'native' and $([System.String]::Copy('%(FileName)').EndsWith('_cor3'))" />
+    </ItemGroup>
+    <Error Condition="'@(NativePart)' == ''" Text="WPF's own libraries were not found" />
+  </Target>
+  <Target Name="EmbedNativeParts" BeforeTargets="AssignTargetPaths" DependsOnTargets="FindNativeParts" Condition="'$(CarriesNativeParts)' == 'true'">
+    <ItemGroup>
+      <EmbeddedResource Include="@(NativePart)" LogicalName="Native.%(FileName)%(Extension)" WithCulture="false" />
+    </ItemGroup>
+  </Target>
+  <Target Name="LeaveOutNativeParts" AfterTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="FindNativeParts" Condition="'$(CarriesNativeParts)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(NativePart)" />
+    </ItemGroup>
+  </Target>
 </Project>

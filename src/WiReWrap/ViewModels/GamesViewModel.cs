@@ -173,8 +173,10 @@ public sealed class GamesViewModel : ObservableObject
     /// <summary>Games that can be set up without asking anything: not those that would need winmm.dll.</summary>
     private IEnumerable<GameViewModel> Pending => Games.Where(g => !g.IsDecided && !g.IsUnlisted && g.Analysis.Supported && !g.Analysis.Recommended.HasFlag(Engines.RealWinmm));
 
+    private Task _scan = Task.CompletedTask;
+
     /// <summary>Games that are still there keep their place, so the list can be used while this runs.</summary>
-    public Task ScanAsync() => Job.RunAsync(Texts.T("Looking for games …"), async () =>
+    public Task ScanAsync() => _scan = Job.RunAsync(Texts.T("Looking for games …"), async () =>
     {
         var s = _main.Settings;
         string[] extra = [.. s.ExtraFolders], manual = [.. s.ManualGames];
@@ -334,10 +336,33 @@ public sealed class GamesViewModel : ObservableObject
             _main.SaveSettings();
         }
         else if (g.Job.IsIdle) g.Exe = g.Executables.First(x => x.Equals(exe, StringComparison.OrdinalIgnoreCase));
+        Select(g!);
+        Update();
+    }
+
+    /// <summary>Takes away what hides it in the list.</summary>
+    private void Select(GameViewModel g)
+    {
         if (!View.Contains(g)) Filter = "";
         if (!View.Contains(g)) Show = Choices[0];
         Selected = g;
-        Update();
+    }
+
+    /// <summary>Starts a game for which there is a shortcut, as soon as it is found.</summary>
+    public async Task PlayAsync(string exe)
+    {
+        GameViewModel? Find() => Games.FirstOrDefault(g => g.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)) ?? Games.FirstOrDefault(g => g.Executables.Contains(exe, StringComparer.OrdinalIgnoreCase));
+        if (Find() is null) await _scan;
+        if (Find() is not { } game)
+        {
+            _main.Tell(Texts.F("{0} is not among the games found. Add the game again and make a new shortcut.", exe), true);
+            return;
+        }
+        _main.PageIndex = (int)Page.Games;
+        Select(game);
+        // (it may still be looked at, or be set up)
+        while (!game.Job.IsIdle) await Task.Delay(50);
+        game.Start.Execute(null);
     }
 
     private void AddSearchFolder()

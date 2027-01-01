@@ -305,11 +305,75 @@ public class PlaceTests
         for (var i = 0; i < 300; i++)
         {
             using var called = new ManualResetEventSlim();
-            using var first = SingleInstance.TryTake(paths, called.Set);
+            using var first = SingleInstance.TryTake(paths, _ => called.Set());
             Assert.NotNull(first);
-            Assert.Null(SingleInstance.TryTake(paths, () => { }));
+            Assert.Null(SingleInstance.TryTake(paths, _ => { }));
             Assert.True(called.Wait(5000));
         }
+    }
+
+    [Fact]
+    public void ASecondStartHandsOverItsGame()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t.Path, t.Path);
+        using var games = new System.Collections.Concurrent.BlockingCollection<string?>();
+        using var first = SingleInstance.TryTake(paths, games.Add);
+        foreach (var game in new[] { @"C:\Игра\a b.exe", null })
+        {
+            Assert.Null(SingleInstance.TryTake(paths, _ => { }, game));
+            Assert.True(games.TryTake(out var got, 5000));
+            Assert.Equal(game, got);
+        }
+        Assert.False(File.Exists(paths.PlayFile));
+    }
+
+    [Fact]
+    public void AGameOnTheDesktopLeadsBackToItself()
+    {
+        using var t = new TempDir();
+        string exe = t.Pe("WiReWrap.exe"), game = t.Pe(@"Игра\a b.exe");
+        var own = new OwnShortcuts(new AppPaths(t["data"], t["roaming"]), exe);
+        Assert.Equal("A  B (WiReWrap)", own.AddToDesktop("A: B", game));
+        var link = Assert.Single(Directory.GetFiles(t["data"], "*.lnk", SearchOption.AllDirectories));
+        Assert.Equal((game, false), Shortcut.TargetOf(link));
+    }
+
+    [Fact]
+    public void TheStartMenuFollowsTheProgram()
+    {
+        using var t = new TempDir();
+        var paths = new AppPaths(t["data"], t["roaming"]);
+        string before = t.Pe(@"a\WiReWrap.exe"), now = t.Pe(@"b\WiReWrap.exe");
+        new OwnShortcuts(paths, before).AddToStartMenu();
+        var own = new OwnShortcuts(paths, now);
+        string? Target() => Shortcut.TargetOf(Directory.GetFiles(t["data"], "*.lnk", SearchOption.AllDirectories).Single()).Target;
+
+        own.RepairStartMenu();
+        Assert.Equal(before, Target(), ignoreCase: true);
+        File.Delete(before);
+        own.RepairStartMenu();
+        Assert.Equal(now, Target(), ignoreCase: true);
+
+        own.RemoveFromStartMenu();
+        Assert.False(own.IsInStartMenu);
+        own.RepairStartMenu();
+        Assert.False(own.IsInStartMenu);
+    }
+
+    [Fact]
+    public void AnExchangedLibraryIsNotLoaded()
+    {
+        using var t = new TempDir();
+        var right = File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "version.dll"));
+        var file = t[@"native\wirewrap-test.dll"];
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        // (of the same length, as a changed one may be)
+        File.WriteAllBytes(file, [.. right[..^1], (byte)(right[^1] ^ 1)]);
+        var library = NativeParts.Load(file, right);
+        try { Assert.Equal(right, File.ReadAllBytes(file)); }
+        finally { NativeLibrary.Free(library); }
+        Assert.Single(Directory.GetFiles(t["native"]));
     }
 
     [Fact]

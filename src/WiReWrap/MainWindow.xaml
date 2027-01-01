@@ -127,6 +127,10 @@
                         <Setter Property="Tag" Value="&#xE73E;" />
                         <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                         <Style.Triggers>
+                            <DataTrigger Binding="{Binding OffersStartMenu}" Value="True">
+                                <Setter Property="Tag" Value="&#xE946;" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsError}" Value="True">
                                 <Setter Property="Tag" Value="&#xE783;" />
                                 <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
@@ -136,6 +140,7 @@
                 </ContentControl.Style>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CloseMessage}" Content="&#xE711;" ToolTip="{l:T 'Close'}" AutomationProperties.Name="{l:T 'Close'}" Background="Transparent" BorderBrush="Transparent" Margin="12,-7,0,-7" />
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding AddToStartMenu}" Content="{l:T 'Add to Start menu'}" Margin="12,-7,0,-7" Visibility="{Binding OffersStartMenu, Converter={StaticResource Visible}}" />
                     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" l:Speech.SayOn="{Binding Message}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">

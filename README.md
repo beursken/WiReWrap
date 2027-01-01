@@ -73,9 +73,12 @@ Windows 10 or 11, 64-bit. Download a file from the [releases](https://github.com
 - `WiReWrap-…-win-x64.zip` is small and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
 - `WiReWrap-…-win-x64-standalone.zip` runs on its own
 
+Unpack it into a folder of its own, not into the one for downloads. On the page “About” you can put WiReWrap into the Start
+menu; “Put on the desktop”, on the page of a game, makes a shortcut that starts the game through WiReWrap.
+
 Pick a game, choose “Set up”, then turn on EAX or “3D hardware” in the audio options of the game.
 “Restore original” takes out everything WiReWrap has set up, brings back the original files of the game and, if you like, deletes the settings files WiReWrap has made for the game.
-“Restore all” does that for every game, for example before you delete WiReWrap, and turns off the redirection of DirectSound over COM and reDM as well.
+“Restore all” does that for every game, for example before you delete WiReWrap (take it out of the Start menu first), and turns off the redirection of DirectSound over COM and reDM as well.
 
 For some games WiReWrap turns EAX on itself, if their settings file already has the entry (it is usually written at
 the first start): many Unreal Engine 1 and 2 games, Doom 3, Quake 4, Prey, Jedi Outcast and Jedi Academy, Knights of the

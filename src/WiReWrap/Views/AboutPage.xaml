@@ -19,6 +19,10 @@
             <l:Columns MinColumn="{l:Fit 370}" MaxColumn="{l:Fit 680}">
                 <!-- (below each other, the two are as far apart as the sections in them) -->
                 <StackPanel Margin="0,0,0,-16">
+                    <TextBlock Style="{StaticResource H}" Text="{l:T 'In Windows'}" />
+                    <l:ToggleSwitch IsChecked="{Binding IsInStartMenu}" Content="{l:T 'Show WiReWrap in the Start menu'}" />
+                    <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{l:T 'Turn this off before you delete WiReWrap. A single game can be put on the desktop on its own page.'}" />
+
                     <TextBlock Style="{StaticResource H}" Text="{l:T 'What it does'}" />
                     <TextBlock Style="{StaticResource Prose}" Text="{l:T 'WiReWrap helps older PC games run on today’s Windows. It finds your games, offers what suits the game and this PC, and sets up only what you tick. “Restore original” puts the game back.'}" />
                     <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Sound'}" />

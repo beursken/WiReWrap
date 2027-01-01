@@ -67,6 +67,7 @@ public sealed partial class GameViewModel : ObservableObject
         Start = new Command(() => StartGameAsync().Go(), () => Job.IsIdle);
         OpenSavesBackup = new Command(() => main.Open(SavesBackup));
         OpenFolder = new Command(() => main.Open(Path.GetDirectoryName(Exe)!));
+        MakeShortcut = new Command(() => MakeShortcutAsync().Go(), () => Job.IsIdle);
         OpenWiki = new Command(() => main.Open("https://www.pcgamingwiki.com/w/index.php?search=" + Uri.EscapeDataString(Title)));
         _editWrapper = OptionFile.Kinds.ToDictionary(k => k, k => (ICommand)new Command(() => main.ShowOptions(k, this)));
         Forget = new Command(() => main.Games.ForgetAsync(this).Go(), () => Job.IsIdle);
@@ -331,6 +332,7 @@ public sealed partial class GameViewModel : ObservableObject
     public ICommand Repair { get; }
     public ICommand MakeReport { get; }
     public ICommand OpenFolder { get; }
+    public ICommand MakeShortcut { get; }
     public ICommand OpenSavesBackup { get; }
     /// <summary>What others have made for this game, without the extension that is already there.</summary>
     private IEnumerable<GameLink> Others => (GameExtras.For(_game.Info)?.Links ?? []).Where(l => l.Kind != LinkKind.Extension || !Gothic.HasUnion(Folder));
@@ -663,6 +665,13 @@ public sealed partial class GameViewModel : ObservableObject
         _main.Games.Update();
         _main.Tell(why == WhyNoLog.Store ? Texts.F("Only {1} can start {0}. So that reAL still writes a log, “Log” is now turned on in its settings for this game.", Title, GameScanner.StoreStart(exe)?.Store)
             : Texts.F("Windows starts {0} with administrator rights. So that reAL still writes a log, “Log” is now turned on in its settings for this game.", Title));
+    }
+
+    private async Task MakeShortcutAsync()
+    {
+        var name = "";
+        if (await Job.RunAsync(Texts.T("Creating the shortcut …"), () => Task.Run(() => name = _main.Shortcuts.AddToDesktop(Title, Exe))))
+            _main.Tell(Texts.F("“{0}” is on the desktop. It starts the game through WiReWrap, so that “Last run” shows what came of it.", name));
     }
 
     private async Task StartGameAsync()

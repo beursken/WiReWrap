@@ -37,8 +37,10 @@ jobs:
           dotnet publish @common --self-contained false -o out/small
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           # (not compressed inside: the zip is as small, and the program starts a third faster)
-          dotnet publish @common --self-contained true -p:IncludeNativeLibrariesForSelfExtract=true -o out/standalone
+          dotnet publish @common --self-contained true -o out/standalone
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # (a library beside the program would be missing after an update, which exchanges only the program)
+          if (Get-ChildItem out -Recurse -Filter *.dll) { throw 'A library is not inside the program' }
           New-Item -ItemType Directory release | Out-Null
           $name = "WiReWrap-$($env:TAG.TrimStart('v'))-win-x64"
           foreach ($kind in @{ small = $name; standalone = "$name-standalone" }.GetEnumerator()) {

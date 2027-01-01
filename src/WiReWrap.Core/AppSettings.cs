@@ -21,6 +21,8 @@ public sealed class AppSettings
     public GameFilter Show { get; set; }
     /// <summary>The beta version whose warning the user has seen.</summary>
     public string? BetaSeen { get; set; }
+    /// <summary>Whether the user has been offered an entry in the Start menu.</summary>
+    public bool StartMenuOffered { get; set; }
     public bool CheckUpdatesOnStart { get; set; } = true;
     public List<string> ExtraFolders { get; set; } = [];
     public List<string> ManualGames { get; set; } = [];
