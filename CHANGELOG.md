@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [1.0.0-beta.4] - 2027-01-01
+
 - “Does something bother you about the game?” under “Set up”: choose what is wrong, and WiReWrap suggests one remedy after the other. What does not help is taken back.
 - “Last run” also tells whether DXVK, DDrawCompat, Special K and other wrappers with a log were loaded, and when DXVK lacks a graphics card with Vulkan
 - Reads from the event log of Windows in which file a game crashed. If that file belongs to a wrapper, WiReWrap names it and offers to untick it. Nothing is sent.

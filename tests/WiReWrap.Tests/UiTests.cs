@@ -798,7 +798,9 @@ public class UiTests(Ui ui)
         window.Width = 800;
         await Ui.ShownAsync();
         Assert.Equal(1, Sides());
-        window.Width = 2600;
+        // (Windows makes no window much wider than the screen, so what is in it is made smaller instead)
+        window.Width = 900;
+        ((FrameworkElement)window.Content).LayoutTransform = new System.Windows.Media.ScaleTransform(0.35, 0.35);
         await Ui.ShownAsync();
         Assert.Equal(3, Sides());
     });
