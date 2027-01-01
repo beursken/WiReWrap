@@ -36,7 +36,8 @@ public sealed class RecommendationViewModel : ObservableObject
     public bool CanTell => AppInfo.Build.Repository.Length > 0 && _game.IsInstalled;
 
     private Recommendation? Shown => Loaded ?? OwnAdvice;
-    private Recommendation? OwnAdvice => Recommendation.For(_game.Title, _info, _game.Analysis, _game.State);
+    private Recommendation? ListAdvice => Recommendation.For(_game.Title, _info, _game.Analysis, _game.State);
+    private Recommendation? OwnAdvice => ListAdvice is not { InSurround: { } surround } r ? ListAdvice : _main.Computer.Info?.Sound is { Channels: > 2, IsHeadphones: false } ? surround : r;
     private Engines Engines => Shown?.EnginesFor(_game.Analysis, _game.State.Engines) ?? Engines.None;
 
     /// <summary>What the program's own list says, whatever file is loaded.</summary>
@@ -53,6 +54,7 @@ public sealed class RecommendationViewModel : ObservableObject
     public bool HasWhy => Why.Length > 0;
     public bool HasSource => Shown?.Source.Length > 0;
     public string Origin => Shown is not { } r ? "" : Loaded is not null ? (r.Tested.Length > 0 ? Texts.F("Saved with: {0}", r.Tested) : "")
+        : ListAdvice?.InSurround == r ? Texts.T("Adjusted by WiReWrap to your speakers, not tested")
         : r.IsSupposed ? Texts.T("Supposed from the files of the game, not tested")
         : r.Tested.Length > 0 ? Texts.F("Tested: {0}", r.Tested) : Texts.F("According to {0}, not tested by WiReWrap", new Uri(r.Source).Host.Replace("www.", ""));
     public bool HasOrigin => Origin.Length > 0;
@@ -60,8 +62,15 @@ public sealed class RecommendationViewModel : ObservableObject
     private bool _isFollowed;
     public bool CanTake => !IsPlanned && (Engines != Engines.None && !_isFollowed || _game.Fixes.CanTake(Fixes));
     private bool IsAllThere => (Engines != Engines.None || Fixes.Count > 0) && (Engines == Engines.None || _isFollowed) && (Fixes.Count == 0 || _game.Fixes.AreInPlace(Fixes));
-    public string State => IsPlanned ? Texts.T("Ticked. Nothing is changed until you set up the game.") : IsAllThere ? Texts.T("The game is set up this way.") : "";
+    public string State => IsPlanned ? Texts.T("Ticked. Nothing is changed until you set up the game.") : "";
     public bool HasState => State.Length > 0;
+
+    /// <summary>Nothing is left to do for it, so that one line is enough.</summary>
+    public bool IsDone => IsVisible && IsAllThere && !IsPlanned;
+    public bool IsInFull => IsVisible && !IsDone;
+    public string DoneText => Loaded is not null ? Texts.F("The loaded configuration “{0}” is set up", Loaded.Name)
+        : Engines == Engines.None ? Texts.T("The recommended settings are in place") : Texts.F("{0} is set up, as recommended", string.Join(" + ", NamesOf(Engines)));
+    public string Details => string.Join("\n", new[] { What, Why, Origin }.Where(l => l.Length > 0));
 
     private bool _isTaken;
     /// <summary>Taken over into the choice, still ticked there and not carried out yet.</summary>
@@ -83,7 +92,16 @@ public sealed class RecommendationViewModel : ObservableObject
     public void Drop() => _isTaken = false;
 
     /// <summary>After something was ticked or unticked.</summary>
-    internal void RefreshPlan() => RaiseAll(nameof(CanTake), nameof(IsOpen), nameof(State), nameof(HasState));
+    internal void RefreshPlan() => RaiseAll(nameof(CanTake), nameof(IsOpen), nameof(State), nameof(HasState), nameof(IsDone), nameof(IsInFull));
+
+    /// <summary>After other speakers were set up in Windows.</summary>
+    internal void RefreshComputer()
+    {
+        if (Loaded is not null || ListAdvice?.InSurround is null) return;
+        _isFollowed = false;
+        Refresh();
+        LookAsync().Go();
+    }
 
     public void Refresh()
     {

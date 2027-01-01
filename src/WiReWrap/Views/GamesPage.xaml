@@ -237,7 +237,14 @@
                                         <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding ProgramNote}" />
                                     </StackPanel>
 
-                                    <ContentControl DataContext="{Binding Recommended}" Margin="0,2,0,16" Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
+                                    <ContentControl Style="{StaticResource Success}" DataContext="{Binding Recommended}" Margin="0,2,0,16" Visibility="{Binding IsDone, Converter={StaticResource Visible}}" ToolTip="{Binding Details}">
+                                        <WrapPanel>
+                                            <TextBlock Text="{Binding DoneText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" AutomationProperties.HelpText="{Binding Details}" />
+                                            <Button Style="{StaticResource LinkButton}" Command="{Binding OpenSource}" Content="{l:T 'Show source'}" Margin="0,-6" VerticalAlignment="Center" AutomationProperties.HelpText="{Binding Details}" Visibility="{Binding HasSource, Converter={StaticResource Visible}}" />
+                                            <Button Style="{StaticResource LinkButton}" Command="{Binding Discard}" Content="{l:T 'Discard'}" Margin="0,-6" VerticalAlignment="Center" Visibility="{Binding IsLoaded, Converter={StaticResource Visible}}" />
+                                        </WrapPanel>
+                                    </ContentControl>
+                                    <ContentControl DataContext="{Binding Recommended}" Margin="0,2,0,16" Visibility="{Binding IsInFull, Converter={StaticResource Visible}}">
                                         <!-- (calls for attention only while there is something to do) -->
                                         <ContentControl.Style>
                                             <Style TargetType="ContentControl" BasedOn="{StaticResource Hint}">

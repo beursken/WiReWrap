@@ -370,6 +370,7 @@ public class UiTests(Ui ui)
         Assert.Equal("60", OptionFile.ForGame(ComponentKind.DgVoodoo, exe).Get(DgVoodooOptions.FrameLimit));
         Assert.True(problems is { IsTrying: true, CanChoose: false, CanTry: false });
         // (the next start of WiReWrap still knows)
+        await main.WriteAsync(() => { });
         Assert.Equal(Remedy.FrameLimit, AppSettings.Load(main.Paths).Searches[exe].Trial!.Remedy);
 
         await DoAsync(game, problems.HelpedNot);
@@ -1349,6 +1350,47 @@ public class UiTests(Ui ui)
         // (another program may hold the settings for a moment)
         File.WriteAllText(t[@"Republic\dgVoodoo.conf"], "[GeneralExt]\r\nFPSLimit = 60\r\n");
         using (new FileStream(t[@"Republic\dgVoodoo.conf"], FileMode.Open, FileAccess.ReadWrite, FileShare.None)) await game.LookAsync();
+    });
+
+    [Fact]
+    public Task WithMoreThanTwoSpeakersEaxIsRecommendedInsteadOfA3d() => ui.RunAsync(async (main, window, t) =>
+    {
+        var exe = t.Pe(@"Unreal\Unreal.exe", text: "ddraw.dll dsound.dll");
+        var game = new GameViewModel(main, new FoundGame("Unreal Gold", t["Unreal"], exe, [exe], "GOG", null), null);
+        main.Games.Games.Add(game);
+        static Computer Pc(int channels, bool headphones = false) => new() { Sound = new("x", channels, 48000, headphones) };
+        main.Computer.Use(Pc(2));
+        Assert.True(game.Recommended.Advised.HasFlag(Engines.RealWinmm));
+        Assert.Contains("A3D sound", game.Recommended.Why);
+        main.Computer.Use(Pc(6));
+        Assert.Equal(Engines.Real | Engines.DgDirectDraw, game.Recommended.Advised);
+        Assert.Contains("EAX suits it better", game.Recommended.Why);
+        Assert.StartsWith("Adjusted", game.Recommended.Origin);
+        // (somebody who has followed the other advice is told)
+        game.Choice = Engines.Real | Engines.RealWinmm | Engines.DgDirectDraw;
+        game.Recommended.Take.Execute(null);
+        Assert.Equal((false, "false"), (game.UseWinmm, game.Recommended.SettingsFor(Engines.Real).Single().Value));
+        main.Computer.Use(Pc(8, headphones: true));
+        Assert.True(game.Recommended.Advised.HasFlag(Engines.RealWinmm));
+        await Ui.ShownAsync();
+    });
+
+    [Fact]
+    public Task ARecommendationThatIsCarriedOutTakesOneLine() => ui.RunAsync(async (main, window, t) =>
+    {
+        var exe = t.Pe(@"Live\game.exe", text: "d3d9.dll xlive.dll");
+        var game = new GameViewModel(main, new FoundGame("Live", t["Live"], exe, [exe], "Steam", null), null);
+        main.Games.Games.Add(game);
+        await game.LookAsync();
+        Assert.Equal((true, false), (game.Recommended.IsInFull, game.Recommended.IsDone));
+        Installer.Apply(new InstallRequest(exe, null, null, null) { Wrappers = [new WrapperFile("xlive.dll", SourceFile.Of(t.Pe("xlive.dll", text: "x")), Engines.XLiveLessNess, "1.6")] });
+        await game.RefreshAsync();
+        await game.LookAsync();
+        Assert.Equal((false, true, "XLiveLessNess is set up, as recommended"), (game.Recommended.IsInFull, game.Recommended.IsDone, game.Recommended.DoneText));
+        main.Games.Selected = game;
+        await Ui.ShownAsync();
+        Assert.Contains(Ui.All<TextBlock>(window), b => b.IsVisible && b.Text == game.Recommended.DoneText);
+        Assert.DoesNotContain(Ui.All<TextBlock>(window), b => b.IsVisible && b.Text == game.Recommended.Heading);
     });
 
     [Fact]

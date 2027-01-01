@@ -19,6 +19,8 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
     public bool IsSupposed { get; init; }
     /// <summary>Only of use if the game has trouble.</summary>
     public bool IsForTrouble { get; init; }
+    /// <summary>What goes for more than two speakers instead: EAX without A3D, whose strength is headphones and two speakers.</summary>
+    public Recommendation? InSurround { get; init; }
 
     private sealed record Entry
     {
@@ -32,6 +34,8 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         /// <summary>Values in the game's own settings files and registry keys.</summary>
         public GameFix[]? Fixes { get; init; }
         public string? Why { get; init; }
+        /// <summary>The reason to leave out A3D with more than two speakers.</summary>
+        public string? Surround { get; init; }
         public string? Source { get; init; }
         /// <summary>When and with which versions. Empty where nobody has tried it for this project.</summary>
         public string? Tested { get; init; }
@@ -114,7 +118,7 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         {
             var e = JsonSerializer.Deserialize<Entry>(data.AsSpan().StartsWith("\uFEFF"u8) ? data.AsSpan(3) : data, Json) ?? throw NotOne();
             // (a link in it would be a stranger's)
-            return From(e) with { Name = Short(e.Name), Why = Short(e.Why), Tested = Short(e.Tested), Source = "" };
+            return From(e) with { Name = Short(e.Name), Why = Short(e.Why), InSurround = null, Tested = Short(e.Tested), Source = "" };
         }
         catch (JsonException x) { throw NotOne(x); }
     }
@@ -147,7 +151,11 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         foreach (var fix in e.Fixes ?? [])
             // (a part that is left out is null here, whatever the type says)
             if (fix is not { Place: not null, Key: not null, Value: not null, CanPassOn: true }) throw Unknown($"{fix?.Place} {fix?.Key} = {fix?.Value}");
-        return new(e.Name, engines, settings, [.. (e.Fixes ?? []).Select(f => f with { Why = f.Why.Length == 0 ? "" : Short(f.Why) })], e.Why ?? "", e.Source ?? "", e.Tested ?? "");
+        var r = new Recommendation(e.Name, engines, settings, [.. (e.Fixes ?? []).Select(f => f with { Why = f.Why.Length == 0 ? "" : Short(f.Why) })], e.Why ?? "", e.Source ?? "", e.Tested ?? "");
+        return e.Surround is null ? r : r with
+        {
+            InSurround = r with { Engines = engines & ~Engines.RealWinmm, Settings = [.. settings.Select(s => s is { Kind: ComponentKind.Real, Option.Key: "a3d" } ? s with { Value = "false" } : s)], Why = e.Surround },
+        };
     }
 
     /// <summary>What is set up for a game and what its settings files say, to pass on. Settings for speakers and the like stay out: they belong to the listener's equipment.</summary>

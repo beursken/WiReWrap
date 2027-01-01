@@ -57,7 +57,11 @@ public sealed class ComputerViewModel : ObservableObject
         RefreshTexts();
         foreach (var p in _main.OptionPages) p.RefreshComputer();
         _main.Profiles.RefreshComputer();
-        foreach (var g in _main.Games.Games) g.RefreshOffers();
+        foreach (var g in _main.Games.Games)
+        {
+            g.RefreshOffers();
+            g.Recommended.RefreshComputer();
+        }
     }
 
     public void RefreshTexts() => Raise("");
