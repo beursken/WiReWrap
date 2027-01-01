@@ -111,6 +111,63 @@ public class OneGameRendererTests
     }
 
     [Fact]
+    public void OpenGlDrvTakesThePlaceOfTheOneThatTheGameBrings()
+    {
+        using var t = new TempDir();
+        var (exe, store) = (Game(t), Store(t));
+        t.Pe(@"g\System\OpenGLDrv.dll", text: "opengl32.dll of the game");
+        File.WriteAllText(t[@"g\System\OpenGLDrv.int"], "game");
+        var (dll, text) = (store.ExtraFiles(ExtraKind.OpenGlDrvDeusEx).First(), store.ExtraFiles(ExtraKind.OpenGlDrvDeusEx).Last());
+        Directory.CreateDirectory(Path.GetDirectoryName(dll)!);
+        File.Copy(t.Pe("new.dll", text: "opengl32.dll, newer"), dll);
+        File.WriteAllText(text, "newer");
+        var (before, own) = (All(t), File.ReadAllBytes(t[@"g\System\OpenGLDrv.dll"]));
+        Assert.Equal("", Installer.GetState(exe).ForeignWrappers);
+        Assert.Equal([ExtraKind.OpenGlDrvDeusEx], Wrappers.NeededExtras(Engines.UnrealOpenGlDrv, GameAnalyzer.Analyze(exe, null)));
+        Assert.Empty(Wrappers.Needed(Engines.UnrealOpenGlDrv, GameAnalyzer.Analyze(exe, null)));
+        Installer.Apply(Request(exe, store, Engines.UnrealOpenGlDrv));
+        Assert.Equal((Engines.UnrealOpenGlDrv, null), (Installer.GetState(exe).Engines, Installer.GetState(exe).UnrealVersion));
+        Assert.Equal((File.ReadAllText(text), true), (File.ReadAllText(t[@"g\System\OpenGLDrv.int"]), File.ReadAllBytes(dll).SequenceEqual(File.ReadAllBytes(t[@"g\System\OpenGLDrv.dll"]))));
+        Installer.Apply(new InstallRequest(exe, null, null, null));
+        Assert.Equal(before, All(t));
+        Assert.Equal(own, File.ReadAllBytes(t[@"g\System\OpenGLDrv.dll"]));
+        Assert.Equal("game", File.ReadAllText(t[@"g\System\OpenGLDrv.int"]));
+        // the user had put the same one there before
+        File.Copy(dll, t[@"g\System\OpenGLDrv.dll"], true);
+        File.Copy(text, t[@"g\System\OpenGLDrv.int"], true);
+        Installer.Apply(Request(exe, store, Engines.UnrealOpenGlDrv));
+        Installer.Apply(new InstallRequest(exe, null, null, null));
+        Assert.Equal(before, All(t));
+        Assert.Equal(File.ReadAllBytes(dll), File.ReadAllBytes(t[@"g\System\OpenGLDrv.dll"]));
+    }
+
+    [Fact]
+    public void OpenGlDrvIsEnteredInFourPlacesAndOnlyForGamesItWasMadeFor()
+    {
+        using var t = new TempDir();
+        var file = t["Game.ini"];
+        var all = Ini + "ViewportManager=WinDrv.WindowsClient\r\nRender=Render.Render\r\n";
+        File.WriteAllText(file, all);
+        static void Write(IReadOnlyList<FixEdit> edits) { foreach (var e in edits) e.Write(); }
+        var (edits, before) = UnrealEngine.Choosing(file, Engines.UnrealOpenGlDrv, null);
+        Write(edits);
+        var now = File.ReadAllText(file);
+        Assert.All(new[] { "GameRenderDevice=OpenGLDrv.OpenGLRenderDevice", "WindowedRenderDevice=OpenGLDrv.OpenGLRenderDevice", "ViewportManager=OpenGLDrv.OpenGLWindowsClient", "\nRender=OpenGLDrv.OpenGLRender\r" }, s => Assert.Contains(s, now));
+        // another renderer draws in the window of the game again
+        (edits, before) = UnrealEngine.Choosing(file, Engines.UnrealDirect3D9, before);
+        Write(edits);
+        Assert.Equal(all.Replace("GameRenderDevice=GlideDrv.GlideRenderDevice", "GameRenderDevice=D3D9Drv.D3D9RenderDevice").Replace("WindowedRenderDevice=SoftDrv.SoftwareRenderDevice", "WindowedRenderDevice=D3D9Drv.D3D9RenderDevice"), File.ReadAllText(file));
+        Write(UnrealEngine.Restoring(file, before));
+        Assert.Equal(all, File.ReadAllText(file));
+
+        var deus = GameAnalyzer.Analyze(Game(t), null);
+        static Computer Pc(string card) => new() { Cards = [new(card, "", 0, null, null)] };
+        Assert.Null(Suitability.Of(Engines.UnrealOpenGlDrv, deus, Pc("NVIDIA GeForce RTX 4090"), []));
+        Assert.True(Suitability.Of(Engines.UnrealOpenGlDrv, deus, Pc("Intel(R) UHD Graphics"), [])!.IsCertain);
+        Assert.True(Suitability.Of(Engines.UnrealOpenGlDrv, deus with { UnrealPackage = "HarryPotter" }, null, [])!.IsCertain);
+    }
+
+    [Fact]
     public void WhatAnUpdateOfTheGameOrTheUserHasPutThereIsNotLost()
     {
         using var t = new TempDir();

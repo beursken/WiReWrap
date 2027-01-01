@@ -378,8 +378,8 @@ public sealed partial class GameViewModel : ObservableObject
     public ICommand OpenFolder { get; }
     public ICommand MakeShortcut { get; }
     public ICommand OpenSavesBackup { get; }
-    /// <summary>What others have made for this game, without the extension that is already there.</summary>
-    private IEnumerable<GameLink> Others => (GameExtras.For(_game.Info)?.Links ?? []).Where(l => l.Kind != LinkKind.Extension || !Gothic.HasUnion(Folder));
+    /// <summary>What others have made for this game, without the extension that is already there and the renderer that can be ticked above.</summary>
+    private IEnumerable<GameLink> Others => (GameExtras.For(_game.Info)?.Links ?? []).Where(l => (l.Kind != LinkKind.Extension || !Gothic.HasUnion(Folder)) && (l.Url != UnrealEngine.OpenGlDrvPage || UnrealEngine.OpenGlDrvFor(Analysis.UnrealPackage) is null));
     public IReadOnlyList<LinkLine> Links => [.. Others.Select(l => new LinkLine(l.Kind switch
     {
         LinkKind.Widescreen => Texts.F("Widescreen fix: {0}", l.Name),
@@ -479,6 +479,7 @@ public sealed partial class GameViewModel : ObservableObject
             if (State.Gd3d11Version is { } g) parts.Add($"GD3D11 {g}");
             if (State.AltRendererVersion is { } l) parts.Add($"LegacyAltRenderer {l}");
             if (State.UnrealVersion is { } u) parts.Add($"{ComponentStore.NameOf(ComponentKind.UnrealRenderers)} {u}");
+            if (State.Engines.HasFlag(Engines.UnrealOpenGlDrv)) parts.Add("OpenGLDrv");
             if (State.D2dxVersion is { } j) parts.Add($"D2DX {j}");
             if (State.D2glVersion is { } b) parts.Add($"D2GL {b}");
             if (State.DxvkVersion is { } v) parts.Add($"DXVK {v}");

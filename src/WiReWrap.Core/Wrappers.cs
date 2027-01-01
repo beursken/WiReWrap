@@ -13,7 +13,7 @@ public static class Wrappers
     [
         "DDraw.dll", "D3DImm.dll", "D3D8.dll", "D3D9.dll", "Glide.dll", "Glide2x.dll", "Glide3x.dll",
         "dinput.dll", "dinput8.dll", "winmm.dll", "Xidi.32.dll", "Xidi.64.dll", "d3drm.dll", "3dfxspl2.dll", "3dfxspl3.dll",
-        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", Dsoal, "dxgi.dll", "xlive.dll", .. UnrealEngine.Names,
+        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", Dsoal, "dxgi.dll", "xlive.dll", .. UnrealEngine.AllNames,
     ];
 
     /// <summary>What a program of this architecture can use.</summary>
@@ -62,7 +62,7 @@ public static class Wrappers
         ComponentKind.DDrawCompat => Engines.DDrawCompat,
         ComponentKind.Gd3d11 => Engines.Gd3d11,
         ComponentKind.AltRenderer => Engines.AltRenderer,
-        ComponentKind.UnrealRenderers => Engines.ForUnreal,
+        ComponentKind.UnrealRenderers => UnrealEngine.OfReleases,
         ComponentKind.D2dx => Engines.D2dx,
         ComponentKind.D2gl => Engines.D2gl,
         ComponentKind.DInputTo8 => Engines.DInputTo8,
@@ -136,7 +136,7 @@ public static class Wrappers
         IEnumerable<Planned> Of(ComponentKind kind, Engines engine, string dir, params string[] names) =>
             engine != 0 && can.HasFlag(engine) ? names.Select(n => new Planned(engine, kind, null, dir, n)) : [];
         IEnumerable<Planned> OfExtra(ExtraKind kind, Engines engine) =>
-            can.HasFlag(engine) ? Extra.Of(kind).Files.Select(n => new Planned(engine, null, kind, "", n)) : [];
+            can.HasFlag(engine) ? Extra.Of(kind).Files.Where(n => n.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).Select(n => new Planned(engine, null, kind, "", n)) : [];
 
         var xidi = new List<string> { x64 ? "Xidi.64.dll" : "Xidi.32.dll" };
         if (a.Input.HasFlag(InputApis.DirectInput)) xidi.Add("dinput.dll");
@@ -175,7 +175,8 @@ public static class Wrappers
             .. Of(ComponentKind.DDrawCompat, Engines.DDrawCompat, "", "DDraw.dll"),
             .. Of(ComponentKind.Gd3d11, Engines.Gd3d11, "", "DDraw.dll"),
             .. Of(ComponentKind.AltRenderer, Engines.AltRenderer, "", "DDraw.dll"),
-            .. a.UnrealPackage is { } package ? Of(ComponentKind.UnrealRenderers, can & Engines.ForUnreal, package, UnrealEngine.DllOf(can & Engines.ForUnreal)) : [],
+            .. a.UnrealPackage is { } package ? Of(ComponentKind.UnrealRenderers, can & UnrealEngine.OfReleases, package, UnrealEngine.DllOf(can & UnrealEngine.OfReleases)) : [],
+            .. UnrealEngine.OpenGlDrvFor(a.UnrealPackage) is { } drv ? OfExtra(drv, Engines.UnrealOpenGlDrv) : [],
             .. Of(ComponentKind.D2dx, Engines.D2dx, "", "Glide3x.dll"),
             .. Of(ComponentKind.D2gl, Engines.D2gl, "", "Glide3x.dll"),
             .. Of(ComponentKind.Dxvk, Engines.Dxvk, x64 ? "x64" : "x32", vulkan),
@@ -218,7 +219,9 @@ public static class Wrappers
            let path = Path.GetRelativePath(folder, file)
            where !path.Equals("ddraw.dll", StringComparison.OrdinalIgnoreCase) && path != "release.json"
            select new TreeFile(path.StartsWith(@"Data\", StringComparison.OrdinalIgnoreCase) ? @"..\" + path : path, SourceFile.Of(file), EnginesOf(kind)),
-        .. a.UnrealPackage is { } package && (engines & Engines.ForUnreal) is not 0 and var renderer ? TreeOfUnreal(Path.Combine(store.Need(ComponentKind.UnrealRenderers), package), renderer) : [],
+        .. a.UnrealPackage is { } package && (engines & UnrealEngine.OfReleases) is not 0 and var renderer ? TreeOfUnreal(Path.Combine(store.Need(ComponentKind.UnrealRenderers), package), renderer) : [],
+        .. engines.HasFlag(Engines.UnrealOpenGlDrv) && UnrealEngine.OpenGlDrvFor(a.UnrealPackage) is { } drv
+            ? store.ExtraFiles(drv).Where(f => f.EndsWith(".int", StringComparison.OrdinalIgnoreCase)).Select(f => new TreeFile(Path.GetFileName(f), SourceFile.Of(f), Engines.UnrealOpenGlDrv)) : [],
         .. from kind in Needed(engines, a)
            where (EnginesOf(kind) & Engines.ForDiablo) != 0
            let folder = store.Need(kind)

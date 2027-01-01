@@ -301,6 +301,40 @@
                                         <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Dsoal]}"><CheckBox IsChecked="{Binding UseDsoal}" Content="{l:T 'DSOAL instead of reAL, also EAX 1 to 4'}"
                                                   ToolTip="{l:T 'If reAL does not help, or for 64-bit games. Not together with reAL. Its settings are those of OpenAL Soft.'}" /></ContentControl>
                                         <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[OpenAlSoft]}"><CheckBox IsChecked="{Binding UseOpenAl}" Content="{l:T 'OpenAL Soft for OpenAL and EAX up to 5'}" /></ContentControl>
+                                        <StackPanel Visibility="{Binding HasOneGameOffers, Converter={StaticResource Visible}}" Margin="0,16,0,0">
+                                            <StackPanel Visibility="{Binding HasOwnRenderers, Converter={StaticResource Visible}}" Margin="0,0,0,4">
+                                                <TextBlock Text="{l:T 'Renderers made for this game'}" Style="{StaticResource SmallTitle}" />
+                                                <TextBlock Style="{StaticResource Caption}" Text="{l:T 'They replace the old graphics output. WiReWrap downloads what you tick when it sets up the game.'}" />
+                                            </StackPanel>
+                                            <StackPanel Visibility="{Binding Analysis.IsGothic, Converter={StaticResource Visible}}" Margin="0,0,0,8">
+                                                <TextBlock Text="{Binding GothicText}" TextWrapping="Wrap" />
+                                                <StackPanel Visibility="{Binding LacksReportVersion, Converter={StaticResource Visible}}">
+                                                    <Button Style="{StaticResource LinkButton}" Command="{Binding GetReportVersion}" Content="{l:T 'Get Union, which brings the report version along'}" />
+                                                    <TextBlock Style="{StaticResource Caption}" Text="{l:T 'The link opens in the browser. Afterwards search for games again (F5).'}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Gd3d11]}"><CheckBox IsChecked="{Binding UseGd3d11}" Content="{l:T 'GD3D11 for modern graphics in Gothic'}"
+                                                      ToolTip="{l:T 'A wider view, shadows, reflections and more, with Direct3D 11. Not together with the other wrappers for graphics.'}" /></ContentControl>
+                                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Text="{l:T 'Settings: press F11 in the game.'}" Visibility="{Binding UseGd3d11, Converter={StaticResource Visible}}" />
+                                            <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[AltRenderer]}"><CheckBox IsChecked="{Binding UseAltRenderer}" Content="{l:T 'LegacyAltRenderer for Gothic with its old look'}"
+                                                      ToolTip="{l:T 'If Gothic does not start or draws wrongly, as on newer graphics by Intel. Not together with the other wrappers for graphics.'}" /></ContentControl>
+                                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Text="{l:T 'Settings: a window of its own opens when the game starts.'}" Visibility="{Binding UseAltRenderer, Converter={StaticResource Visible}}" />
+                                            <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[ForUnreal]}"><CheckBox IsChecked="{Binding UseUnreal}" Content="{l:T 'Newer renderer for Unreal Engine 1'}"
+                                                      ToolTip="{l:T 'Against wrong brightness, flicker and trouble with newer graphics cards. Not together with the other wrappers for graphics.'}" /></ContentControl>
+                                            <StackPanel Margin="24,0,0,0" Visibility="{Binding UseUnreal, Converter={StaticResource Visible}}">
+                                                <RadioButton GroupName="Unreal" IsChecked="{Binding UseUnrealDirect3D9}" Content="Direct3D 9" />
+                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[UnrealDirect3D10]}"><RadioButton GroupName="Unreal" IsChecked="{Binding UseUnrealDirect3D10}" Content="Direct3D 10" ToolTip="{l:T 'Has the most effects. Needs the Visual C++ runtime and the DirectX files of June 2010.'}" /></ContentControl>
+                                                <RadioButton GroupName="Unreal" IsChecked="{Binding UseUnrealOpenGl}" Content="OpenGL" />
+                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[UnrealOpenGlDrv]}"><RadioButton GroupName="Unreal" IsChecked="{Binding UseUnrealOpenGlDrv}" Content="{l:T 'OpenGLDrv by Sebastian Kaufel, also OpenGL'}" ToolTip="{l:T 'A finer picture, and a window that gets on better with new versions of Windows. Needs at least a GeForce of the 700 series or a Radeon RX 400.'}" /></ContentControl>
+                                                <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,4" Text="{l:T 'WiReWrap enters the renderer in the settings file of the game. “Restore original” brings back the one from before.'}" />
+                                            </StackPanel>
+                                            <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[D2dx]}"><CheckBox IsChecked="{Binding UseD2dx}" Content="{l:T 'D2DX for Diablo II with Direct3D 11'}"
+                                                      ToolTip="{l:T 'A wider view and more frames per second. Alt+Enter switches between window and full screen. Not together with the other wrappers for graphics.'}" /></ContentControl>
+                                            <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[D2gl]}"><CheckBox IsChecked="{Binding UseD2gl}" Content="{l:T 'D2GL for Diablo II with OpenGL'}"
+                                                      ToolTip="{l:T 'Sharp text, shaders and more frames per second. Ctrl+O opens its settings in the game. Not together with the other wrappers for graphics.'}" /></ContentControl>
+                                            <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Visibility="{Binding UsesGlideSwitch, Converter={StaticResource Visible}}"
+                                                       Text="{l:T 'For versions 1.09d to 1.14d, not for Battle.net: you can be banned there. It works only when the game starts with -3dfx. WiReWrap adds that when you start the game here or through its shortcut; for other shortcuts add it yourself.'}" />
+                                        </StackPanel>
                                         <StackPanel Visibility="{Binding CanUseWrappers, Converter={StaticResource Visible}}" Margin="0,16,0,0">
                                             <WrapPanel IsEnabled="{Binding CanLimit}">
                                                 <CheckBox IsChecked="{Binding IsLimited}" Content="{l:T 'Limit the frame rate'}" AutomationProperties.HelpText="{Binding LimitHint}" Margin="0,0,16,0" />
@@ -313,33 +347,6 @@
                                         <Expander Header="{l:T 'Graphics and controllers'}" IsExpanded="{Binding ShowWrappers}" Visibility="{Binding HasWrapperOffers, Converter={StaticResource Visible}}" Margin="0,12,0,0">
                                             <StackPanel Margin="4,8,4,4">
                                                 <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'Only tick something here if the game has a problem: a wrapper can also make a game that runs well worse.'}" Margin="0,0,0,8" />
-                                                <StackPanel Visibility="{Binding Analysis.IsGothic, Converter={StaticResource Visible}}" Margin="0,0,0,8">
-                                                    <TextBlock Text="{Binding GothicText}" TextWrapping="Wrap" />
-                                                    <StackPanel Visibility="{Binding LacksReportVersion, Converter={StaticResource Visible}}">
-                                                        <Button Style="{StaticResource LinkButton}" Command="{Binding GetReportVersion}" Content="{l:T 'Get Union, which brings the report version along'}" />
-                                                        <TextBlock Style="{StaticResource Caption}" Text="{l:T 'The link opens in the browser. Afterwards search for games again (F5).'}" />
-                                                    </StackPanel>
-                                                </StackPanel>
-                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Gd3d11]}"><CheckBox IsChecked="{Binding UseGd3d11}" Content="{l:T 'GD3D11 for modern graphics in Gothic'}"
-                                                          ToolTip="{l:T 'A wider view, shadows, reflections and more, with Direct3D 11. Not together with the other wrappers for graphics.'}" /></ContentControl>
-                                                <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Text="{l:T 'Settings: press F11 in the game.'}" Visibility="{Binding UseGd3d11, Converter={StaticResource Visible}}" />
-                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[AltRenderer]}"><CheckBox IsChecked="{Binding UseAltRenderer}" Content="{l:T 'LegacyAltRenderer for Gothic with its old look'}"
-                                                          ToolTip="{l:T 'If Gothic does not start or draws wrongly, as on newer graphics by Intel. Not together with the other wrappers for graphics.'}" /></ContentControl>
-                                                <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Text="{l:T 'Settings: a window of its own opens when the game starts.'}" Visibility="{Binding UseAltRenderer, Converter={StaticResource Visible}}" />
-                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[ForUnreal]}"><CheckBox IsChecked="{Binding UseUnreal}" Content="{l:T 'Newer renderer for Unreal Engine 1'}"
-                                                          ToolTip="{l:T 'Against wrong brightness, flicker and trouble with newer graphics cards. Not together with the other wrappers for graphics.'}" /></ContentControl>
-                                                <StackPanel Margin="24,0,0,0" Visibility="{Binding UseUnreal, Converter={StaticResource Visible}}">
-                                                    <RadioButton GroupName="Unreal" IsChecked="{Binding UseUnrealDirect3D9}" Content="Direct3D 9" />
-                                                    <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[UnrealDirect3D10]}"><RadioButton GroupName="Unreal" IsChecked="{Binding UseUnrealDirect3D10}" Content="Direct3D 10" ToolTip="{l:T 'Has the most effects. Needs the Visual C++ runtime and the DirectX files of June 2010.'}" /></ContentControl>
-                                                    <RadioButton GroupName="Unreal" IsChecked="{Binding UseUnrealOpenGl}" Content="OpenGL" />
-                                                    <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,4" Text="{l:T 'WiReWrap enters the renderer in the settings file of the game. “Restore original” brings back the one from before.'}" />
-                                                </StackPanel>
-                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[D2dx]}"><CheckBox IsChecked="{Binding UseD2dx}" Content="{l:T 'D2DX for Diablo II with Direct3D 11'}"
-                                                          ToolTip="{l:T 'A wider view and more frames per second. Alt+Enter switches between window and full screen. Not together with the other wrappers for graphics.'}" /></ContentControl>
-                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[D2gl]}"><CheckBox IsChecked="{Binding UseD2gl}" Content="{l:T 'D2GL for Diablo II with OpenGL'}"
-                                                          ToolTip="{l:T 'Sharp text, shaders and more frames per second. Ctrl+O opens its settings in the game. Not together with the other wrappers for graphics.'}" /></ContentControl>
-                                                <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Visibility="{Binding UsesGlideSwitch, Converter={StaticResource Visible}}"
-                                                           Text="{l:T 'For versions 1.09d to 1.14d, not for Battle.net: you can be banned there. It works only when the game starts with -3dfx. WiReWrap adds that when you start the game here or through its shortcut; for other shortcuts add it yourself.'}" />
                                                 <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[DgVoodoo]}"><CheckBox IsChecked="{Binding UseDgVoodoo}" Content="{l:T 'dgVoodoo 2 for old graphics'}" ToolTip="{l:T 'Against rendering errors, wrong colours, missing resolutions and slow drawing'}" /></ContentControl>
                                                 <StackPanel Margin="24,0,0,0" Visibility="{Binding UseDgVoodoo, Converter={StaticResource Visible}}">
                                                     <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[DgDirectDraw]}"><CheckBox IsChecked="{Binding UseDirectDraw}" Content="{l:T 'DirectDraw and Direct3D 1 to 7'}" /></ContentControl>

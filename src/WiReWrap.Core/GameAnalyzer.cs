@@ -63,6 +63,8 @@ public enum Engines
     D2dx = 268435456,
     /// <summary>D2GL: the same on OpenGL.</summary>
     D2gl = 536870912,
+    /// <summary>OpenGLDrv, another renderer for Unreal Engine 1. It replaces the game's window and the preparation of the picture as well.</summary>
+    UnrealOpenGlDrv = 1073741824,
 
     /// <summary>What is changed in the program file itself.</summary>
     Marks = LargeAddress | OneCore,
@@ -71,7 +73,7 @@ public enum Engines
     DxWrapper = DxDirectDraw | DxDDrawCompat | DxDirect3D8 | DxDirect3D9,
     /// <summary>What was made for Gothic 1 and 2 only.</summary>
     ForGothic = Gd3d11 | AltRenderer,
-    ForUnreal = UnrealDirect3D9 | UnrealDirect3D10 | UnrealOpenGl,
+    ForUnreal = UnrealDirect3D9 | UnrealDirect3D10 | UnrealOpenGl | UnrealOpenGlDrv,
     ForDiablo = D2dx | D2gl,
     /// <summary>What was made for certain games only, and draws them in place of everything else here.</summary>
     ForOneGame = ForGothic | ForUnreal | ForDiablo,
@@ -135,13 +137,13 @@ public static partial class GameAnalyzer
 
     // replacements themselves name each other: they say nothing about the game
     internal static readonly HashSet<string> Replacements = new(
-        ["dsound.dll", "winmm.dll", "openal32.dll", "defopenal32.dll", "soft_oal.dll", "wrap_oal.dll", "ct_oal.dll", .. Wrappers.FileNames.Except(UnrealEngine.Names)],
+        ["dsound.dll", "winmm.dll", "openal32.dll", "defopenal32.dll", "soft_oal.dll", "wrap_oal.dll", "ct_oal.dll", .. Wrappers.FileNames.Except(UnrealEngine.AllNames)],
         StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Whether a DLL replaces one of Windows, or came with one that does: with the renderers for Gothic many do.</summary>
     internal static bool IsReplacement(string file) => Path.GetFileName(file) is var name && (Replacements.Contains(name) || OfRenderer().IsMatch(name)
         // (a game may have one of its own under these names)
-        || UnrealEngine.Names.Contains(name, StringComparer.OrdinalIgnoreCase) && Installer.IsNoted(file));
+        || UnrealEngine.AllNames.Contains(name, StringComparer.OrdinalIgnoreCase) && Installer.IsNoted(file));
 
     /// <summary>The programs in a game's folder that could be the game, the likeliest first.</summary>
     public static IReadOnlyList<string> FindExecutables(string dir, string title, string? hint = null)

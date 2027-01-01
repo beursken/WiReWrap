@@ -45,6 +45,12 @@ public static class Suitability
         {
             if (!a.IsUnreal) return Never(Texts.T("Only for Unreal, Unreal Tournament, Deus Ex and a few other games with Unreal Engine 1."));
             if (a.UnrealPackage is null) return Never(Texts.T("Not made for this version of the game. The newer patches by OldUnreal bring renderers of their own.")) with { CanChange = true };
+            if (part == Engines.UnrealOpenGlDrv)
+            {
+                if (UnrealEngine.OpenGlDrvFor(a.UnrealPackage) is null) return Never(Texts.T("Not made for this game."));
+                if (pc is { Cards.Count: > 0 } && !pc.Cards.Any(c => new[] { "NVIDIA", "GeForce", "AMD", "Radeon" }.Any(n => c.Name.Contains(n, StringComparison.OrdinalIgnoreCase))))
+                    return Never(Texts.T("Needs a graphics card by NVIDIA or AMD."));
+            }
             if (part == Engines.UnrealDirect3D10 && pc?.Direct3D is { } has && has < OldestDirect3D) return Never(Texts.F("Needs a graphics card with Direct3D {0}.", OldestDirect3D));
         }
         if ((part & Engines.ForDiablo) != 0 && !a.IsDiabloII) return Never(Texts.T("Only for Diablo II."));

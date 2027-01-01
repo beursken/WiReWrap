@@ -18,6 +18,7 @@ WiReWrap's own code is under the [MIT License](LICENSE). It contains no code of 
 | [GD3D11](https://github.com/kirides/GD3D11) by ataulien, Kirides and others, only on request | GPL-3.0, whose text is kept beside it | `ddraw.dll`, the folder `GD3D11` and the DLLs it needs |
 | [LegacyAltRenderer](https://github.com/SaiyansKing/Gothic-LegacyAltRenderer) by SaiyansKing, only on request | MIT, whose text is kept beside it | `ddraw.dll` and the DLLs it needs |
 | [Unreal Engine 1 Renderers](https://github.com/theastropath/UnrealEngine1Renderers) by theastropath, after Chris Dohnal and Marijn Kentie, only on request | its repository names none | `D3D9Drv.dll`, `D3D10Drv.dll` or `OpenGL1xDrv.dll`, each with its `.int`, and the shaders in `d3d10drv` |
+| [OpenGLDrv](https://coding.hanfling.de/opengldrv/) by Sebastian Kaufel, only on request | its package names none | `OpenGLDrv.dll`, `OpenGLDrv.int` |
 | [D2DX](https://github.com/Jarcho/d2dx) by bolrog and Jarcho, only on request | GPL-3.0, with parts under other licences, whose texts are kept beside it | `glide3x.dll`, `d2fps.dll`, `d2fps.ini` |
 | [D2GL](https://github.com/bayaraa/d2gl) by Bayaraa, only on request | GPL-3.0, with parts under other licences, whose texts are kept beside it | `glide3x.dll`, `d2gl.mpq` |
 | [DXVK](https://github.com/doitsujin/dxvk) by Philip Rebohle and others, only on request | zlib | `d3d8.dll`, `d3d9.dll` |

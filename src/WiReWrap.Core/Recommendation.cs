@@ -208,6 +208,7 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         if (e.HasFlag(Engines.Real)) e &= ~Engines.Dsoal;
         // (a file that somebody has passed on may come from another version of the game)
         if (a.UnrealPackage is null) e &= ~Engines.ForUnreal;
+        if (UnrealEngine.OpenGlDrvFor(a.UnrealPackage) is null) e &= ~Engines.UnrealOpenGlDrv;
         if (!a.IsDiabloII) e &= ~Engines.ForDiablo;
         if (!a.IsGothic) e &= ~Engines.ForGothic;
         var own = (a.LargeAddress ? Engines.LargeAddress : 0) | (a.OneCore ? Engines.OneCore : 0);

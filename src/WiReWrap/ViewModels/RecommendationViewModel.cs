@@ -182,7 +182,8 @@ public sealed class RecommendationViewModel : ObservableObject
         if (e.HasFlag(Engines.DDrawCompat)) yield return "DDrawCompat";
         if (e.HasFlag(Engines.Gd3d11)) yield return "GD3D11";
         if (e.HasFlag(Engines.AltRenderer)) yield return "LegacyAltRenderer";
-        if ((e & Engines.ForUnreal) != 0) yield return $"{ComponentStore.NameOf(ComponentKind.UnrealRenderers)} ({(e.HasFlag(Engines.UnrealDirect3D10) ? "Direct3D 10" : e.HasFlag(Engines.UnrealOpenGl) ? "OpenGL" : "Direct3D 9")})";
+        if (e.HasFlag(Engines.UnrealOpenGlDrv)) yield return "OpenGLDrv";
+        if ((e & UnrealEngine.OfReleases) != 0) yield return $"{ComponentStore.NameOf(ComponentKind.UnrealRenderers)} ({(e.HasFlag(Engines.UnrealDirect3D10) ? "Direct3D 10" : e.HasFlag(Engines.UnrealOpenGl) ? "OpenGL" : "Direct3D 9")})";
         if (e.HasFlag(Engines.D2dx)) yield return "D2DX";
         if (e.HasFlag(Engines.D2gl)) yield return "D2GL";
         if (e.HasFlag(Engines.Dxvk)) yield return "DXVK";

@@ -54,6 +54,7 @@
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/kirides/GD3D11" Content="{l:T 'GD3D11 by ataulien, Kirides and others (GPL)'}" />
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/SaiyansKing/Gothic-LegacyAltRenderer" Content="{l:T 'LegacyAltRenderer by SaiyansKing (MIT)'}" />
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/theastropath/UnrealEngine1Renderers" Content="{l:T 'Unreal Engine 1 Renderers by theastropath and others'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://coding.hanfling.de/opengldrv/" Content="{l:T 'OpenGLDrv by Sebastian Kaufel'}" />
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/Jarcho/d2dx" Content="{l:T 'D2DX by bolrog and Jarcho (GPL)'}" />
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/bayaraa/d2gl" Content="{l:T 'D2GL by Bayaraa (GPL)'}" />
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/doitsujin/dxvk" Content="{l:T 'DXVK by Philip Rebohle and others (zlib)'}" />

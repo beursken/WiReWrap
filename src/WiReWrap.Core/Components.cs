@@ -14,11 +14,11 @@ namespace WiReWrap.Core;
 
 public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK, XLiveLessNess, DDrawCompat, Gd3d11, AltRenderer, UnrealRenderers, D2dx, D2gl }
 
-public enum ExtraKind { D3drm, GlideSplash }
+public enum ExtraKind { D3drm, GlideSplash, OpenGlDrvUnreal, OpenGlDrvDeusEx, OpenGlDrvNerf, OpenGlDrvKlingon, OpenGlDrvEnforcer }
 
 /// <summary>
-/// Files that dgVoodoo's author offers beside it. They have no releases, so each is known by its checksum: another
-/// file at that address is refused.
+/// Files that dgVoodoo's author offers beside it, and OpenGLDrv. They have no releases, so each is known by its checksum:
+/// another file at that address is refused. The author of OpenGLDrv keeps the older versions where they are.
 /// </summary>
 public sealed record Extra(ExtraKind Kind, string Version, string Url, string Sha256, IReadOnlyList<string> Files)
 {
@@ -26,7 +26,15 @@ public sealed record Extra(ExtraKind Kind, string Version, string Url, string Sh
     [
         new(ExtraKind.D3drm, "5.2.3790.0", "https://dege.fw.hu/dgVoodoo2/bin/D3DRM.zip", "28dd00f34d8d4d050a4e5888918742fc4b1c1b1387e038a51e9f08ccfb948b5c", ["d3drm.dll"]),
         new(ExtraKind.GlideSplash, "1.0.0.4", "https://dege.fw.hu/dgVoodoo2/bin/3DfxSplashDlls.zip", "547d66fbea212d66bdc76e4301138c48c3e02f94190d8a8ec7115eab324fc25a", ["3dfxspl2.dll", "3dfxspl3.dll"]),
+        OpenGlDrv(ExtraKind.OpenGlDrvUnreal, "Unreal-Gold", "20260622", "b7575af40aa1ed7d4e62a9adfcb61b643d2724a880b046d700007eba3c35ab84"),
+        OpenGlDrv(ExtraKind.OpenGlDrvDeusEx, "DeusEx-1112fm", "20261029", "d591d67b9d6e732459d179738f0ebf46bdfab101782728d5a758e4d07e714a3a"),
+        OpenGlDrv(ExtraKind.OpenGlDrvNerf, "Nerf-1.2", "20260622", "a743a32c001d44a68b1a1d7da4e3970a275e06eee2e645592639cad1c3caf711"),
+        OpenGlDrv(ExtraKind.OpenGlDrvKlingon, "Klingons-1.1", "20260629", "2ff2e67c8a992a0736933fc266feb346a0850d6058ee9c39076cd9de61a17c5e"),
+        OpenGlDrv(ExtraKind.OpenGlDrvEnforcer, "Enforcer-1.0", "20260622", "26aff3792452542cebc36ca861d203acf2abf25b42e07e12621c4cff996a57da"),
     ];
+
+    private static Extra OpenGlDrv(ExtraKind kind, string game, string version, string sha256) =>
+        new(kind, version, $"{UnrealEngine.OpenGlDrvPage}release/OpenGLDrv-{game}-{version}.zip", sha256, [UnrealEngine.OpenGlDrv, "OpenGLDrv.int"]);
 
     public static Extra Of(ExtraKind kind) => All.First(e => e.Kind == kind);
     public static ExtraKind? WithChecksum(string sha256) => All.FirstOrDefault(e => e.Sha256.Equals(sha256, StringComparison.OrdinalIgnoreCase))?.Kind;

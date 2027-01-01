@@ -9,9 +9,15 @@ public static class UnrealEngine
     private const string Core = "Core.dll", Engine = "Engine.dll", Section = "Engine.Engine", Software = "SoftDrv.SoftwareRenderDevice";
     /// <summary>The names of the renderers' DLLs. Patches by others bring a D3D9Drv.dll of their own.</summary>
     internal const string Direct3D9 = "D3D9Drv.dll", Direct3D10 = "D3D10Drv.dll", OpenGl = "OpenGL1xDrv.dll";
+    /// <summary>The games bring one of their own under this name.</summary>
+    internal const string OpenGlDrv = "OpenGLDrv.dll";
+    public const string OpenGlDrvPage = "https://coding.hanfling.de/opengldrv/";
     internal static readonly string[] Names = [Direct3D9, Direct3D10, OpenGl];
-    // (the second one draws in a window)
-    private static readonly string[] Keys = ["GameRenderDevice", "WindowedRenderDevice"];
+    internal static readonly string[] AllNames = [.. Names, OpenGlDrv];
+    /// <summary>Those that come from the releases of Unreal Engine 1 Renderers.</summary>
+    public const Engines OfReleases = Engines.ForUnreal & ~Engines.UnrealOpenGlDrv;
+    // (the second one draws in a window; the last two only OpenGLDrv replaces)
+    private static readonly string[] Keys = ["GameRenderDevice", "WindowedRenderDevice", "Render", "ViewportManager"];
 
     /// <param name="Package">What the project calls its package for this game.</param>
     /// <param name="Program">How the name of the program begins.</param>
@@ -33,6 +39,17 @@ public static class UnrealEngine
     /// <summary>The packages that are fetched. Those for Rune are left out: nothing known here tells Rune 1.00, 1.07 and Rune Classic apart.</summary>
     internal static IEnumerable<string> Packages => Builds.Select(b => b.Package);
 
+    /// <summary>OpenGLDrv for the version of the game that a package above is for, or null where there is none.</summary>
+    public static ExtraKind? OpenGlDrvFor(string? package) => package switch
+    {
+        "Unreal_226_Gold" => ExtraKind.OpenGlDrvUnreal,
+        "DeusEx" => ExtraKind.OpenGlDrvDeusEx,
+        "Nerf" => ExtraKind.OpenGlDrvNerf,
+        "Klingon" => ExtraKind.OpenGlDrvKlingon,
+        "XComEnforcer" => ExtraKind.OpenGlDrvEnforcer,
+        _ => null,
+    };
+
     /// <summary>Whether the program is one of these games, and the package for its version, or null.</summary>
     public static (bool IsGame, string? Package) Look(string exe)
     {
@@ -50,9 +67,20 @@ public static class UnrealEngine
     {
         Engines.UnrealDirect3D10 => "D3D10Drv.D3D10RenderDevice",
         Engines.UnrealOpenGl => "OpenGL1xDrv.OpenGLRenderDevice",
+        Engines.UnrealOpenGlDrv => "OpenGLDrv.OpenGLRenderDevice",
         _ => "D3D9Drv.D3D9RenderDevice",
     };
-    private static bool IsOurs(string? device) => new[] { Engines.UnrealDirect3D9, Engines.UnrealDirect3D10, Engines.UnrealOpenGl }.Any(e => DeviceOf(e).Equals(device, StringComparison.OrdinalIgnoreCase));
+    /// <summary>What a renderer needs under this key, or null where it leaves that to the game.</summary>
+    private static string? ValueOf(string key, Engines renderer) => key switch
+    {
+        "Render" => renderer == Engines.UnrealOpenGlDrv ? "OpenGLDrv.OpenGLRender" : null,
+        "ViewportManager" => renderer == Engines.UnrealOpenGlDrv ? "OpenGLDrv.OpenGLWindowsClient" : null,
+        _ => DeviceOf(renderer),
+    };
+    private static bool IsOurs(string key, string? value) => value is not null
+        && new[] { Engines.UnrealDirect3D9, Engines.UnrealDirect3D10, Engines.UnrealOpenGl, Engines.UnrealOpenGlDrv }.Any(e => value.Equals(ValueOf(key, e), StringComparison.OrdinalIgnoreCase));
+    /// <summary>What every one of these games has of its own.</summary>
+    private static string UsualOf(string key) => key switch { "Render" => "Render.Render", "ViewportManager" => "WinDrv.WindowsClient", _ => Software };
 
     // ---------------------------------------------------------------- the renderer that the game is told to use
 
@@ -78,16 +106,21 @@ public static class UnrealEngine
         foreach (var key in Keys)
         {
             if (file.Get(FixStyle.Ini, Section, key) is not { } now) continue;
-            old[key] = IsOurs(now) && before?.GetValueOrDefault(key) is { } first ? first : now;
-            edits.Add(new(FixStyle.Ini, settings, Section, key, DeviceOf(renderer)));
+            var (isOurs, first) = (IsOurs(key, now), before?.GetValueOrDefault(key));
+            if (ValueOf(key, renderer) is { } value)
+            {
+                old[key] = isOurs && first is not null ? first : now;
+                edits.Add(new(FixStyle.Ini, settings, Section, key, value));
+            }
+            else if (isOurs) edits.Add(new(FixStyle.Ini, settings, Section, key, first ?? UsualOf(key)));
         }
         return (edits, old);
     }
 
-    /// <summary>What puts that back, except where another renderer was chosen since. Where it is not known any more, the game's own software renderer is there in every case.</summary>
+    /// <summary>What puts that back, except where another renderer was chosen since. Where it is not known any more, the game gets what it has in every case, such as its software renderer.</summary>
     public static IReadOnlyList<FixEdit> Restoring(string settings, IReadOnlyDictionary<string, string>? before)
     {
         var file = new SettingsFile(settings);
-        return [.. Keys.Where(k => IsOurs(file.Get(FixStyle.Ini, Section, k))).Select(k => new FixEdit(FixStyle.Ini, settings, Section, k, before?.GetValueOrDefault(k) ?? Software))];
+        return [.. Keys.Where(k => IsOurs(k, file.Get(FixStyle.Ini, Section, k))).Select(k => new FixEdit(FixStyle.Ini, settings, Section, k, before?.GetValueOrDefault(k) ?? UsualOf(k)))];
     }
 }

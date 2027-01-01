@@ -1205,6 +1205,9 @@ public class UiTests(Ui ui)
         var game = new GameViewModel(main, new FoundGame("Deus Ex", t["g"], exe, [exe], "GOG", null), null);
         main.Games.Games.Add(game);
         await game.LookAsync();
+        Assert.Equal((true, 0), (game.Offers["UnrealOpenGlDrv"].IsShown, game.Links.Count(l => l.Text.Contains("OpenGLDrv"))));
+        // (offered in plain sight, not among the wrappers for every game)
+        Assert.Equal((true, true, false), (game.HasOwnRenderers, game.HasOneGameOffers, game.ShowWrappers));
         game.UseReal = false;
         game.UseUnreal = true;
         Assert.Equal((true, false, true), (game.UseUnrealDirect3D9, game.CanLimit, game.Offers["ForUnreal"].IsShown));
@@ -1219,8 +1222,10 @@ public class UiTests(Ui ui)
         await DoAsync(game, game.Apply);
         Assert.Equal((true, true), (File.Exists(t[@"g\System\D3D9Drv.dll"]), File.ReadAllText(ini).Contains("=D3D9Drv.D3D9RenderDevice")));
         Assert.Contains("Unreal Engine 1 Renderers 30.1.1", game.Status);
+        game.UseUnrealOpenGlDrv = true;
+        Assert.Contains("VerticalSynchronisation", game.LimitHint);
         game.UseUnrealOpenGl = true;
-        Assert.False(game.UseUnrealDirect3D9);
+        Assert.Equal((false, false), (game.UseUnrealDirect3D9, game.UseUnrealOpenGlDrv));
         await DoAsync(game, game.Apply);
         Assert.Equal((false, true), (File.Exists(t[@"g\System\D3D9Drv.dll"]), File.ReadAllText(ini).Contains("=OpenGL1xDrv.OpenGLRenderDevice")));
         await game.RestoreAsync();

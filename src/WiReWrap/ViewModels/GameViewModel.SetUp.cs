@@ -19,7 +19,7 @@ public sealed partial class GameViewModel
             if (Limiter is null) ForgetLimit();
             if (UseDxWnd && _canWrite is null) LookAsync().Go();
             RaiseAll(nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseDsoal), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
-                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDDrawCompat), nameof(UseGd3d11), nameof(UseAltRenderer), nameof(UseUnreal), nameof(UseUnrealDirect3D9), nameof(UseUnrealDirect3D10), nameof(UseUnrealOpenGl), nameof(UseD2dx), nameof(UseD2gl), nameof(UsesGlideSwitch), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseXLiveLessNess), nameof(IsLive), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign), nameof(CanTryWithout), nameof(TryWithoutText));
+                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDDrawCompat), nameof(UseGd3d11), nameof(UseAltRenderer), nameof(UseUnreal), nameof(UseUnrealDirect3D9), nameof(UseUnrealDirect3D10), nameof(UseUnrealOpenGl), nameof(UseUnrealOpenGlDrv), nameof(UseD2dx), nameof(UseD2gl), nameof(UsesGlideSwitch), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseXLiveLessNess), nameof(IsLive), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign), nameof(CanTryWithout), nameof(TryWithoutText));
             RefreshLimit();
             Recommended.RefreshPlan();
             RefreshOffers();
@@ -65,6 +65,7 @@ public sealed partial class GameViewModel
     public bool UseUnrealDirect3D9 { get => Has(Engines.UnrealDirect3D9); set { if (value) Take(Engines.UnrealDirect3D9, true); } }
     public bool UseUnrealDirect3D10 { get => Has(Engines.UnrealDirect3D10); set { if (value) Take(Engines.UnrealDirect3D10, true); } }
     public bool UseUnrealOpenGl { get => Has(Engines.UnrealOpenGl); set { if (value) Take(Engines.UnrealOpenGl, true); } }
+    public bool UseUnrealOpenGlDrv { get => Has(Engines.UnrealOpenGlDrv); set { if (value) Take(Engines.UnrealOpenGlDrv, true); } }
     public bool UseLargeAddress { get => Has(Engines.LargeAddress); set => Take(Engines.LargeAddress, value); }
     public bool UseOneCore { get => Has(Engines.OneCore); set => Take(Engines.OneCore, value); }
 
@@ -129,6 +130,7 @@ public sealed partial class GameViewModel
         get
         {
             if (UseGd3d11) return Texts.T("GD3D11 does this itself: press F11 in the game.");
+            if (UseUnrealOpenGlDrv) return Texts.T("OpenGLDrv only keeps to the rate of the screen: enter “preferences” in the console of the game and look for VerticalSynchronisation under “Rendering”.");
             if (UseUnreal) return Texts.T("The renderer does this itself: enter “preferences” in the console of the game and look for FrameRateLimit under “Rendering”.");
             if (UseD2dx) return Texts.T("D2DX keeps to the frame rate of the screen by itself.");
             if (!CanLimit) return Texts.T("No wrapper can do this for the game as it is ticked here. Set the highest frame rate in the settings of the graphics driver instead.");
@@ -190,10 +192,14 @@ public sealed partial class GameViewModel
     /// <summary>What does not suit the game is only in the way. What this computer lacks is shown with the reason: that can change.</summary>
     private bool IsHidden(Engines part) => ((Choice | State.Engines) & part) == 0 && Suitability.Of(part, Analysis, null, AntiCheats) is { CanChange: false };
 
-    private static readonly Engines[] WrapperParts = [Engines.Gd3d11, Engines.AltRenderer, Engines.ForUnreal, Engines.D2dx, Engines.D2gl, Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk, Engines.SpecialK, Engines.D3drm, Engines.DInputTo8, Engines.Xidi];
+    private static readonly Engines[] OneGameParts = [Engines.Gd3d11, Engines.AltRenderer, Engines.ForUnreal, Engines.D2dx, Engines.D2gl];
+    private static readonly Engines[] WrapperParts = [Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk, Engines.SpecialK, Engines.D3drm, Engines.DInputTo8, Engines.Xidi];
     private static readonly Engines[] SubParts = [Engines.DgDirectDraw, Engines.DgDirect3D8, Engines.DgDirect3D9, Engines.DgGlide];
-    private int HiddenCount => WrapperParts.Concat([Engines.Real, Engines.Dsoal, Engines.OpenAlSoft]).Concat(Is32Bit ? [Engines.LargeAddress, Engines.OneCore] : []).Concat(UseDgVoodoo ? SubParts : []).Count(IsHidden);
+    private int HiddenCount => WrapperParts.Concat(OneGameParts).Concat([Engines.Real, Engines.Dsoal, Engines.OpenAlSoft]).Concat(Is32Bit ? [Engines.LargeAddress, Engines.OneCore] : []).Concat(UseDgVoodoo ? SubParts : []).Count(IsHidden);
 
+    /// <summary>Somebody has made a renderer for just this game.</summary>
+    public bool HasOwnRenderers => CanUseWrappers && !OneGameParts.All(IsHidden);
+    public bool HasOneGameOffers => CanUseWrappers && ShowAll || HasOwnRenderers;
     public bool HasWrapperOffers => CanUseWrappers && (ShowAll || !WrapperParts.All(IsHidden));
     public bool HasMarkOffers => Is32Bit && (ShowAll || !IsHidden(Engines.LargeAddress) || !IsHidden(Engines.OneCore));
     private bool _showAll;
@@ -214,7 +220,7 @@ public sealed partial class GameViewModel
 
     internal void RefreshOffers()
     {
-        RaiseAll(nameof(Offers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(CanShowAll), nameof(ShowAllText));
+        RaiseAll(nameof(Offers), nameof(HasOwnRenderers), nameof(HasOneGameOffers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(CanShowAll), nameof(ShowAllText));
         Problems.Refresh();
     }
 
@@ -298,7 +304,7 @@ public sealed partial class GameViewModel
     internal bool IsDecided => State.Wanted != Engines.None || Fixes.Applied.Count > 0;
     // (while the user tries the game without any wrapper, none is offered either)
     private Engines Usual => IsDecided || Problems.IsTrying ? State.Wanted : Analysis.Recommended;
-    internal static bool NeedsWrappers(Engines e) => (e & ~(Engines.Sound | Engines.Marks | Engines.XLiveLessNess)) != 0;
+    internal static bool NeedsWrappers(Engines e) => (e & ~(Engines.Sound | Engines.Marks | Engines.XLiveLessNess | Engines.ForOneGame)) != 0;
 
     internal void ResetChoice()
     {

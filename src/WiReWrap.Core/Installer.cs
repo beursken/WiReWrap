@@ -149,8 +149,9 @@ public static class Installer
             IsUnreadable = read is null,
             Wrappers = ours.Where(IsHere).Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
             DsoalVersion = Version(Engines.Dsoal), DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper), DxvkVersion = Version(Engines.Dxvk), SpecialKVersion = Version(Engines.SpecialK), XLiveLessNessVersion = Version(Engines.XLiveLessNess), DDrawCompatVersion = Version(Engines.DDrawCompat),
-            Gd3d11Version = Version(Engines.Gd3d11), AltRendererVersion = Version(Engines.AltRenderer), UnrealVersion = Version(Engines.ForUnreal), D2dxVersion = Version(Engines.D2dx), D2glVersion = Version(Engines.D2gl),
-            ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
+            Gd3d11Version = Version(Engines.Gd3d11), AltRendererVersion = Version(Engines.AltRenderer), UnrealVersion = Version(UnrealEngine.OfReleases), D2dxVersion = Version(Engines.D2dx), D2glVersion = Version(Engines.D2gl),
+            // (OpenGLDrv.dll is the game's own)
+            ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => n != UnrealEngine.OpenGlDrv && File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
                 && !(n == "winmm.dll" && winmm is not null))),
             Loaders = string.Join('|', loaders),
             Lost = lost.Aggregate(tree.Engine, (all, f) => all | f.Engine),
