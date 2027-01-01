@@ -66,13 +66,13 @@ public sealed partial class GameViewModel : ObservableObject
         Undo = new Command(() => UndoAsync().Go(), () => Job.IsIdle && CanUndo);
         TryWithout = new Command(LeaveOutCulprit);
         MakeReport = new Command(async () => { if (await CreateReportAsync() is { } file) main.Open(file); }, () => Job.IsIdle);
-        Start = new Command(() => StartGameAsync().Go(), () => Job.IsIdle);
+        Start = new Command(() => StartGameAsync().Go(), () => Job.IsIdle && !_isStarting);
         OpenSavesBackup = new Command(() => main.Open(SavesBackup));
         OpenFolder = new Command(() => main.Open(Path.GetDirectoryName(Exe)!));
         MakeShortcut = new Command(() => MakeShortcutAsync().Go(), () => Job.IsIdle);
         OpenWiki = new Command(() => main.Open("https://www.pcgamingwiki.com/w/index.php?search=" + Uri.EscapeDataString(Title)));
         _editWrapper = OptionFile.Kinds.ToDictionary(k => k, k => (ICommand)new Command(() => main.ShowOptions(k, this)));
-        Forget = new Command(() => main.Games.ForgetAsync(this).Go(), () => Job.IsIdle);
+        Forget = new Command(() => main.Games.ForgetAsync(this).Go(), () => Job.IsIdle && main.Games.CanForget);
         ShowLog = new Command(p => ShowLogAsync(((LogLine)p!).Log.File == ShownLog ? null : ((LogLine)p).Log.File).Go());
         OpenLog = new Command(() => main.Open(ShownLog!), () => ShownLog is not null);
         DeleteLog = new Command(p => DeleteLogsAsync([((LogLine)p!).Log]).Go(), () => Job.IsIdle);
@@ -118,7 +118,7 @@ public sealed partial class GameViewModel : ObservableObject
 
     /// <summary>Reads them again, and the logs. Where this is called again before it is done, the last call counts.</summary>
     /// <param name="isRepeat">While the game is starting: only what a start changes, and not what the whole folder is read for.</param>
-    public async Task LookAsync(bool isRepeat = false)
+    public async Task LookAsync(bool isRepeat = false, bool isGlance = false)
     {
         var id = ++_look;
         var real = _main.Store.InstalledVersion(ComponentKind.Real);
@@ -202,7 +202,7 @@ public sealed partial class GameViewModel : ObservableObject
                 Problems.Refresh();
             }
             await Recommended.LookAsync();
-            if (!isRepeat) await Intros.LookAsync();
+            if (!isRepeat) await Intros.LookAsync(isGlance);
             if (id != _look) return;
             if (!logs.SequenceEqual(Logs.Select(l => l.Log)))
             {
@@ -386,10 +386,12 @@ public sealed partial class GameViewModel : ObservableObject
         LinkKind.Engine => Texts.F("New engine: {0}", l.Name),
         LinkKind.Extension => Texts.F("Extension: {0}", l.Name),
         LinkKind.NormalMaps => Texts.F("Normal maps for {0}", l.Name),
+        LinkKind.Renderer => Texts.F("Alternative renderer: {0}", l.Name),
         LinkKind.ModManager => Texts.F("Mod manager: {0}", l.Name),
         _ => Texts.F("Fan patch: {0}", l.Name),
     }, new Command(() => _main.Open(l.Url))))];
     public bool HasLinks => Others.Any();
+    public bool HasRenderers => Others.Any(l => l.Kind == LinkKind.Renderer);
     public ICommand OpenWiki { get; }
     public ICommand Forget { get; }
 
@@ -432,12 +434,6 @@ public sealed partial class GameViewModel : ObservableObject
     }
     /// <summary>Whether there is something to pass on.</summary>
     public bool CanShare => State.Wanted != Engines.None || Fixes.Applied.Count > 0 || Fixes.HasOwn;
-    public bool HasDgVoodoo => (State.Engines & Engines.DgVoodoo) != 0;
-    public bool HasXidi => State.Engines.HasFlag(Engines.Xidi);
-    public bool HasDxWrapper => (State.Engines & Engines.DxWrapper) != 0;
-    public bool HasDDrawCompat => State.Engines.HasFlag(Engines.DDrawCompat);
-    public bool HasGd3d11 => State.Engines.HasFlag(Engines.Gd3d11);
-    public bool HasDxvk => State.Engines.HasFlag(Engines.Dxvk);
     public bool HasSpecialK => State.Engines.HasFlag(Engines.SpecialK);
     public bool HasXLiveLessNess => State.Engines.HasFlag(Engines.XLiveLessNess);
     /// <summary>Whether XLiveLessNess is a matter for this game at all.</summary>
@@ -445,7 +441,6 @@ public sealed partial class GameViewModel : ObservableObject
     /// <summary>The copies made before Games for Windows LIVE was replaced.</summary>
     private string SavesBackup => LiveGames.BackupsOf(Title, _main.Paths);
     public bool HasSavesBackup => Directory.Exists(SavesBackup);
-    public bool HasDxWnd => State.Engines.HasFlag(Engines.DxWnd);
     /// <summary>What replaces the sound leaves a log to look into; the wrappers do not.</summary>
     public bool HasLastRun => (State.Engines & (Engines.Sound | WrapperCheck.AlwaysLogged)) != 0 || Checks.Count > 0;
     /// <summary>A store has installed it, and it is in no list: nothing is set up there unasked.</summary>
@@ -483,6 +478,9 @@ public sealed partial class GameViewModel : ObservableObject
             if (State.DDrawCompatVersion is { } c) parts.Add($"DDrawCompat {c}");
             if (State.Gd3d11Version is { } g) parts.Add($"GD3D11 {g}");
             if (State.AltRendererVersion is { } l) parts.Add($"LegacyAltRenderer {l}");
+            if (State.UnrealVersion is { } u) parts.Add($"{ComponentStore.NameOf(ComponentKind.UnrealRenderers)} {u}");
+            if (State.D2dxVersion is { } j) parts.Add($"D2DX {j}");
+            if (State.D2glVersion is { } b) parts.Add($"D2GL {b}");
             if (State.DxvkVersion is { } v) parts.Add($"DXVK {v}");
             if (State.SpecialKVersion is { } k) parts.Add($"Special K {k}");
             if (State.XLiveLessNessVersion is { } z) parts.Add($"XLiveLessNess {z}");
@@ -599,7 +597,8 @@ public sealed partial class GameViewModel : ObservableObject
     private readonly SemaphoreSlim _refreshing = new(1);
 
     /// <summary>Reads anew what is in the game's folder. What the user has ticked stays, unless something else is installed now.</summary>
-    public async Task RefreshAsync(bool resetChoice = false)
+    /// <param name="isGlance">The window has only come to the front again: what takes long is not repeated at once.</param>
+    public async Task RefreshAsync(bool resetChoice = false, bool isGlance = false)
     {
         // (one after the other, or an older look could come last)
         await _refreshing.WaitAsync();
@@ -623,7 +622,7 @@ public sealed partial class GameViewModel : ObservableObject
         Raise("");
         Fixes.Refresh();
         Recommended.Refresh();
-        await LookAsync();
+        await LookAsync(isGlance: isGlance);
         Problems.Refresh();
     }
 
@@ -647,7 +646,7 @@ public sealed partial class GameViewModel : ObservableObject
 
     private void RaiseFailure()
     {
-        RaiseAll(nameof(HasFailed), nameof(FailedText), nameof(CanUndo), nameof(OffersUndo), nameof(CanTryWithout), nameof(TryWithoutText));
+        RaiseAll(nameof(HasFailed), nameof(FailedText), nameof(OffersUndo), nameof(CanTryWithout), nameof(TryWithoutText));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -745,8 +744,21 @@ public sealed partial class GameViewModel : ObservableObject
             _main.Tell(Texts.F("“{0}” is on the desktop. It starts the game through WiReWrap, so that “Last run” shows what came of it.", name));
     }
 
+    private static readonly TimeSpan UntilWindow = TimeSpan.FromSeconds(3);
+    /// <summary>A game takes a moment to show its window. Until then, a second click would start it twice.</summary>
+    private bool _isStarting;
+
+    private async Task FreeStartAsync(TimeSpan wait)
+    {
+        await Task.Delay(wait);
+        _isStarting = false;
+        CommandManager.InvalidateRequerySuggested();
+    }
+
     private async Task StartGameAsync()
     {
+        if (_isStarting) return;
+        _isStarting = true;
         var (paths, exe, starter, engines, title) = (_main.Paths, Exe, Starter, State.Engines, Title);
         _started = DateTime.Now;
         var start = ++_starts;
@@ -767,7 +779,7 @@ public sealed partial class GameViewModel : ObservableObject
                     return;
                 }
                 var program = starter is not null && File.Exists(starter) ? starter : FileMarks.StarterOf(exe) ?? exe;
-                var arguments = program == exe ? FileMarks.StartArguments(exe) : "";
+                var arguments = program == exe ? FileMarks.StartArguments(exe, engines) : "";
                 // (the shell hands this program's variables on to the game; other ways to start it cannot ask for administrator's rights)
                 lock (Starting)
                 {
@@ -787,6 +799,7 @@ public sealed partial class GameViewModel : ObservableObject
                 }
             });
         })) _started = null;
+        FreeStartAsync(_started is null ? TimeSpan.Zero : UntilWindow).Go();
         // (how long the store takes until the game runs is not known)
         if (game is not null) WatchAsync(game, start).Go();
         // (what came of it is what counts when the user comes back)

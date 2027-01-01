@@ -4,7 +4,7 @@ namespace WiReWrap.Core;
 
 /// <summary>What the last log of a wrapper for graphics or controllers shows. Nothing is made of lines that are not known for certain.</summary>
 /// <param name="LacksVulkan">DXVK has found no graphics card or driver that it can use.</param>
-public sealed partial record WrapperCheck(ComponentKind Kind, DateTime When, bool LacksVulkan)
+public sealed partial record WrapperCheck(DateTime When, bool LacksVulkan)
 {
     /// <summary>These write a log at every start without being asked to, so that one may be waited for.</summary>
     private static readonly ComponentKind[] Always = [ComponentKind.Dxvk, ComponentKind.DDrawCompat, ComponentKind.SpecialK, ComponentKind.Gd3d11];
@@ -18,7 +18,7 @@ public sealed partial record WrapperCheck(ComponentKind Kind, DateTime When, boo
         where (engines & Wrappers.EnginesOf(kind)) != 0
         let log = logs.Where(l => l.Source == kind).MaxBy(l => l.When)
         where log is not null || Always.Contains(kind) && !IsTurnedOff(kind, exe)
-        select (kind, log is null ? null : new WrapperCheck(kind, log.When, kind == ComponentKind.Dxvk && GameLogs.Lines(log.File)?.Any(NoVulkan().IsMatch) == true));
+        select (kind, log is null ? null : new WrapperCheck(log.When, kind == ComponentKind.Dxvk && GameLogs.Lines(log.File)?.Any(NoVulkan().IsMatch) == true));
 
     private static bool IsTurnedOff(ComponentKind kind, string exe)
     {

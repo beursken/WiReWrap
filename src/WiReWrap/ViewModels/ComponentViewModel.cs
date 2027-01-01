@@ -37,6 +37,9 @@ public sealed class ComponentViewModel : ObservableObject
         ComponentKind.DDrawCompat => Texts.T("Corrects DirectDraw and Direct3D 1 to 7 of Windows instead of replacing them. Its author marks every version as a preview."),
         ComponentKind.Gd3d11 => Texts.T("Draws Gothic 1 and 2 with Direct3D 11: a wider view, shadows, reflections and more. Press F11 in the game for its settings."),
         ComponentKind.AltRenderer => Texts.T("Draws Gothic 1 and 2 as they always looked, but through Direct3D 9 or 12, Vulkan or OpenGL, for graphics cards on which the games no longer start"),
+        ComponentKind.UnrealRenderers => Texts.T("Draws Unreal, Unreal Tournament, Deus Ex and a few other games with Unreal Engine 1 through Direct3D 9, Direct3D 10 or OpenGL. Each game gets the package made for its version."),
+        ComponentKind.D2dx => Texts.T("Draws Diablo II with Direct3D 11: a wider view, more frames per second and smoother edges. Not for Battle.net."),
+        ComponentKind.D2gl => Texts.T("Draws Diablo II with OpenGL: sharp text, shaders and a menu of its own in the game (Ctrl+O). Not for Battle.net."),
         ComponentKind.Dxvk => Texts.T("Runs Direct3D 8 and 9 on Vulkan, for graphics cards whose driver has Vulkan 1.4. It is made for Linux; its authors do not support it on Windows."),
         ComponentKind.SpecialK => Texts.T("Adds HDR, a steadier frame rate and a window without a frame to games. Keeps files of its own in the folder “My Mods” in your documents. Not for multiplayer."),
         ComponentKind.XLiveLessNess => Texts.T("Stands in for Games for Windows LIVE, for games that do not start or save without this service. Its additions for single games are left out."),
@@ -88,6 +91,8 @@ public sealed class ComponentViewModel : ObservableObject
 
     public bool HasUpdate => Latest is not null && Installed is not null && VersionComparer.Instance.Compare(Installed, Latest.Version) < 0;
     public string InstalledText => Installed is { } v ? Texts.F("Version here: {0}", v) : Texts.T("Not downloaded yet");
+    /// <summary>That it was not checked either says nothing more about what is not there.</summary>
+    public bool HasLatestText => Latest is not null || Installed is not null;
     public string LatestText => Describe(Latest, CanDownload);
     internal static string Describe(Release? latest, bool isNew) => latest is null ? Texts.T("Not checked yet")
         : isNew ? Texts.F("Available: {0} of {1:d}", latest.Version, latest.Published.LocalDateTime) : Texts.F("Up to date (of {0:d})", latest.Published.LocalDateTime);
@@ -166,6 +171,6 @@ public sealed class ComponentViewModel : ObservableObject
     public void Refresh()
     {
         Installed = _main.Store.InstalledVersion(Kind);
-        RaiseAll(nameof(Installed), nameof(HasUpdate), nameof(InstalledText), nameof(LatestText), nameof(About), nameof(ButtonText), nameof(CanDownload), nameof(Notes), nameof(HasNotes));
+        RaiseAll(nameof(HasUpdate), nameof(InstalledText), nameof(LatestText), nameof(HasLatestText), nameof(About), nameof(ButtonText), nameof(CanDownload), nameof(Notes), nameof(HasNotes));
     }
 }

@@ -172,12 +172,28 @@ public class GothicRendererTests
         Assert.True(Of(t.Pe("other.exe", text: "ddraw.dll"))!.IsCertain);
         var old = Program(t, "Gothic.exe", isKnown: false);
         Assert.Equal((false, true), Of(old) is { } o ? (o.IsCertain, o.CanChange) : default);
-        Assert.Contains("report version", Of(old)!.Text);
+        Assert.Contains("this version", Of(old)!.Text);
         var known = Program(t, "GothicMod.exe");
         Assert.Null(Of(known));
         Assert.Contains("GothicMod.exe", Of(old)!.Text);
         Assert.Equal(Engines.Gd3d11 | Engines.Real, Wrappers.Adjust(Engines.Real | Engines.DgDirectDraw | Engines.AltRenderer | Engines.Gd3d11, Engines.Gd3d11));
         Assert.Equal((null, "GD3D11", "LegacyAltRenderer", null, "Xidi"), (VcRuntime.LackedBy(Engines.Gd3d11, "14.44.1"), VcRuntime.LackedBy(Engines.Gd3d11, "14.29.0"), VcRuntime.LackedBy(Engines.AltRenderer, (string?)null), VcRuntime.LackedBy(Engines.Real, (string?)null), VcRuntime.LackedBy(Engines.Xidi, (string?)null)));
+    }
+
+    /// <summary>As in the programs of the game itself: its report version, the one sold, and something else.</summary>
+    [Theory]
+    [InlineData("GOTHIC 1.08k_mod", "Gothic 1.08k")]
+    [InlineData("GOTHIC 1.08k", "Gothic 1.08k")]
+    [InlineData("Gothic II - 2.6 (fix)", "Gothic II 2.6")]
+    [InlineData("Gothic II - 1.30", "Gothic II 1.30")]
+    [InlineData("gothic.ini", null)]
+    public void TheVersionStandsInTheProgram(string text, string? version)
+    {
+        using var t = new TempDir();
+        t.Pe(@"System\vdfs32g.dll");
+        Assert.Equal(version, GameAnalyzer.Analyze(t.Pe(@"System\Gothic.exe", text: text), null).GothicVersion);
+        // (only for Gothic)
+        Assert.Null(GameAnalyzer.Analyze(t.Pe("other.exe", text: text), null).GothicVersion);
     }
 
     [Fact]

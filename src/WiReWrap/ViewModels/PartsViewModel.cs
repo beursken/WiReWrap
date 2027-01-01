@@ -7,7 +7,7 @@ namespace WiReWrap.ViewModels;
 /// <summary>What Windows itself lacks or denies an old game, and how to get it.</summary>
 public sealed class PartsViewModel : ObservableObject
 {
-    private sealed record Found(string Exe, Bits Bits, IReadOnlyList<OldPart> Missing, BygoneProgram Bygone, bool IsGuarded, string? Stand);
+    private sealed record Found(string Exe, Bits Bits, IReadOnlyList<OldPart> Missing, BygoneProgram Bygone, bool IsGuarded, string? Stand, Engines Renderer);
 
     private readonly MainViewModel _main;
     private readonly GameViewModel _game;
@@ -28,12 +28,14 @@ public sealed class PartsViewModel : ObservableObject
     {
         if (_main.Games.Selected != _game) return;
         var (exe, bits, paths) = (_game.Exe, _game.Analysis.Bits, _main.Paths);
+        // (one for Direct3D 10 needs parts that the game alone does not ask for)
+        var renderer = _game.State.Engines & Engines.ForUnreal;
         // (only what is missing can have come meanwhile)
-        if (_found is { Missing.Count: 0 } known && (known.Exe, known.Bits) == (exe, bits)) return;
+        if (_found is { Missing.Count: 0 } known && (known.Exe, known.Bits, known.Renderer) == (exe, bits, renderer)) return;
         var found = await Task.Run(() =>
         {
             var stand = GuardedFolder.Stand(Path.GetDirectoryName(exe)!, paths);
-            return new Found(exe, bits, OldParts.Missing(exe, bits), bits == Bits.Unknown ? PeFile.BygoneKind(exe) : BygoneProgram.None, GuardedFolder.Holds(exe, bits), Directory.Exists(stand) ? stand : null);
+            return new Found(exe, bits, OldParts.Missing(exe, bits), bits == Bits.Unknown ? PeFile.BygoneKind(exe) : BygoneProgram.None, GuardedFolder.Holds(exe, bits), Directory.Exists(stand) ? stand : null, renderer);
         });
         if (exe != _game.Exe || _found is { } old && old.Missing.SequenceEqual(found.Missing) && old with { Missing = found.Missing } == found) return;
         _found = found;
@@ -79,8 +81,8 @@ public sealed class PartsViewModel : ObservableObject
         await LookAsync();
         if (_main.Computer.IsRead) await _main.Computer.RefreshAsync();
         // (one of several may have gone well before the trouble)
-        if (restart) _main.Tell(Texts.T("Please restart Windows before you play."));
-        else if (ok) _main.Tell( Texts.F("Installed: {0}.", string.Join(", ", missing.Select(OldParts.NameOf))));
+        if (restart) _main.Tell(Texts.T("Please restart Windows before you play."), error: true);
+        else if (ok) _main.Tell(Texts.F("Installed: {0}.", string.Join(", ", missing.Select(OldParts.NameOf))));
     }
 
     public void Refresh() => Raise("");

@@ -129,13 +129,14 @@ public sealed class SettingsFile
     {
         var list = new List<(FixStyle, string?, string, string)>();
         string? section = null;
-        // (what is longer is no setting, and would take the patterns long)
+        // (what is longer is no setting. A file made for it would keep patterns that go back busy for minutes)
+        const RegexOptions Linear = RegexOptions.NonBacktracking;
         foreach (var line in _text.Split('\n').Where(l => l.Length <= 2000))
         {
-            if (Regex.Match(line, @"^[ \t]*\[([^\]\r]+)\]") is { Success: true } h) section = h.Groups[1].Value;
-            else if (Regex.Match(line, @"^[ \t]*seta?[ \t]+(\S+)[ \t]+""([^""]*)""") is { Success: true } c) list.Add((FixStyle.Cvar, null, c.Groups[1].Value, c.Groups[2].Value));
-            else if (Regex.Match(line, @"^[ \t]*([^\s=;#/""][^=;""\r]*?)[ \t]*=[ \t]*([^;\r]*?)[ \t]*(;.*)?\r?$") is { Success: true } i) list.Add((FixStyle.Ini, section, i.Groups[1].Value, i.Groups[2].Value));
-            else if (Regex.Match(line, @"^[ \t]*(\w+)[ \t]+([^;\r=""]*[^;\r="" \t])[ \t]*(;.*)?\r?$") is { Success: true } w) list.Add((FixStyle.Words, null, w.Groups[1].Value, w.Groups[2].Value));
+            if (Regex.Match(line, @"^[ \t]*\[([^\]\r]+)\]", Linear) is { Success: true } h) section = h.Groups[1].Value;
+            else if (Regex.Match(line, @"^[ \t]*seta?[ \t]+(\S+)[ \t]+""([^""]*)""", Linear) is { Success: true } c) list.Add((FixStyle.Cvar, null, c.Groups[1].Value, c.Groups[2].Value));
+            else if (Regex.Match(line, @"^[ \t]*([^\s=;#/""][^=;""\r]*?)[ \t]*=[ \t]*([^;\r]*?)[ \t]*(;.*)?\r?$", Linear) is { Success: true } i) list.Add((FixStyle.Ini, section, i.Groups[1].Value, i.Groups[2].Value));
+            else if (Regex.Match(line, @"^[ \t]*(\w+)[ \t]+([^;\r=""]*[^;\r="" \t])[ \t]*(;.*)?\r?$", Linear) is { Success: true } w) list.Add((FixStyle.Words, null, w.Groups[1].Value, w.Groups[2].Value));
         }
         // (one file is written in one way: anything else in it is chance)
         var style = list.GroupBy(e => e.Item1).MaxBy(g => g.Count())?.Key;

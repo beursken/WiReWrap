@@ -11,6 +11,21 @@ public class RemedyTests
         Remedies.For(p, new(a, before, hasLimit, windows ?? new(), part => Enum.GetValues<Engines>().Where(e => uint.IsPow2((uint)e) && part.HasFlag(e)).All(e => Suitability.Of(e, a, null, antiCheat ?? []) is null)));
 
     [Fact]
+    public void TheRendererMadeForTheGameComesFirst()
+    {
+        var unreal = Old with { IsUnreal = true, UnrealPackage = "DeusEx" };
+        Assert.Equal(Remedy.ForThisGame, For(Problem.WrongPicture, unreal)[0]);
+        Assert.Equal(Engines.Real | Engines.UnrealDirect3D9, Remedies.EnginesWith(Problem.WrongPicture, Remedy.ForThisGame, Engines.Real | Engines.DgDirectDraw, unreal));
+        Assert.Equal(Engines.D2dx, Remedies.ForThisGame(Old with { IsDiabloII = true }));
+        Assert.DoesNotContain(Remedy.ForThisGame, For(Problem.WrongPicture, Old));
+        Assert.True(Suitability.Fitting(GameFilter.Graphics, unreal, Engines.None).HasFlag(Engines.UnrealDirect3D9));
+        // (a configuration from another version of the game)
+        var loaded = new Recommendation("Deus Ex", Engines.UnrealOpenGl | Engines.D2dx | Engines.Gd3d11 | Engines.Xidi, [], [], "", "", "");
+        Assert.Equal(Engines.UnrealOpenGl | Engines.Xidi, loaded.EnginesFor(unreal, Engines.None));
+        Assert.Equal(Engines.Xidi, loaded.EnginesFor(unreal with { UnrealPackage = null }, Engines.None));
+    }
+
+    [Fact]
     public void WhatCannotHelpIsNotSuggested()
     {
         Assert.Equal([Remedy.DgVoodoo, Remedy.DDrawCompat, Remedy.DxWrapper, Remedy.DxWnd, Remedy.NoOptimisations], For(Problem.WrongPicture, Old));

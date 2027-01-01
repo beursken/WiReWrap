@@ -38,6 +38,7 @@ public static class VcRuntime
     internal static string? LackedBy(Engines engines, string? version) =>
         engines.HasFlag(Engines.Xidi) && version is null ? "Xidi"
         : (engines & Engines.ForGothic) != 0 && (version is null || System.Version.Parse(version) < ForGothic) ? ComponentStore.NameOf(engines.HasFlag(Engines.Gd3d11) ? ComponentKind.Gd3d11 : ComponentKind.AltRenderer)
+        : (engines & (Engines.UnrealDirect3D10 | Engines.ForDiablo)) != 0 && version is null ? ComponentStore.NameOf(engines.HasFlag(Engines.D2dx) ? ComponentKind.D2dx : engines.HasFlag(Engines.D2gl) ? ComponentKind.D2gl : ComponentKind.UnrealRenderers)
         : null;
 
     /// <summary>Without the runtime a game with these would not start at all.</summary>

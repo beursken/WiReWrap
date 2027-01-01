@@ -59,7 +59,7 @@ public sealed class Relevance(ComponentKind kind, Func<Option, string> valueOf, 
             if (o.Section == S && o.Key is "stereo-mode" or "stereo-encoding" or "cf_level" || IsHrtf(o)) { if (!isStereo) return Because(S, "channels"); }
             else if (o.Key == "ambi-format" && !layout.StartsWith("ambi")) return Because(S, "channels");
             else if (o.Key == "front-stablizer" && (!hasDecoder || layout == "quad")) return Because(S, "channels");
-            else if (o.Section == "decoder" && o.Key != "nfc" && (!hasDecoder && (o.Key != "speaker-dist" || !layout.StartsWith("ambi")))) return Because(S, "channels");
+            else if (o.Section == "decoder" && o.Key != "nfc" && !hasDecoder && (o.Key != "speaker-dist" || !layout.StartsWith("ambi"))) return Because(S, "channels");
             else if (IsLayout(o) && o.Key != layout) return Because(S, "channels");
             else if (o.Section == "decoder" && o.Key == "distance-comp" && Value("decoder", layout).Length == 0) return Because("decoder", layout);
             else if (o.Section == "decoder" && o.Key == "speaker-dist" && hasDecoder && Value("decoder", layout).Length > 0) return Because("decoder", layout);

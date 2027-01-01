@@ -40,7 +40,7 @@ public static class SelfUpdate
         string fresh = exe + New, old = exe + Old;
         try
         {
-            ComponentStore.Guard(Path.GetFileName(exe), () => File.WriteAllBytes(fresh, data));
+            ComponentStore.Guard(Path.GetFileName(exe), () => Installer.WriteWhole(fresh, s => s.Write(data)));
             if (PeFile.Read(fresh).Bits != Bits.X64) throw new UserException(Texts.F("The package {0} lacks {1}.", "WiReWrap", "WiReWrap.exe"));
             File.Move(exe, old, true);
             try { File.Move(fresh, exe); }

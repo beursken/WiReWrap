@@ -18,6 +18,7 @@ public sealed class RecommendationViewModel : ObservableObject
     public ICommand OpenSource { get; }
     public ICommand Save { get; }
     public ICommand Load { get; }
+    public ICommand Discard { get; }
     public ICommand Tell { get; }
 
     public RecommendationViewModel(MainViewModel main, GameViewModel game, GameInfo? info)
@@ -27,6 +28,7 @@ public sealed class RecommendationViewModel : ObservableObject
         OpenSource = new Command(() => _main.Open(Shown!.Source), () => HasSource);
         Save = new Command(() => SaveClickedAsync().Go(), () => _game.Job.IsIdle && _game.CanShare);
         Load = new Command(() => LoadClickedAsync().Go(), () => _game.Job.IsIdle);
+        Discard = new Command(() => UseAsync(null).Go(), () => _game.Job.IsIdle);
         Tell = new Command(() => _main.Open(AppInfo.Build.FeedbackUrl(_game.Title, _game.Status)), () => CanTell);
     }
 
@@ -151,7 +153,14 @@ public sealed class RecommendationViewModel : ObservableObject
         if (!r!.IsFor(_game.Title) && !_main.Ask(new(Texts.T("Load a configuration"),
                 Texts.F("This configuration was saved for “{0}”. Use it for “{1}” all the same?", r.Name, _game.Title),
                 Texts.T("Load"), Texts.T("Cancel")))) return;
-        (Loaded, _isTaken, _isFollowed) = (r, false, false);
+        await UseAsync(r);
+    }
+
+    public bool IsLoaded => Loaded is not null;
+
+    private async Task UseAsync(Recommendation? loaded)
+    {
+        (Loaded, _isTaken, _isFollowed) = (loaded, false, false);
         await _game.LookAsync();
         Refresh();
     }
@@ -173,6 +182,9 @@ public sealed class RecommendationViewModel : ObservableObject
         if (e.HasFlag(Engines.DDrawCompat)) yield return "DDrawCompat";
         if (e.HasFlag(Engines.Gd3d11)) yield return "GD3D11";
         if (e.HasFlag(Engines.AltRenderer)) yield return "LegacyAltRenderer";
+        if ((e & Engines.ForUnreal) != 0) yield return $"{ComponentStore.NameOf(ComponentKind.UnrealRenderers)} ({(e.HasFlag(Engines.UnrealDirect3D10) ? "Direct3D 10" : e.HasFlag(Engines.UnrealOpenGl) ? "OpenGL" : "Direct3D 9")})";
+        if (e.HasFlag(Engines.D2dx)) yield return "D2DX";
+        if (e.HasFlag(Engines.D2gl)) yield return "D2GL";
         if (e.HasFlag(Engines.Dxvk)) yield return "DXVK";
         if (e.HasFlag(Engines.SpecialK)) yield return "Special K";
         if (e.HasFlag(Engines.XLiveLessNess)) yield return "XLiveLessNess";

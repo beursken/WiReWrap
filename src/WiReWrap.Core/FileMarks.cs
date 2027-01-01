@@ -28,8 +28,12 @@ public static class FileMarks
     /// What a game has to be started with so that it runs itself. Blizzard's newer ones otherwise start Battle.net and end;
     /// they name the switch against it in their help.
     /// </summary>
-    public static string StartArguments(string exe) =>
-        ReadAll(exe) is { } b && b.AsSpan().IndexOf("Do not check for the presence of Blizzard Launcher"u8) >= 0 ? "-launch" : "";
+    /// <param name="engines">What is set up: the wrappers for Diablo II are used only where the game draws with Glide.</param>
+    public static string StartArguments(string exe, Engines engines = Engines.None) => string.Join(' ', new[]
+    {
+        ReadAll(exe) is { } b && b.AsSpan().IndexOf("Do not check for the presence of Blizzard Launcher"u8) >= 0 ? "-launch" : null,
+        (engines & Engines.ForDiablo) != 0 ? DiabloII.GlideSwitch : null,
+    }.OfType<string>());
 
     /// <summary>
     /// The program that has to start the game, or null if it starts by itself. Some games for Games for Windows

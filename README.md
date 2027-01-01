@@ -31,6 +31,8 @@ game that runs well worse:
 | The same up to Direct3D 9, if dgVoodoo 2 does not help | [dxwrapper](https://github.com/elishacloud/dxwrapper), with its main options and an older DDrawCompat built in, only after asking |
 | DirectDraw and Direct3D 1 to 7, if dgVoodoo 2 is slow or draws wrongly | [DDrawCompat](https://github.com/narzoul/DDrawCompat), with its main options. It corrects these parts of Windows instead of replacing them; its author marks every version as a preview and does not mean it for playing over the internet |
 | Gothic 1 and 2: a modern look, or trouble with newer graphics cards | [GD3D11](https://github.com/kirides/GD3D11) with modern effects; its settings open with F11 in the game. [LegacyAltRenderer](https://github.com/SaiyansKing/Gothic-LegacyAltRenderer) keeps the old look; its settings open when the game starts. Both need the “report version” of the game and Microsoft's Visual C++ runtime |
+| Unreal 224 and 226, Unreal Tournament without patch 469, Deus Ex, Nerf Arena Blast, Klingon Honor Guard, X-COM: Enforcer, Harry Potter and the Philosopher’s Stone: wrong brightness, flicker, newer graphics cards | [Unreal Engine 1 Renderers](https://github.com/theastropath/UnrealEngine1Renderers) for Direct3D 9, Direct3D 10 or OpenGL. WiReWrap checks the version of the game and enters the renderer in its settings |
+| Diablo II 1.09d to 1.14d: wider view, more frames per second | [D2DX](https://github.com/Jarcho/d2dx) with Direct3D 11 or [D2GL](https://github.com/bayaraa/d2gl) with OpenGL. Both need the start switch `-3dfx`, which WiReWrap adds when it starts the game, and Microsoft's Visual C++ runtime. Not for Battle.net, where you can be banned |
 | Direct3D 8 and 9, if neither helps | [DXVK](https://github.com/doitsujin/dxvk), with its main options, through Vulkan. It needs a graphics card with Vulkan 1.4; its authors do not support it on Windows. Not for multiplayer, where replaced graphics files can count as cheating |
 | No HDR, an unsteady frame rate, no window without a frame | [Special K](https://github.com/SpecialKO/SpecialK), with some of its options, for games with Direct3D 10 to 12, and for older ones behind dgVoodoo 2. Not for multiplayer: it can count as cheating, and WiReWrap warns if it finds anti-cheat software in the game |
 | Mouse, keyboard, controllers in DirectInput 1 to 7 | [dinputto8](https://github.com/elishacloud/dinputto8) |
@@ -56,7 +58,7 @@ game that runs well worse:
 - Says which parts by Microsoft a game lacks (Visual C++, DirectX, DirectPlay), and installs them on request
 - Recommends settings for 87 games, mostly after PCGamingWiki, with the source
 - Skips the videos at the start of a game, if you like
-- Links to widescreen fixes, fan patches and new engines for 83 games
+- Links to widescreen fixes, fan patches, alternative renderers and new engines for 91 games
 - Sound profiles (headphones, two speakers, 5.1, 7.1) set reAL and OpenAL Soft at once
 - Looks for updates of the projects you use, and of itself, once a day, and verifies downloads by checksum
 - Offers to undo the last change if a game ends right after its start
@@ -106,7 +108,7 @@ its page says so. On your request WiReWrap downloads them from Microsoft, checks
 in Windows itself. These parts belong to Windows and stay when you restore a game. The page also tells you when a program is made for MS-DOS or
 16-bit Windows, which 64-bit Windows cannot start, and when an old game lies under “Program Files”, where it may not write.
 
-Where there are widescreen fixes, fan patches or new engines for a game, “Set up” links to them. WiReWrap neither downloads nor installs any of them.
+Where there are widescreen fixes, fan patches, alternative renderers or new engines for a game, “Set up” links to them. WiReWrap neither downloads nor installs any of them.
 
 If something bothers you about a game, choose it under “Does something bother you about the game?”. WiReWrap then suggests one remedy after the other, sets it up when you
 want to try it, and takes it back if it has not helped. The suggestions follow from what the game’s files name; they are not tested for each game.

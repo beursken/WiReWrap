@@ -71,6 +71,7 @@ public static partial class GameLogs
             using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Delete)) { }
             FileSystem.DeleteFile(file, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
         }
+        // (the user has said no to the question of Windows)
         catch (OperationCanceledException) { }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

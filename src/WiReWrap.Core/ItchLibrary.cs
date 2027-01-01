@@ -40,11 +40,11 @@ internal static class ItchLibrary
     }
 
     private const string Dll = "winsqlite3.dll";
-    [DllImport(Dll), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int sqlite3_open_v2([MarshalAs(UnmanagedType.LPUTF8Str)] string file, out nint db, int flags, nint vfs);
-    [DllImport(Dll), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int sqlite3_busy_timeout(nint db, int milliseconds);
-    [DllImport(Dll), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int sqlite3_prepare_v2(nint db, [MarshalAs(UnmanagedType.LPUTF8Str)] string sql, int length, out nint rows, nint rest);
-    [DllImport(Dll), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int sqlite3_step(nint rows);
-    [DllImport(Dll), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern nint sqlite3_column_text(nint rows, int column);
-    [DllImport(Dll), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int sqlite3_finalize(nint rows);
-    [DllImport(Dll), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int sqlite3_close(nint db);
+    [DllImport(Dll)] private static extern int sqlite3_open_v2([MarshalAs(UnmanagedType.LPUTF8Str)] string file, out nint db, int flags, nint vfs);
+    [DllImport(Dll)] private static extern int sqlite3_busy_timeout(nint db, int milliseconds);
+    [DllImport(Dll)] private static extern int sqlite3_prepare_v2(nint db, [MarshalAs(UnmanagedType.LPUTF8Str)] string sql, int length, out nint rows, nint rest);
+    [DllImport(Dll)] private static extern int sqlite3_step(nint rows);
+    [DllImport(Dll)] private static extern nint sqlite3_column_text(nint rows, int column);
+    [DllImport(Dll)] private static extern int sqlite3_finalize(nint rows);
+    [DllImport(Dll)] private static extern int sqlite3_close(nint db);
 }

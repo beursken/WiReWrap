@@ -13,13 +13,13 @@ public static class Wrappers
     [
         "DDraw.dll", "D3DImm.dll", "D3D8.dll", "D3D9.dll", "Glide.dll", "Glide2x.dll", "Glide3x.dll",
         "dinput.dll", "dinput8.dll", "winmm.dll", "Xidi.32.dll", "Xidi.64.dll", "d3drm.dll", "3dfxspl2.dll", "3dfxspl3.dll",
-        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", Dsoal, "dxgi.dll", "xlive.dll",
+        "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", Dsoal, "dxgi.dll", "xlive.dll", .. UnrealEngine.Names,
     ];
 
     /// <summary>What a program of this architecture can use.</summary>
     public static Engines Possible(Bits bits) => bits switch
     {
-        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK | Engines.XLiveLessNess | Engines.DDrawCompat | Engines.ForGothic,
+        Bits.X86 => Engines.DgVoodoo | Engines.DInputTo8 | Engines.Xidi | Engines.D3drm | Engines.GlideSplash | Engines.Marks | Engines.DxWnd | Engines.DxWrapper | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK | Engines.XLiveLessNess | Engines.DDrawCompat | Engines.ForOneGame,
         Bits.X64 => Engines.DgDirect3D9 | Engines.Xidi | Engines.Dsoal | Engines.Dxvk | Engines.SpecialK,
         _ => Engines.None,
     };
@@ -62,6 +62,9 @@ public static class Wrappers
         ComponentKind.DDrawCompat => Engines.DDrawCompat,
         ComponentKind.Gd3d11 => Engines.Gd3d11,
         ComponentKind.AltRenderer => Engines.AltRenderer,
+        ComponentKind.UnrealRenderers => Engines.ForUnreal,
+        ComponentKind.D2dx => Engines.D2dx,
+        ComponentKind.D2gl => Engines.D2gl,
         ComponentKind.DInputTo8 => Engines.DInputTo8,
         ComponentKind.XLiveLessNess => Engines.XLiveLessNess,
         _ => Engines.None,
@@ -95,6 +98,9 @@ public static class Wrappers
         return choice;
     }
 
+    /// <summary>What takes the place of the game's own graphics. There can only be one of them.</summary>
+    internal const Engines Drawing = Engines.DgVoodoo | Engines.DxWnd | Engines.DxWrapper | Engines.DDrawCompat | Engines.Dxvk | Engines.ForOneGame;
+
     internal static Engines Adjust(Engines choice, Engines changed)
     {
         // both are the game's dsound.dll (and reAL's winmm.dll needs reAL's)
@@ -104,14 +110,15 @@ public static class Wrappers
         if (changed == Engines.Xidi && choice.HasFlag(Engines.Xidi)) choice &= ~Engines.DInputTo8;
         if (changed == Engines.DInputTo8 && choice.HasFlag(Engines.DInputTo8)) choice &= ~Engines.Xidi;
         // only one can be the game's graphics interface
-        const Engines graphics = Engines.DgVoodoo | Engines.DxWnd | Engines.DxWrapper | Engines.DDrawCompat | Engines.Dxvk | Engines.ForGothic;
-        foreach (var one in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk, Engines.Gd3d11, Engines.AltRenderer })
-            if ((changed & one) != 0 && (choice & one) != 0) choice &= ~graphics | one;
+        foreach (var one in new[] { Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk, Engines.Gd3d11, Engines.AltRenderer, Engines.ForUnreal, Engines.D2dx, Engines.D2gl })
+            if ((changed & one) != 0 && (choice & one) != 0) choice &= ~Drawing | one;
         // (Special K sits behind dgVoodoo, but the others do not draw with what it knows)
-        const Engines others = graphics & ~Engines.DgVoodoo;
+        const Engines others = Drawing & ~Engines.DgVoodoo;
         if (choice.HasFlag(Engines.SpecialK) && (choice & others) != 0) choice &= changed == Engines.SpecialK ? ~others : ~Engines.SpecialK;
         // (and dxwrapper takes over one interface at a time)
         if ((changed & Engines.DxWrapper) != 0 && changed != Engines.DxWrapper && (choice & changed) != 0) choice = choice & ~Engines.DxWrapper | changed;
+        // (the same with the renderers for Unreal)
+        if ((changed & Engines.ForUnreal) != 0 && changed != Engines.ForUnreal && (choice & changed) != 0) choice = choice & ~Engines.ForUnreal | changed;
         if (!choice.HasFlag(Engines.DgGlide)) choice &= ~Engines.GlideSplash;
         return choice;
     }
@@ -168,6 +175,9 @@ public static class Wrappers
             .. Of(ComponentKind.DDrawCompat, Engines.DDrawCompat, "", "DDraw.dll"),
             .. Of(ComponentKind.Gd3d11, Engines.Gd3d11, "", "DDraw.dll"),
             .. Of(ComponentKind.AltRenderer, Engines.AltRenderer, "", "DDraw.dll"),
+            .. a.UnrealPackage is { } package ? Of(ComponentKind.UnrealRenderers, can & Engines.ForUnreal, package, UnrealEngine.DllOf(can & Engines.ForUnreal)) : [],
+            .. Of(ComponentKind.D2dx, Engines.D2dx, "", "Glide3x.dll"),
+            .. Of(ComponentKind.D2gl, Engines.D2gl, "", "Glide3x.dll"),
             .. Of(ComponentKind.Dxvk, Engines.Dxvk, x64 ? "x64" : "x32", vulkan),
             .. Of(ComponentKind.SpecialK, Engines.SpecialK, "", "dxgi.dll").Select(p => p with { From = x64 ? "SpecialK64.dll" : "SpecialK32.dll" }),
             .. Of(ComponentKind.XLiveLessNess, Engines.XLiveLessNess, "", "xlive.dll"),
@@ -182,8 +192,8 @@ public static class Wrappers
     /// <summary>Of these, the ones that can work behind a mod loader.</summary>
     public static IEnumerable<string> NamesBehindLoader(Engines engines, GameAnalysis a) => Plan(engines, a).Where(p => MayFollow(p.Engine) && ModLoader.CanCarry(p.Name)).Select(p => p.Name);
 
-    /// <summary>DxWnd's loaders have to be loaded by the game itself, dxwrapper's tell from their own names what they stand for, and DDrawCompat and those for Gothic are to be there before the game draws.</summary>
-    internal static bool MayFollow(Engines engine) => (engine & (Engines.DxWnd | Engines.DxWrapper | Engines.DDrawCompat | Engines.ForGothic)) == 0;
+    /// <summary>DxWnd's loaders have to be loaded by the game itself, dxwrapper's tell from their own names what they stand for, and DDrawCompat and those for single games are to be there before the game draws.</summary>
+    internal static bool MayFollow(Engines engine) => (engine & (Engines.DxWnd | Engines.DxWrapper | Engines.DDrawCompat | Engines.ForOneGame)) == 0;
 
     private static string PlaceOf(Engines dxWrapper) => dxWrapper switch { Engines.DxDirect3D8 => "D3D8.dll", Engines.DxDirect3D9 => "D3D9.dll", _ => "DDraw.dll" };
 
@@ -198,7 +208,7 @@ public static class Wrappers
             : new WrapperFile(p.Name, SourceFile.Of(Path.Combine(store.Need(p.Kind!.Value), p.Dir, p.From)), p.Engine, store.InstalledVersion(p.Kind.Value) ?? "?")),
     ];
 
-    /// <summary>What the renderers for Gothic bring besides their DLL: programs, shaders and pictures.</summary>
+    /// <summary>What the renderers for single games bring besides their DLL: programs, shaders, pictures and texts.</summary>
     public static IReadOnlyList<TreeFile> Tree(Engines engines, GameAnalysis a, ComponentStore store) =>
     [
         .. from kind in Needed(engines, a)
@@ -208,7 +218,22 @@ public static class Wrappers
            let path = Path.GetRelativePath(folder, file)
            where !path.Equals("ddraw.dll", StringComparison.OrdinalIgnoreCase) && path != "release.json"
            select new TreeFile(path.StartsWith(@"Data\", StringComparison.OrdinalIgnoreCase) ? @"..\" + path : path, SourceFile.Of(file), EnginesOf(kind)),
+        .. a.UnrealPackage is { } package && (engines & Engines.ForUnreal) is not 0 and var renderer ? TreeOfUnreal(Path.Combine(store.Need(ComponentKind.UnrealRenderers), package), renderer) : [],
+        .. from kind in Needed(engines, a)
+           where (EnginesOf(kind) & Engines.ForDiablo) != 0
+           let folder = store.Need(kind)
+           // (licences and instructions stay with the package)
+           from file in Directory.EnumerateFiles(folder)
+           where !Path.GetFileName(file).Equals("glide3x.dll", StringComparison.OrdinalIgnoreCase) && Path.GetExtension(file).ToLowerInvariant() is ".dll" or ".mpq" or ".ini"
+           select new TreeFile(Path.GetFileName(file), SourceFile.Of(file), EnginesOf(kind)),
     ];
+
+    /// <summary>The name under which the game offers the renderer, and its shaders.</summary>
+    private static IEnumerable<TreeFile> TreeOfUnreal(string folder, Engines renderer) =>
+        from file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+        let path = Path.GetRelativePath(folder, file)
+        where path.Equals(Path.ChangeExtension(UnrealEngine.DllOf(renderer), ".int"), StringComparison.OrdinalIgnoreCase) || renderer == Engines.UnrealDirect3D10 && path.Contains('\\')
+        select new TreeFile(path, SourceFile.Of(file), renderer);
 
     /// <summary>
     /// The settings file to write along: dgVoodoo's for a game that has none yet, or whose 3dfx start screen or Special K

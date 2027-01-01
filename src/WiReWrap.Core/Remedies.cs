@@ -7,7 +7,7 @@ public enum Problem { None, DoesNotStart, Crashes, WrongPicture, TooFast, Stutte
 public enum Remedy
 {
     Without, DgVoodoo, DDrawCompat, Dxvk, DxWrapper, DxWnd, D3drm, Real, OpenAlSoft, Dsoal, Xidi, DInputTo8,
-    Memory, OneCore, FrameLimit, OlderWindows, NoOptimisations, OwnPixels,
+    Memory, OneCore, FrameLimit, OlderWindows, NoOptimisations, OwnPixels, ForThisGame,
 }
 
 /// <summary>A remedy that is carried out and waits for the user's verdict, with what it takes to go back.</summary>
@@ -22,7 +22,7 @@ public sealed record Search(Problem Problem, IReadOnlyList<Remedy> Tried, Trial?
 /// <summary>What can be tried against a problem, the likeliest first. It is a guess from what the game's files name, not knowledge about the game.</summary>
 public static class Remedies
 {
-    private const Engines Graphics = Engines.DgVoodoo | Engines.GlideSplash | Engines.DxWnd | Engines.DxWrapper | Engines.DDrawCompat | Engines.Dxvk | Engines.SpecialK | Engines.D3drm | Engines.ForGothic;
+    private const Engines Graphics = Wrappers.Drawing | Engines.GlideSplash | Engines.SpecialK | Engines.D3drm;
 
     /// <param name="Before">What is set up now.</param>
     /// <param name="HasLimit">The frame rate is held down already.</param>
@@ -34,7 +34,7 @@ public static class Remedies
     private static Remedy[] Order(Problem problem, GameAnalysis a)
     {
         // (DXVK knows Direct3D 8 and 9 only, and is at its best with the newer one)
-        Remedy[] drawing = a.Graphics.HasFlag(Engines.DgDirect3D9) || a.DrawsOtherwise ? [Remedy.Dxvk, Remedy.DgVoodoo, Remedy.DDrawCompat] : [Remedy.DgVoodoo, Remedy.DDrawCompat, Remedy.Dxvk];
+        Remedy[] drawing = a.Graphics.HasFlag(Engines.DgDirect3D9) || a.DrawsOtherwise ? [Remedy.ForThisGame, Remedy.Dxvk, Remedy.DgVoodoo, Remedy.DDrawCompat] : [Remedy.ForThisGame, Remedy.DgVoodoo, Remedy.DDrawCompat, Remedy.Dxvk];
         return problem switch
         {
             Problem.DoesNotStart => [Remedy.Without, Remedy.D3drm, .. drawing, Remedy.DxWrapper, Remedy.OneCore, Remedy.OlderWindows],
@@ -56,7 +56,7 @@ public static class Remedies
         var part = PartOf(r, a);
         if (r != Remedy.Without && part != Engines.None && ((s.Before & part) != 0 || !s.Suits(part))) return false;
         // (these would take the place of an interface that the game does not draw with)
-        if (a.DrawsOtherwise && r is (Remedy.DgVoodoo or Remedy.DDrawCompat or Remedy.DxWrapper)) return false;
+        if (a.DrawsOtherwise && r is Remedy.DgVoodoo or Remedy.DDrawCompat or Remedy.DxWrapper) return false;
         return r switch
         {
             Remedy.Without => EnginesWith(problem, r, s.Before, a) != s.Before,
@@ -73,8 +73,13 @@ public static class Remedies
         };
     }
 
+    /// <summary>The renderer that was written for this game alone. Of several the one that asks least of the graphics card.</summary>
+    public static Engines ForThisGame(GameAnalysis a) =>
+        a.UnrealPackage is not null ? Engines.UnrealDirect3D9 : a.IsDiabloII ? Engines.D2dx : a.IsKnownGothic ? Engines.AltRenderer : Engines.None;
+
     private static Engines PartOf(Remedy r, GameAnalysis a) => r switch
     {
+        Remedy.ForThisGame => ForThisGame(a),
         Remedy.DgVoodoo => Wrappers.DgVoodooFor(a),
         Remedy.DDrawCompat => Engines.DDrawCompat,
         Remedy.Dxvk => Engines.Dxvk,

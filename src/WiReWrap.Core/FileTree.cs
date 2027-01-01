@@ -76,7 +76,7 @@ internal static class FileTree
         var next = wanted.ToDictionary(f => f.Path, f => f.Source.Sha256, StringComparer.OrdinalIgnoreCase);
         var names = next.Keys.Union(n.Files.Keys, StringComparer.OrdinalIgnoreCase).Where(f => IsAllowed(dir, f)).ToList();
         if (names.Count == 0) return [];
-        return [.. names.Where(f => !next.TryGetValue(f, out var sha) || Installer.HashOf(At(dir, f)) != sha).SelectMany(f => new[] { At(dir, f), BackupOf(dir, f) }),
+        return [.. names.Where(f => !next.TryGetValue(f, out var sha) || Installer.HashOf(At(dir, f)) != sha).SelectMany(f => new[] { At(dir, f), BackupOf(dir, f), Installer.FreeName(BackupOf(dir, f)) }),
             Path.Combine(dir, ListName), Path.Combine(dir, Gothic.SystemPack)];
     }
 
@@ -109,16 +109,20 @@ internal static class FileTree
         foreach (var f in ours.Where(f => now[f.Path] != f.Source.Sha256))
         {
             var to = At(dir, f.Path);
-            // (settings that the user has changed: the wrapper itself brings nothing new here)
-            if (now[f.Path] is not null && old.Files.GetValueOrDefault(f.Path) == f.Source.Sha256 && !f.Path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) continue;
+            var noted = old.Files.GetValueOrDefault(f.Path);
+            var isChanged = now[f.Path] is not null && now[f.Path] != noted;
+            // (what the user has changed stays: settings in any case, the rest where the wrapper itself brings nothing new)
+            if (isChanged && noted is not null && (Path.GetExtension(f.Path).ToLowerInvariant() is ".ini" or ".conf" || noted == f.Source.Sha256 && !f.Path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))) continue;
             var data = File.ReadAllBytes(f.Source.Path);
             if (Installer.Hash(data) != f.Source.Sha256) throw new UserException(Texts.F("{0} was changed and is not installed.", f.Source.Path));
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             if (File.Exists(to))
             {
                 var backup = BackupOf(dir, f.Path);
-                if (!old.Files.ContainsKey(f.Path) && !File.Exists(backup))
+                // (an update of the game or a mod may have put its own there since: then the backup is from before)
+                if (isChanged && Installer.HashOf(backup) != now[f.Path])
                 {
+                    if (File.Exists(backup)) Patience.Move(backup, Installer.FreeName(backup));
                     Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
                     Patience.Move(to, backup);
                 }

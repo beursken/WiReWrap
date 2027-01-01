@@ -21,8 +21,46 @@ public partial class MainWindow
     /// <summary>Larger text needs a larger window, as far as the screen allows.</summary>
     private void FitText()
     {
-        MinWidth = Math.Min(TextScale.Current.Fit(860), SystemParameters.WorkArea.Width);
-        MinHeight = Math.Min(TextScale.Current.Fit(540), SystemParameters.WorkArea.Height);
+        MinWidth = Math.Min(TextScale.Current.Fit(740), SystemParameters.WorkArea.Width);
+        MinHeight = Math.Min(TextScale.Current.Fit(480), SystemParameters.WorkArea.Height);
+        FitPane();
+    }
+
+    // ---------------------------------------------------------------- the pane with the pages
+
+    private static DependencyProperty Flag(string name) => DependencyProperty.Register(name, typeof(bool), typeof(MainWindow));
+    private static readonly DependencyProperty IsNarrowProperty = Flag(nameof(IsNarrow)), IsCompactProperty = Flag(nameof(IsCompact)), HasNamesProperty = Flag(nameof(HasNames));
+    /// <summary>Less than the width from which Windows' own programs show the names of their pages all the time.</summary>
+    public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); private set => SetValue(IsNarrowProperty, value); }
+    /// <summary>Whether only the signs are shown.</summary>
+    public bool IsCompact { get => (bool)GetValue(IsCompactProperty); private set => SetValue(IsCompactProperty, value); }
+    public bool HasNames { get => (bool)GetValue(HasNamesProperty); private set => SetValue(HasNamesProperty, value); }
+    private bool _isPaneOpen;
+
+    private void FitPane()
+    {
+        IsNarrow = ActualWidth > 0 && ActualWidth < TextScale.Current.Fit(1008);
+        _isPaneOpen &= IsNarrow;
+        IsCompact = IsNarrow && !_isPaneOpen;
+        HasNames = !IsCompact;
+    }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo info)
+    {
+        base.OnRenderSizeChanged(info);
+        FitPane();
+    }
+
+    private void OnPaneButton(object sender, RoutedEventArgs e)
+    {
+        _isPaneOpen = !_isPaneOpen;
+        FitPane();
+    }
+
+    private void OnPageChosen(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        _isPaneOpen = false;
+        FitPane();
     }
 
     protected override void OnSourceInitialized(EventArgs e)

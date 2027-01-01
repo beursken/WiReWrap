@@ -95,10 +95,9 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
     public static Recommendation? For(string title, GameInfo? info, GameAnalysis a, InstallState state)
     {
         if (For(title, info) is { } known) return known;
-        const Engines drawing = Engines.DgVoodoo | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk | Engines.DDrawCompat | Engines.ForGothic;
         string[] files = ["ddraw.dll", "d3d8.dll", "d3d9.dll", "dxgi.dll", "opengl32.dll", "dxwnd.dll", "dxwrapper.dll", "glide.dll", "glide2x.dll", "glide3x.dll"];
         var foreign = state.ForeignWrappers.Split('|').Intersect(files, StringComparer.OrdinalIgnoreCase).Any();
-        return Suppose(a, foreign || (state.Engines & drawing & ~Engines.DgVoodoo) != 0);
+        return Suppose(a, foreign || (state.Engines & Wrappers.Drawing & ~Engines.DgVoodoo) != 0);
     }
 
     // ---------------------------------------------------------------- as a file
@@ -207,6 +206,10 @@ public sealed record Recommendation(string Name, Engines Engines, IReadOnlyList<
         if ((e & Engines.DgVoodoo) == Engines.DgVoodoo) e = e & ~Engines.DgVoodoo | Wrappers.DgVoodooFor(a);
         e &= Wrappers.Possible(a.Bits) | a.Bits switch { Bits.X86 => Engines.Sound, Bits.X64 => Engines.OpenAlSoft, _ => Engines.None };
         if (e.HasFlag(Engines.Real)) e &= ~Engines.Dsoal;
+        // (a file that somebody has passed on may come from another version of the game)
+        if (a.UnrealPackage is null) e &= ~Engines.ForUnreal;
+        if (!a.IsDiabloII) e &= ~Engines.ForDiablo;
+        if (!a.IsGothic) e &= ~Engines.ForGothic;
         var own = (a.LargeAddress ? Engines.LargeAddress : 0) | (a.OneCore ? Engines.OneCore : 0);
         return e & ~(own & ~installed);
     }

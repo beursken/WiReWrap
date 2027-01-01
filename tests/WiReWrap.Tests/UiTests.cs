@@ -386,10 +386,13 @@ public class UiTests(Ui ui)
         // a setting of Windows, kept this time
         problems.Chosen = Problem.SmallOrBlurred;
         problems.Try.Execute(null);
-        while (!problems.IsTrying) await Task.Delay(10);
+        while (!problems.HelpedNot.CanExecute(null)) await Task.Delay(10);
         Assert.Equal("~ HIGHDPIAWARE", main.CompatibilityStore.Read(exe));
         problems.HelpedNot.Execute(null);
-        while (problems.IsTrying) await Task.Delay(10);
+        // (not before it is noted that this one did not help)
+        Assert.False(problems.Try.CanExecute(null));
+        while (!problems.Try.CanExecute(null)) await Task.Delay(10);
+        Assert.Equal([Remedy.OwnPixels], main.Settings.Searches[exe].Tried);
         Assert.Null(main.CompatibilityStore.Read(exe));
         Assert.True(problems.CanTry);
         await DoAsync(game, problems.Try);
@@ -485,6 +488,45 @@ public class UiTests(Ui ui)
         await main.Games.PlayAsync(t["nowhere.exe"]);
         Assert.Contains("nowhere.exe", main.Message);
         main.CloseMessage.Execute(null);
+    });
+
+    [Fact]
+    public Task AManyTimesLongerListOnlyMakesTheRowsInView() => ui.RunAsync(async (main, window, t) =>
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            var exe = t[$@"G\{i:000}.exe"];
+            main.Games.Games.Add(new GameViewModel(main, new FoundGame($"Game {i:000}", t["G"], exe, [exe], "Steam", null), null));
+        }
+        main.Games.Update();
+        await Ui.ShownAsync();
+        var list = Ui.All<ListBox>(window).Single(l => l.ItemsSource == main.Games.View);
+        Assert.InRange(Ui.All<ListBoxItem>(list).Count(), 3, 60);
+        // the game far below is shown, and stays chosen when the list is made anew
+        var last = main.Games.Selected = main.Games.Games[150];
+        list.ScrollIntoView(last);
+        await Ui.ShownAsync();
+        Assert.Contains(Ui.All<ListBoxItem>(list), i => i.Content == last);
+        main.Games.Update();
+        await Ui.ShownAsync();
+        Assert.Same(last, main.Games.Selected);
+        Assert.Contains(Ui.All<ListBoxItem>(list), i => i.Content == last);
+    });
+
+    [Fact]
+    public Task WhatTheUserDecidesMeanwhileStays() => ui.RunAsync(async (main, window, t) =>
+    {
+        foreach (var n in new[] { "a", "b" })
+        {
+            await main.Games.AddAsync(t.Pe($@"{n}\{n}.exe"));
+            while (main.Games.Selected!.Job.IsRunning) await Task.Delay(10);
+        }
+        var (a, b) = (main.Games.Games[0], main.Games.Games[1]);
+        foreach (var g in new[] { a, b }) await g.ApplyAsync(Engines.OneCore);
+        var all = main.Games.ApplyManyAsync([(a, Engines.LargeAddress), (b, Engines.LargeAddress)], new Job(main), n => $"{n} done");
+        await Task.WhenAll(all, b.ApplyAsync(Engines.None));
+        Assert.Equal((Engines.LargeAddress, Engines.None), (a.State.Wanted, b.State.Wanted));
+        Assert.Contains("1 done", main.Message);
     });
 
     [Fact]
@@ -728,14 +770,24 @@ public class UiTests(Ui ui)
     });
 
     [Theory]
-    [InlineData(new[] { 5 }, 1)]
-    [InlineData(new[] { 3, 3 }, 1)]
-    [InlineData(new[] { 2, 2, 2, 9 }, 3)]
-    [InlineData(new[] { 20, 16, 17, 6, 4 }, 2)]
-    public void TheColumnsAreAboutEquallyLong(int[] weights, int first) => Assert.Equal(first, Columns.SplitOf(weights));
+    [InlineData(new int[0], 2, new int[0])]
+    [InlineData(new[] { 5 }, 3, new[] { 0 })]
+    [InlineData(new[] { 3, 3 }, 2, new[] { 0, 1 })]
+    [InlineData(new[] { 2, 2, 2, 9 }, 2, new[] { 0, 0, 0, 1 })]
+    [InlineData(new[] { 20, 16, 17, 6, 4 }, 2, new[] { 0, 0, 1, 1, 1 })]
+    [InlineData(new[] { 20, 16, 17, 6, 4 }, 3, new[] { 0, 1, 2, 2, 2 })]
+    [InlineData(new[] { 1, 1, 1 }, 1, new[] { 0, 0, 0 })]
+    public void TheColumnsAreAboutEquallyLong(int[] weights, int columns, int[] places)
+    {
+        var found = Columns.PlacesOf(weights, columns);
+        int Longest(int[] p) => p.Zip(weights).GroupBy(x => x.First, x => x.Second).Select(g => g.Sum()).DefaultIfEmpty().Max();
+        Assert.Equal(Longest(places), Longest(found));
+        // (in their order, and none is skipped)
+        Assert.True(found.Zip(found.Skip(1)).All(x => x.Second - x.First is 0 or 1) && found.FirstOrDefault() == 0);
+    }
 
     [Fact]
-    public Task OptionsStandInTwoColumnsWhereThereIsRoom() => ui.RunAsync(async (main, window, t) =>
+    public Task OptionsStandInAsManyColumnsAsThereIsRoomFor() => ui.RunAsync(async (main, window, t) =>
     {
         window.Width = 1300;
         main.ShownPage = Page.Real;
@@ -743,9 +795,32 @@ public class UiTests(Ui ui)
         await Ui.ShownAsync();
         int Sides() => Ui.All<Columns>(window).First().Children.Cast<FrameworkElement>().Select(c => c.TranslatePoint(new Point(), window).X).Distinct().Count();
         Assert.Equal(2, Sides());
-        window.Width = 900;
+        window.Width = 800;
         await Ui.ShownAsync();
         Assert.Equal(1, Sides());
+        window.Width = 2600;
+        await Ui.ShownAsync();
+        Assert.Equal(3, Sides());
+    });
+
+    [Fact]
+    public Task TheNamesOfThePagesGiveWayInANarrowWindow() => ui.RunAsync(async (main, window, t) =>
+    {
+        Assert.Equal((false, true), (window.IsNarrow, window.HasNames));
+        window.Width = 860;
+        await Ui.ShownAsync();
+        Assert.Equal((true, true, false), (window.IsNarrow, window.IsCompact, window.HasNames));
+        var button = Ui.All<Button>(window).First(b => b.IsVisible);
+        Assert.Equal("Open navigation", System.Windows.Automation.AutomationProperties.GetName(button));
+        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal((false, true), (window.IsCompact, window.HasNames));
+        // (once a page is chosen, its content needs the room again)
+        main.ShownPage = Page.About;
+        await Ui.ShownAsync();
+        Assert.True(window.IsCompact);
+        window.Width = 1200;
+        await Ui.ShownAsync();
+        Assert.Equal((false, false), (window.IsNarrow, window.IsCompact));
     });
 
     [Fact]
@@ -1123,6 +1198,45 @@ public class UiTests(Ui ui)
     });
 
     [Fact]
+    public Task AnUnrealRendererIsChosenInTheGameAndTakenBack() => ui.RunAsync(async (main, _, t) =>
+    {
+        OneGameRendererTests.Keep(t, main.Paths.ComponentsDir);
+        var (exe, ini) = (OneGameRendererTests.Game(t), t[@"g\System\DeusEx.ini"]);
+        var game = new GameViewModel(main, new FoundGame("Deus Ex", t["g"], exe, [exe], "GOG", null), null);
+        main.Games.Games.Add(game);
+        await game.LookAsync();
+        game.UseReal = false;
+        game.UseUnreal = true;
+        Assert.Equal((true, false, true), (game.UseUnrealDirect3D9, game.CanLimit, game.Offers["ForUnreal"].IsShown));
+        // without its settings nothing is changed
+        await DoAsync(game, game.Apply);
+        Assert.Contains("Deus Ex", main.Message);
+        Assert.False(File.Exists(t[@"g\System\D3D9Drv.dll"]));
+        main.CloseMessage.Execute(null);
+
+        const string Before = "[Engine.Engine]\r\nGameRenderDevice=GlideDrv.GlideRenderDevice\r\n";
+        File.WriteAllText(ini, Before);
+        await DoAsync(game, game.Apply);
+        Assert.Equal((true, true), (File.Exists(t[@"g\System\D3D9Drv.dll"]), File.ReadAllText(ini).Contains("=D3D9Drv.D3D9RenderDevice")));
+        Assert.Contains("Unreal Engine 1 Renderers 30.1.1", game.Status);
+        game.UseUnrealOpenGl = true;
+        Assert.False(game.UseUnrealDirect3D9);
+        await DoAsync(game, game.Apply);
+        Assert.Equal((false, true), (File.Exists(t[@"g\System\D3D9Drv.dll"]), File.ReadAllText(ini).Contains("=OpenGL1xDrv.OpenGLRenderDevice")));
+        await game.RestoreAsync();
+        Assert.Equal((Before, 0), (File.ReadAllText(ini), main.Settings.RendererBefore.Count));
+        Assert.Equal(Engines.None, game.State.Wanted);
+        // antivirus software or a repair of the game may have taken the renderer away
+        game.UseUnreal = true;
+        await DoAsync(game, game.Apply);
+        File.Delete(t[@"g\System\D3D9Drv.dll"]);
+        await game.RefreshAsync();
+        await game.RestoreAsync();
+        Assert.Equal((Before, 0), (File.ReadAllText(ini), main.Settings.RendererBefore.Count));
+        main.CloseMessage.Execute(null);
+    });
+
+    [Fact]
     public Task VideosAreSkippedAtOnceAndRestoringBringsThemBack() => ui.RunAsync(async (main, window, t) =>
     {
         const string Title = "Star Wars: Republic Commando";
@@ -1314,7 +1428,7 @@ public class UiTests(Ui ui)
         Assert.Equal((true, false), (game.HasLimitError, game.Apply.CanExecute(null)));
         game.LimitText = "75";
         await DoAsync(game, game.Apply);
-        Assert.Equal((true, "75", false, true, "75"), (game.IsLimited, game.LimitText, game.HasChanges, game.HasDgVoodoo, Limit()));
+        Assert.Equal((true, "75", false, true, "75"), (game.IsLimited, game.LimitText, game.HasChanges, game.State.Engines.HasFlag(Engines.DgDirect3D9), Limit()));
 
         // another value alone is a change too, and typing back what stands there is none
         game.LimitText = "30";
@@ -1324,7 +1438,7 @@ public class UiTests(Ui ui)
         game.IsLimited = false;
         Assert.True(game.UseDgVoodoo);
         await DoAsync(game, game.Apply);
-        Assert.Equal((false, true, "0"), (game.IsLimited, game.HasDgVoodoo, Limit()));
+        Assert.Equal((false, true, "0"), (game.IsLimited, game.State.Engines.HasFlag(Engines.DgDirect3D9), Limit()));
 
         // DDrawCompat cannot do it
         game.UseDxDDrawCompat = true;

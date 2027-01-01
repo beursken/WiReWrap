@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - “Does something bother you about the game?” under “Set up”: choose what is wrong, and WiReWrap suggests one remedy after the other. What does not help is taken back.
 - “Last run” also tells whether DXVK, DDrawCompat, Special K and other wrappers with a log were loaded, and when DXVK lacks a graphics card with Vulkan
 - Reads from the event log of Windows in which file a game crashed. If that file belongs to a wrapper, WiReWrap names it and offers to untick it. Nothing is sent.
+- Names the version of Gothic 1 and 2 it finds, and links to Union where the “report version” is missing that GD3D11 and LegacyAltRenderer need
+- Sets up Unreal Engine 1 Renderers for Unreal, Unreal Tournament, Deus Ex and a few other games, and takes them out again. It picks the package for the version of the game and enters the renderer in the game's settings; never by itself
+- Sets up D2DX or D2GL for Diablo II and starts the game with the switch they need; never by itself
+- Links to alternative renderers for Unreal, Deus Ex, Rune, The Wheel of Time, Nerf Arena Blast, X-COM: Enforcer and Klingon Honor Guard
+- In a narrow window, such as on a handheld, the side bar shrinks to its icons and opens with a button. On very wide screens the games stay side by side with their details, and options and updates use three columns.
+- Long lists of games respond at once to what is typed into the search field, and need far less memory. The search for games no longer slows down with many of them.
+- A second click while a game is starting no longer starts it twice
+- While several games are set up one after the other, what is decided for one of them meanwhile stays
+- A renderer that was entered in the settings of an Unreal game is taken out again even if its file is gone
+- The page “This PC” shows that it is reading, “Check for updates now” tells when everything is up to date, and a loaded configuration can be discarded
+- Setting up GD3D11, LegacyAltRenderer, D2DX, D2GL or the renderers for Unreal again keeps a file that an update of the game, a mod or you have put in the place of theirs since
+- Security: the button for the sound settings of Windows no longer opens a file of the same name that lies beside WiReWrap. Settings files and logs made for it can no longer keep WiReWrap busy for minutes.
 
 ## [1.0.0-beta.3] - 2027-01-01
 

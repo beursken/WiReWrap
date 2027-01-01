@@ -6,22 +6,17 @@
     <UserControl.Resources>
         <!-- (the labels are long for a narrow window) -->
         <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-            <Setter Property="ContentTemplate">
-                <Setter.Value>
-                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="ContentTemplate" Value="{StaticResource Wrapped}" />
         </Style>
         <Style TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
-            <Setter Property="ContentTemplate">
-                <Setter.Value>
-                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="ContentTemplate" Value="{StaticResource Wrapped}" />
         </Style>
     </UserControl.Resources>
-    <DockPanel>
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+    <!-- (on a very wide screen the list and the game stay close to each other) -->
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{l:Fit 1300}" /></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,16">
             <Button DockPanel.Dock="Right" VerticalAlignment="Center" Command="{Binding RemoveAll}" Margin="8,0,0,0" Visibility="{Binding CanRestoreAll, Converter={StaticResource Visible}}"
                     Content="{l:T 'Restore all'}" ToolTip="{l:T 'Brings back the original files and settings in every game that is set up'}" />
             <Button DockPanel.Dock="Right" VerticalAlignment="Center" Command="{Binding InstallAll}"
@@ -32,16 +27,15 @@
             </StackPanel>
         </DockPanel>
 
-        <Grid>
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="260" />
                 <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="*" MinWidth="312" MaxWidth="{l:Fit 460}" />
+                <ColumnDefinition Width="1.35*" MinWidth="312" MaxWidth="{l:Fit 600}" />
             </Grid.ColumnDefinitions>
 
             <DockPanel>
                 <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
-                    <Button Margin="0,8,8,0" Command="{Binding Scan}" Content="{l:T 'Search again'}" ToolTip="F5" AutomationProperties.AcceleratorKey="F5" />
                     <Button Margin="0,8,8,0" Command="{Binding Add}" Content="{l:T 'Add game'}" ToolTip="{l:T 'You can also drag a program file, a shortcut or a folder into the window'}" />
                     <Button Margin="0,8,8,0" Command="{Binding AddFolder}" Content="{l:T 'Search a folder'}" />
                 </WrapPanel>
@@ -62,9 +56,12 @@
                     </ScrollViewer>
                 </Expander>
                 <ContentControl DockPanel.Dock="Bottom" Content="{Binding Job}" Focusable="False" />
-                <ComboBox DockPanel.Dock="Top" Margin="0,0,0,8" ItemsSource="{Binding Choices}" SelectedItem="{Binding Show}" DisplayMemberPath="Label" HorizontalAlignment="Stretch"
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="8,0,0,0" Padding="7" Command="{Binding Scan}" Content="&#xE72C;" ToolTip="{l:T 'Search again (F5)'}" AutomationProperties.Name="{l:T 'Search again'}" AutomationProperties.AcceleratorKey="F5" />
+                    <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Show}" DisplayMemberPath="Label" HorizontalAlignment="Stretch"
                           AutomationProperties.Name="{l:T 'Which games are shown'}"
                           ToolTip="{l:T 'Sound: DirectSound or OpenAL. Graphics: a recommendation, or old interfaces such as DirectDraw, Direct3D 8 and Glide. Other: old controller interfaces, Games for Windows LIVE, and Special K for Direct3D 10 to 12.'}" />
+                </DockPanel>
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                     <TextBox x:Name="FilterBox" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnFilterKey"
                              ToolTip="{l:T 'Ctrl+F'}" AutomationProperties.Name="{l:T 'Search games by name'}" AutomationProperties.AcceleratorKey="{l:T 'Ctrl+F'}" />
@@ -98,6 +95,7 @@
                 </Grid>
                 <Grid>
                     <ListBox ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
                              HorizontalContentAlignment="Stretch" Padding="4,0" AutomationProperties.Name="{l:T 'Games found'}">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource Item}">
@@ -263,6 +261,7 @@
                                             <WrapPanel Margin="0,8,0,0">
                                                 <Button Command="{Binding Take}" Content="{l:T 'Take over recommendation'}" Margin="0,0,12,0" Visibility="{Binding CanTake, Converter={StaticResource Visible}}" />
                                                 <Button Style="{StaticResource LinkButton}" Command="{Binding OpenSource}" Content="{l:T 'Show source'}" VerticalAlignment="Center" Visibility="{Binding HasSource, Converter={StaticResource Visible}}" />
+                                                <Button Style="{StaticResource LinkButton}" Command="{Binding Discard}" Content="{l:T 'Discard'}" VerticalAlignment="Center" Visibility="{Binding IsLoaded, Converter={StaticResource Visible}}" />
                                             </WrapPanel>
                                         </StackPanel>
                                     </ContentControl>
@@ -314,12 +313,33 @@
                                         <Expander Header="{l:T 'Graphics and controllers'}" IsExpanded="{Binding ShowWrappers}" Visibility="{Binding HasWrapperOffers, Converter={StaticResource Visible}}" Margin="0,12,0,0">
                                             <StackPanel Margin="4,8,4,4">
                                                 <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'Only tick something here if the game has a problem: a wrapper can also make a game that runs well worse.'}" Margin="0,0,0,8" />
+                                                <StackPanel Visibility="{Binding Analysis.IsGothic, Converter={StaticResource Visible}}" Margin="0,0,0,8">
+                                                    <TextBlock Text="{Binding GothicText}" TextWrapping="Wrap" />
+                                                    <StackPanel Visibility="{Binding LacksReportVersion, Converter={StaticResource Visible}}">
+                                                        <Button Style="{StaticResource LinkButton}" Command="{Binding GetReportVersion}" Content="{l:T 'Get Union, which brings the report version along'}" />
+                                                        <TextBlock Style="{StaticResource Caption}" Text="{l:T 'The link opens in the browser. Afterwards search for games again (F5).'}" />
+                                                    </StackPanel>
+                                                </StackPanel>
                                                 <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[Gd3d11]}"><CheckBox IsChecked="{Binding UseGd3d11}" Content="{l:T 'GD3D11 for modern graphics in Gothic'}"
                                                           ToolTip="{l:T 'A wider view, shadows, reflections and more, with Direct3D 11. Not together with the other wrappers for graphics.'}" /></ContentControl>
                                                 <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Text="{l:T 'Settings: press F11 in the game.'}" Visibility="{Binding UseGd3d11, Converter={StaticResource Visible}}" />
                                                 <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[AltRenderer]}"><CheckBox IsChecked="{Binding UseAltRenderer}" Content="{l:T 'LegacyAltRenderer for Gothic with its old look'}"
                                                           ToolTip="{l:T 'If Gothic does not start or draws wrongly, as on newer graphics by Intel. Not together with the other wrappers for graphics.'}" /></ContentControl>
                                                 <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Text="{l:T 'Settings: a window of its own opens when the game starts.'}" Visibility="{Binding UseAltRenderer, Converter={StaticResource Visible}}" />
+                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[ForUnreal]}"><CheckBox IsChecked="{Binding UseUnreal}" Content="{l:T 'Newer renderer for Unreal Engine 1'}"
+                                                          ToolTip="{l:T 'Against wrong brightness, flicker and trouble with newer graphics cards. Not together with the other wrappers for graphics.'}" /></ContentControl>
+                                                <StackPanel Margin="24,0,0,0" Visibility="{Binding UseUnreal, Converter={StaticResource Visible}}">
+                                                    <RadioButton GroupName="Unreal" IsChecked="{Binding UseUnrealDirect3D9}" Content="Direct3D 9" />
+                                                    <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[UnrealDirect3D10]}"><RadioButton GroupName="Unreal" IsChecked="{Binding UseUnrealDirect3D10}" Content="Direct3D 10" ToolTip="{l:T 'Has the most effects. Needs the Visual C++ runtime and the DirectX files of June 2010.'}" /></ContentControl>
+                                                    <RadioButton GroupName="Unreal" IsChecked="{Binding UseUnrealOpenGl}" Content="OpenGL" />
+                                                    <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,4" Text="{l:T 'WiReWrap enters the renderer in the settings file of the game. “Restore original” brings back the one from before.'}" />
+                                                </StackPanel>
+                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[D2dx]}"><CheckBox IsChecked="{Binding UseD2dx}" Content="{l:T 'D2DX for Diablo II with Direct3D 11'}"
+                                                          ToolTip="{l:T 'A wider view and more frames per second. Alt+Enter switches between window and full screen. Not together with the other wrappers for graphics.'}" /></ContentControl>
+                                                <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[D2gl]}"><CheckBox IsChecked="{Binding UseD2gl}" Content="{l:T 'D2GL for Diablo II with OpenGL'}"
+                                                          ToolTip="{l:T 'Sharp text, shaders and more frames per second. Ctrl+O opens its settings in the game. Not together with the other wrappers for graphics.'}" /></ContentControl>
+                                                <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,4" Visibility="{Binding UsesGlideSwitch, Converter={StaticResource Visible}}"
+                                                           Text="{l:T 'For versions 1.09d to 1.14d, not for Battle.net: you can be banned there. It works only when the game starts with -3dfx. WiReWrap adds that when you start the game here or through its shortcut; for other shortcuts add it yourself.'}" />
                                                 <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[DgVoodoo]}"><CheckBox IsChecked="{Binding UseDgVoodoo}" Content="{l:T 'dgVoodoo 2 for old graphics'}" ToolTip="{l:T 'Against rendering errors, wrong colours, missing resolutions and slow drawing'}" /></ContentControl>
                                                 <StackPanel Margin="24,0,0,0" Visibility="{Binding UseDgVoodoo, Converter={StaticResource Visible}}">
                                                     <ContentControl Style="{StaticResource Offer}" Tag="{Binding Offers[DgDirectDraw]}"><CheckBox IsChecked="{Binding UseDirectDraw}" Content="{l:T 'DirectDraw and Direct3D 1 to 7'}" /></ContentControl>
@@ -377,11 +397,13 @@
                                         <ItemsControl ItemsSource="{Binding Links}" Focusable="False">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" Content="{Binding Text}" />
+                                                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" AutomationProperties.Name="{Binding Text}"><TextBlock Text="{Binding Text}" TextWrapping="Wrap" /></Button>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" Text="{l:T 'These open in the browser; WiReWrap does not install them. Install them first, then set up the game here: some use the same files as a wrapper.'}" />
+                                        <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" Visibility="{Binding HasRenderers, Converter={StaticResource Visible}}"
+                                                   Text="{l:T 'An alternative renderer draws the game in place of a wrapper for graphics, so use only one of them. Its page says which version of the game it needs and how to choose it.'}" />
                                     </StackPanel>
 
                                     <Separator Margin="0,8,0,4" />
@@ -543,5 +565,5 @@
                 </DockPanel>
             </Border>
         </Grid>
-    </DockPanel>
+    </Grid>
 </UserControl>

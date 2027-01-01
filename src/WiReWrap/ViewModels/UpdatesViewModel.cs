@@ -68,7 +68,7 @@ public sealed class UpdatesViewModel : ObservableObject
         var due = Components.Where(c => !quiet || c.Installed is not null && _main.Settings.IsDue(c.Name, DateTime.Now)).Select(c => (Func<Task>)(() => c.CheckAsync(Job.Stop))).ToList();
         if (App.IsOffered && (!quiet || _main.Settings.IsDue(AppUpdateViewModel.Name, DateTime.Now))) due.Add(() => App.CheckAsync(Job.Stop));
         if (due.Count == 0) return;
-        await Job.RunAsync(Texts.T("Checking for updates …"), async () =>
+        var ok = await Job.RunAsync(Texts.T("Checking for updates …"), async () =>
         {
             try { await Task.WhenAll(due.Select(check => check())); }
             catch (UserException e) when (quiet && e.IsLimit) { _main.Settings.LimitedAt = DateTimeOffset.Now; }
@@ -77,6 +77,7 @@ public sealed class UpdatesViewModel : ObservableObject
             finally { _main.SaveSettings(); }
         }, canCancel: true);
         Refresh();
+        if (ok && !quiet) _main.Tell(HasUpdate ? Texts.T("There is a new version") : Texts.T("Everything is up to date."));
     }
 
     /// <summary>Takes over packages and folders that the user already has, so that they need not be downloaded.</summary>

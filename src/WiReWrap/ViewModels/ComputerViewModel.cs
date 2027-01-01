@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json;
 using System.Windows.Input;
 using WiReWrap.Core;
@@ -16,12 +17,14 @@ public sealed class ComputerViewModel : ObservableObject
     public ComputerViewModel(MainViewModel main)
     {
         _main = main;
-        Refresh = new Command(() => RefreshAsync().Go());
+        Job = new Job(main);
+        Refresh = new Command(() => Job.RunAsync(Texts.T("Reading …"), RefreshAsync).Go(), () => Job.IsIdle);
         OpenScreen = new Command(() => main.Open("ms-settings:display"));
-        // (only the old window can set up more than two speakers)
-        OpenSound = new Command(() => main.Open("mmsys.cpl"));
+        // (only the old window can set up more than two speakers. With its folder: Windows would take one of that name beside this program first)
+        OpenSound = new Command(() => main.Open(Path.Combine(Environment.SystemDirectory, "mmsys.cpl")));
     }
 
+    public Job Job { get; }
     public ICommand Refresh { get; }
     public ICommand OpenScreen { get; }
     public ICommand OpenSound { get; }

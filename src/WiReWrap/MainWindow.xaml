@@ -24,14 +24,33 @@
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem"><ContentPresenter Margin="12,16,12,4" /></ControlTemplate>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid>
+                            <ContentPresenter x:Name="Text" Margin="12,16,12,4" />
+                            <Rectangle x:Name="Line" Height="1" Margin="0,8" Fill="{DynamicResource DividerStrokeColorDefaultBrush}" Visibility="Collapsed" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=l:MainWindow}}" Value="True">
+                                <Setter TargetName="Text" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+        <!-- (where only the signs are shown, the name comes up beside the mouse) -->
+        <Style x:Key="NavItem" TargetType="ListBoxItem" BasedOn="{StaticResource Item}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=l:MainWindow}}" Value="True">
+                    <Setter Property="ToolTip" Value="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource Self}}" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="{l:Fit 190}" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
@@ -39,11 +58,44 @@
             <RowDefinition />
         </Grid.RowDefinitions>
 
+        <!-- (as Windows' own programs do: in a narrow window only the signs, and the names once asked for) -->
         <DockPanel Grid.RowSpan="2">
-            <ComboBox DockPanel.Dock="Bottom" Margin="12,0,8,16" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberPath="Name"
+            <DockPanel.Style>
+                <Style TargetType="DockPanel">
+                    <Setter Property="Width" Value="{l:Fit 190}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=l:MainWindow}}" Value="True">
+                            <Setter Property="Width" Value="{l:Fit 54}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
+            <Button DockPanel.Dock="Top" Click="OnPaneButton" Content="&#xE700;" HorizontalAlignment="Left" Margin="10,12,0,-8" Padding="10,8" Background="Transparent" BorderBrush="Transparent"
+                    Visibility="{Binding IsNarrow, RelativeSource={RelativeSource AncestorType=l:MainWindow}, Converter={StaticResource Visible}}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                        <Setter Property="ToolTip" Value="{l:T 'Close navigation'}" />
+                        <Setter Property="AutomationProperties.Name" Value="{l:T 'Close navigation'}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=l:MainWindow}}" Value="True">
+                                <Setter Property="ToolTip" Value="{l:T 'Open navigation'}" />
+                                <Setter Property="AutomationProperties.Name" Value="{l:T 'Open navigation'}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <ComboBox DockPanel.Dock="Bottom" Margin="12,0,8,16" Visibility="{Binding HasNames, RelativeSource={RelativeSource AncestorType=l:MainWindow}, Converter={StaticResource Visible}}" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberPath="Name"
                       ToolTip="{l:T 'Language'}" AutomationProperties.Name="{l:T 'Language'}" />
-            <ListBox SelectedValuePath="Tag" SelectedValue="{Binding ShownPage}" Background="Transparent" BorderThickness="0" Padding="8,16,4,8"
-                     ItemContainerStyle="{StaticResource Item}" AutomationProperties.Name="{l:T 'Sections'}">
+            <ListBox ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnPageChosen" SelectedValuePath="Tag" SelectedValue="{Binding ShownPage}" Background="Transparent" BorderThickness="0" Padding="8,16,4,8"
+                     ItemContainerStyle="{StaticResource NavItem}" AutomationProperties.Name="{l:T 'Sections'}">
+                <ListBox.Resources>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=l:MainWindow}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ListBox.Resources>
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <Grid>
@@ -102,10 +154,12 @@
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="16" Tag="{x:Static vm:Page.Updates}" AutomationProperties.Name="{l:T 'Updates'}" AutomationProperties.HelpText="{Binding Updates.NewsText}">
                     <DockPanel>
-                        <l:Icon Style="{StaticResource NavIcon}" Text="&#xE895;" />
+                        <Grid>
+                            <l:Icon Style="{StaticResource NavIcon}" Text="&#xE895;" />
+                            <Ellipse Width="7" Height="7" Margin="12,-2,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                     ToolTip="{l:T 'There is a new version'}" Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}" />
+                        </Grid>
                         <TextBlock Text="{l:T 'Updates'}" />
-                        <Ellipse Width="8" Height="8" Margin="8,2,0,0" HorizontalAlignment="Left" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                 ToolTip="{l:T 'There is a new version'}" Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}" />
                     </DockPanel>
                 </ListBoxItem>
                 <ListBoxItem Grid.Row="17" Tag="{x:Static vm:Page.About}" AutomationProperties.Name="{l:T 'About'}">

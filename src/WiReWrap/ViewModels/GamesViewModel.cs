@@ -66,7 +66,7 @@ public sealed class GamesViewModel : ObservableObject
     /// <summary>A store may have updated or repaired the shown game while another window was in front.</summary>
     public void LookForUpdate()
     {
-        if (Selected is { Job.IsIdle: true } g && !_main.IsWriting) g.RefreshAsync().Go();
+        if (Selected is { Job.IsIdle: true } g && !_main.IsWriting) g.RefreshAsync(isGlance: true).Go();
     }
 
     internal async void LookAgain(bool isRepeat = false)
@@ -150,8 +150,18 @@ public sealed class GamesViewModel : ObservableObject
             _selected = value;
             Raise();
             Raise(nameof(HasSelection));
-            if (!_isSorting) value?.LookAsync().Go();
+            if (!_isSorting && value is not null) LookSoonAsync(value).Go();
         }
+    }
+    private long _chosenAt = long.MinValue / 2;
+
+    /// <summary>Whoever passes through the list with an arrow key wants to see the last game and not have all of them read from the disk.</summary>
+    private async Task LookSoonAsync(GameViewModel g)
+    {
+        var isPassing = Environment.TickCount64 - _chosenAt < 250;
+        _chosenAt = Environment.TickCount64;
+        if (isPassing) await Task.Delay(150);
+        if (g == Selected) await g.LookAsync();
     }
     /// <summary>Before another game is shown: what is still being written belongs to the one shown now.</summary>
     public event Action? Leaving;
@@ -361,7 +371,7 @@ public sealed class GamesViewModel : ObservableObject
         _main.PageIndex = (int)Page.Games;
         Select(game);
         // (it may still be looked at, or be set up)
-        while (!game.Job.IsIdle) await Task.Delay(50);
+        while (game.Job.IsRunning) await game.Job.Ended;
         game.Start.Execute(null);
     }
 
@@ -427,8 +437,14 @@ public sealed class GamesViewModel : ObservableObject
         _main.SaveSettings();
         Games.Remove(g);
         Selected = View.Cast<GameViewModel>().FirstOrDefault();
+        _forgotten = Environment.TickCount64;
         Update();
+        _main.Tell(Texts.F("{0} is off the list. Nothing was deleted.", g.Title));
     }
+
+    private long _forgotten = long.MinValue / 2;
+    /// <summary>Not at once after another one: the next game has the same button under the mouse.</summary>
+    public bool CanForget => Environment.TickCount64 - _forgotten > 1000;
 
     private static string Titles(List<GameViewModel> games) => string.Join("\n", games.Take(15).Select(g => "• " + g.Label)) + (games.Count > 15 ? "\n…" : "");
 
@@ -475,17 +491,19 @@ public sealed class GamesViewModel : ObservableObject
     private readonly List<(Job Job, Task End)> _many = [];
     /// <summary>Whether several games are being changed one after the other.</summary>
     public bool IsChangingMany => _many.Count > 0;
+    public Task ManyEnded => Task.WhenAll(_many.Select(m => m.End));
     /// <summary>The game that is being changed is finished, the others stay as they are.</summary>
     public Task StopManyAsync()
     {
         foreach (var (job, _) in _many) job.Cancel();
-        return Task.WhenAll(_many.Select(m => m.End));
+        return ManyEnded;
     }
 
     private async Task GoThroughAsync(IReadOnlyList<(GameViewModel Game, Engines Engines)> games, Job job, Func<int, string> done, bool delete)
     {
         var failed = new List<string>();
         var ok = 0;
+        var wanted = games.Select(g => g.Game.State.Wanted).ToList();
         var hadReal = games.Where(g => g.Game.State.Engines.HasFlag(Engines.Real)).Select(g => g.Game).ToList();
         if (!await job.RunAsync(Texts.T("Setting up games …"), async () =>
         {
@@ -494,6 +512,9 @@ public sealed class GamesViewModel : ObservableObject
                 var (g, engines) = games[i];
                 job.Text = g.JobText(engines) + $" ({i + 1}/{games.Count})";
                 job.Progress = (double)i / games.Count;
+                while (g.Job.IsRunning) await g.Job.Ended;
+                // (the user has decided otherwise for it meanwhile)
+                if (engines != Engines.None && g.State.Wanted != wanted[i]) continue;
                 try
                 {
                     // (a download for the game ends with it; what is being changed is brought to its end)

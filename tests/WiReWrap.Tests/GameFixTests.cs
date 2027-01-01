@@ -58,6 +58,11 @@ public class GameFixTests
         Assert.Equal([(FixStyle.Cvar, null, "r_mode", "3"), (FixStyle.Cvar, null, "a", "b c")], new SettingsFile(t["b.cfg"]).Entries());
         File.WriteAllText(t["c.ltx"], "snd_efx off\nvid_mode 800x600\n");
         Assert.Equal([(FixStyle.Words, null, "snd_efx", "off"), (FixStyle.Words, null, "vid_mode", "800x600")], new SettingsFile(t["c.ltx"]).Entries());
+        // (made to keep a pattern busy: this took a minute)
+        File.WriteAllText(t["d.ini"], "[A]\r\nb=1\r\na=" + new string(' ', 1900) + "x\rx\r\n");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal([(FixStyle.Ini, "A", "b", "1")], new SettingsFile(t["d.ini"]).Entries());
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5));
     }
 
     [Theory]

@@ -63,6 +63,8 @@ public sealed class AppUpdateViewModel : ObservableObject
             var (store, progress, stop) = (_main.Store, Job.Reporter, Job.Stop);
             var program = await Task.Run(() => store.FetchAppAsync(release, progress, stop), stop);
             Job.CanCancel = false;
+            if (_main.Games.IsChangingMany) Job.Text = Texts.T("Waiting until the games are done …");
+            while (_main.Games.IsChangingMany) await _main.Games.ManyEnded;
             // (something may have been set during the download, and the new program is not to start beside this one)
             if (!await _main.SettleOptionsAsync()) throw new DeclinedException("");
             await _main.WriteAsync(() => SelfUpdate.Replace(_build.Exe, program));

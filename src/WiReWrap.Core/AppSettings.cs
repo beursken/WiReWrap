@@ -34,6 +34,9 @@ public sealed class AppSettings
     /// <summary>Settings files of games in which EAX was turned on, with the values they had before.</summary>
     public Dictionary<string, Dictionary<string, string>> EaxBefore { get; set; } = [];
 
+    /// <summary>The same for games with Unreal Engine 1 that were told to use another renderer.</summary>
+    public Dictionary<string, Dictionary<string, string>> RendererBefore { get; set; } = [];
+
     /// <summary>Values that were changed in the settings files and registry keys of games. Replaced as a whole: a search on another thread reads it.</summary>
     public IReadOnlyList<AppliedFix> Fixes { get; set; } = [];
 

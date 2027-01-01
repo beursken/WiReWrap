@@ -50,7 +50,7 @@ public sealed partial class ComponentStore
                 // (not the whole disk: the unpacked files lie where the user points to, or a little below)
                 var files = Directory.EnumerateFiles(path, "*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 6 })
                     .Select(f => { stop.ThrowIfCancellationRequested(); return Path.GetRelativePath(path, f).Replace('\\', '/'); }).ToList();
-                foreach (var (kind, top, found) in Find(files))
+                foreach (var (kind, top, found) in Find(files, stop))
                     Add(kind, Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(path, top))), null, temp => CopyAll(found, temp, (from, to) => Guard(Path.GetFileName(to), () => File.Copy(Path.Combine(path, from), to))));
             }
             return (packages, extras, failed);
@@ -79,7 +79,7 @@ public sealed partial class ComponentStore
             else if (IsTar(name))
             {
                 var entries = ReadTar(name, data, _ => true).GroupBy(e => e.Name).ToDictionary(g => g.Key, g => g.First().Content);
-                foreach (var (kind, _, found) in Find([.. entries.Keys]))
+                foreach (var (kind, _, found) in Find([.. entries.Keys], stop))
                     Add(kind, file, sha, temp => CopyAll(found, temp, (from, to) => WriteTo(to, entries[from])));
             }
             else if (IsPackage(name))
@@ -88,7 +88,7 @@ public sealed partial class ComponentStore
                 {
                     using var zip = OpenZip(data);
                     var entries = zip.Entries.GroupBy(e => e.FullName.Replace('\\', '/')).ToDictionary(g => g.Key, g => g.First());
-                    foreach (var (kind, _, found) in Find([.. entries.Keys]))
+                    foreach (var (kind, _, found) in Find([.. entries.Keys], stop))
                         if (found.Sum(f => entries[f.From].Length) <= MaxPackage) Add(kind, file, sha, temp => CopyAll(found, temp, (from, to) => Extract(entries[from], to)));
                 }
                 catch (InvalidDataException e) { throw new UserException(Texts.F("{0} is damaged or no ZIP file.", name), e); }
@@ -113,7 +113,7 @@ public sealed partial class ComponentStore
 
     private static MemoryStream Stream(byte[] data) => new(data, 0, data.Length, false, publiclyVisible: true);
 
-    private static bool IsKnown(string name) => Extra.IsPackageName(name) || Enum.GetValues<ComponentKind>().Any(k => Of(k).IsAsset(name));
+    private static bool IsKnown(string name) => Extra.IsPackageName(name) || Enum.GetValues<ComponentKind>().Any(k => k != ComponentKind.UnrealRenderers && Of(k).IsAsset(name));
 
     private static void CopyAll(IEnumerable<(string From, string To)> files, string folder, Action<string, string> copy)
     {
@@ -126,14 +126,16 @@ public sealed partial class ComponentStore
     }
 
     /// <summary>The projects among these files, with the folder each begins in and where its files go.</summary>
-    internal static IEnumerable<(ComponentKind Kind, string Top, IReadOnlyList<(string From, string To)> Files)> Find(IReadOnlyList<string> entries)
+    internal static IEnumerable<(ComponentKind Kind, string Top, IReadOnlyList<(string From, string To)> Files)> Find(IReadOnlyList<string> entries, CancellationToken stop = default)
     {
-        foreach (var kind in Enum.GetValues<ComponentKind>())
+        // (the renderers for Unreal come as one package for each game, which alone would not be complete)
+        foreach (var kind in Enum.GetValues<ComponentKind>().Where(k => k != ComponentKind.UnrealRenderers))
         {
             var needed = Of(kind).Needed;
             var tops = new HashSet<string>();
             foreach (var e in entries.Where(e => e.EndsWith(Path.GetFileName(needed[0]), StringComparison.OrdinalIgnoreCase)))
             {
+                stop.ThrowIfCancellationRequested();
                 var at = 0;
                 do
                 {
@@ -145,6 +147,7 @@ public sealed partial class ComponentStore
             // (the renderers for Gothic are found from the folder System as well as from the one around it)
             foreach (var top in tops.Where(t => !t.EndsWith("+HRTF/", StringComparison.Ordinal) && !(t.EndsWith("System/", StringComparison.Ordinal) && tops.Contains(t[..^"System/".Length]))))
             {
+                stop.ThrowIfCancellationRequested();
                 var files = entries.Where(e => e.StartsWith(top, StringComparison.Ordinal)).Select(e => (From: e, To: Place(kind, e[top.Length..])!)).Where(f => f.To is not null).DistinctBy(f => f.To, StringComparer.OrdinalIgnoreCase).ToList();
                 if (needed.All(n => files.Any(f => f.To.Equals(n, StringComparison.OrdinalIgnoreCase)))) yield return (kind, top, files);
             }
@@ -177,6 +180,8 @@ public sealed partial class ComponentStore
             ComponentKind.XLiveLessNess when info.ProductName == "XLiveLessNess" => info.FileVersion,
             // (both say nothing about themselves, but nothing else comes with these files)
             ComponentKind.Gd3d11 or ComponentKind.AltRenderer => "",
+            ComponentKind.D2dx when info.ProductName == "D2DX" => info.FileVersion,
+            ComponentKind.D2gl when info.ProductName == "D2GL" => info.FileVersion,
             ComponentKind.DDrawCompat when info.ProductName == "DDrawCompat" => info.FileVersion,
             // (says nothing about itself, but nothing else comes with these files)
             ComponentKind.DxWnd => "",
@@ -193,11 +198,7 @@ public sealed partial class ComponentStore
     public async Task<Origin> FindOriginAsync(LocalPackage package, CancellationToken stop = default)
     {
         if (package.Sha256 is not { } sha) return new(null);
-        List<Release> releases;
-        if (package.Kind == ComponentKind.DxWnd) releases = [await GetLatestAsync(package.Kind, stop)];
-        else if (package.Kind == ComponentKind.Dsoal) releases = await DsoalBuildsAsync(stop);
-        else if (package.Kind == ComponentKind.XLiveLessNess) releases = await XllnReleasesAsync(stop);
-        else releases = await ReleasesAsync(package.Kind, stop);
+        var releases = package.Kind == ComponentKind.DxWnd ? [await GetLatestAsync(package.Kind, stop)] : await OffersAsync(package.Kind, stop);
         // (more than a hundred versions for testing may have come since)
         if (package.Kind == ComponentKind.Gd3d11 && releases.Count == 0) releases = [await GetLatestAsync(package.Kind, stop)];
         return releases.Find(r => sha.Equals(r.Sha256, StringComparison.OrdinalIgnoreCase)) is { } own ? new(own)

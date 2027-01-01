@@ -55,6 +55,14 @@ public enum Engines
     Gd3d11 = 8388608,
     /// <summary>LegacyAltRenderer: Gothic 1 and 2 drawn as before, but through Direct3D 9, 12, Vulkan or OpenGL.</summary>
     AltRenderer = 16777216,
+    /// <summary>The renderers for Unreal Engine 1, of which the game uses one.</summary>
+    UnrealDirect3D9 = 33554432,
+    UnrealDirect3D10 = 67108864,
+    UnrealOpenGl = 134217728,
+    /// <summary>D2DX: Diablo II on Direct3D 11, in place of Glide.</summary>
+    D2dx = 268435456,
+    /// <summary>D2GL: the same on OpenGL.</summary>
+    D2gl = 536870912,
 
     /// <summary>What is changed in the program file itself.</summary>
     Marks = LargeAddress | OneCore,
@@ -63,6 +71,10 @@ public enum Engines
     DxWrapper = DxDirectDraw | DxDDrawCompat | DxDirect3D8 | DxDirect3D9,
     /// <summary>What was made for Gothic 1 and 2 only.</summary>
     ForGothic = Gd3d11 | AltRenderer,
+    ForUnreal = UnrealDirect3D9 | UnrealDirect3D10 | UnrealOpenGl,
+    ForDiablo = D2dx | D2gl,
+    /// <summary>What was made for certain games only, and draws them in place of everything else here.</summary>
+    ForOneGame = ForGothic | ForUnreal | ForDiablo,
 }
 
 /// <summary>How a game asks for controllers.</summary>
@@ -88,8 +100,15 @@ public sealed record GameAnalysis(Bits Bits, bool DirectSound, bool OpenAl, Engi
     public bool IsGothic { get; init; }
     /// <summary>The program in its folder that the renderers for Gothic know, by its name, or null.</summary>
     public string? GothicProgram { get; init; }
-    /// <summary>Whether that is the program looked at.</summary>
+    /// <summary>Which Gothic in which version, as far as the program tells.</summary>
+    public string? GothicVersion { get; init; }
+    /// <summary>Whether GothicProgram is the program looked at.</summary>
     public bool IsKnownGothic { get; init; }
+    /// <summary>One of the games with Unreal Engine 1 that there are renderers for, in whatever version.</summary>
+    public bool IsUnreal { get; init; }
+    /// <summary>The renderers' package for this version of it, or null.</summary>
+    public string? UnrealPackage { get; init; }
+    public bool IsDiabloII { get; init; }
     /// <summary>The highest version of EAX whose marks are in the game's files, or 0.</summary>
     public int Eax { get; init; }
     /// <summary>The game is known for EAX, but this version of it cannot use it.</summary>
@@ -116,11 +135,13 @@ public static partial class GameAnalyzer
 
     // replacements themselves name each other: they say nothing about the game
     internal static readonly HashSet<string> Replacements = new(
-        ["dsound.dll", "winmm.dll", "openal32.dll", "defopenal32.dll", "soft_oal.dll", "wrap_oal.dll", "ct_oal.dll", .. Wrappers.FileNames],
+        ["dsound.dll", "winmm.dll", "openal32.dll", "defopenal32.dll", "soft_oal.dll", "wrap_oal.dll", "ct_oal.dll", .. Wrappers.FileNames.Except(UnrealEngine.Names)],
         StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Whether a DLL replaces one of Windows, or came with one that does: with the renderers for Gothic many do.</summary>
-    internal static bool IsReplacement(string file) => Path.GetFileName(file) is var name && (Replacements.Contains(name) || OfRenderer().IsMatch(name));
+    internal static bool IsReplacement(string file) => Path.GetFileName(file) is var name && (Replacements.Contains(name) || OfRenderer().IsMatch(name)
+        // (a game may have one of its own under these names)
+        || UnrealEngine.Names.Contains(name, StringComparer.OrdinalIgnoreCase) && Installer.IsNoted(file));
 
     /// <summary>The programs in a game's folder that could be the game, the likeliest first.</summary>
     public static IReadOnlyList<string> FindExecutables(string dir, string title, string? hint = null)
@@ -179,6 +200,7 @@ public static partial class GameAnalyzer
         var emulator = EmulatorOf(Path.GetFileNameWithoutExtension(exe));
         var isGothic = Gothic.Is(dir);
         var known = isGothic ? Gothic.KnownProgram(exe) : null;
+        var unreal = UnrealEngine.Look(exe);
         // (why, the note on the game says)
         return (emulator is null ? Decide(pe.Bits, ds, al, wave, info, fmod) is var found && isWithoutEax ? found with { Recommended = Engines.None, Reason = "" } : found : new(pe.Bits, false, false, Engines.None, Texts.Mark("This program plays the game for an old system and does its sound itself: reAL has no effect there."))) with
         {
@@ -191,7 +213,8 @@ public static partial class GameAnalyzer
             Newer = (seen.Overlaps(["d3d10.dll", "d3d10_1.dll"]) ? NewDirect3D.Direct3D10 : 0) | (seen.Contains("d3d11.dll") ? NewDirect3D.Direct3D11 : 0) | (seen.Contains("d3d12.dll") ? NewDirect3D.Direct3D12 : 0),
             // (FMOD brings the marks of every version with it)
             Eax = fmod ? 0 : EaxMarks.Where(m => seen.Contains(m.Mark)).Select(m => m.Version).DefaultIfEmpty().Max(),
-            IsGothic = isGothic, GothicProgram = known, IsKnownGothic = known is not null && known.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase),
+            IsGothic = isGothic, GothicVersion = isGothic ? Gothic.VersionOf(exe) : null, GothicProgram = known, IsKnownGothic = known is not null && known.Equals(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase),
+            IsUnreal = unreal.IsGame, UnrealPackage = unreal.Package, IsDiabloII = DiabloII.Is(exe),
             IsWithoutEax = isWithoutEax, LargeAddress = pe.LargeAddress, OneCore = pe.OneCore, Year = pe.Year, Protection = pe.Protection, Emulator = emulator,
         };
     }
@@ -301,6 +324,7 @@ public static partial class GameAnalyzer
                     b[^kept..].CopyTo(buffer);
                 }
         }
+        // (what has been read until then counts: the analysis is a guess in any case)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         finally { ArrayPool<byte>.Shared.Return(buffer); }
         if (seen.Contains("directsoundcreate")) seen.Add(Ds);

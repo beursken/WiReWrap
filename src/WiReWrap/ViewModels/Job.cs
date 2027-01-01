@@ -23,6 +23,7 @@ public sealed class Job(MainViewModel main) : ObservableObject
 
     public bool IsRunning => _done is not null;
     public bool IsIdle => _done is null;
+    public Task Ended => _done?.Task ?? Task.CompletedTask;
 
     // ---------------------------------------------------------------- cancelling
 
@@ -55,7 +56,7 @@ public sealed class Job(MainViewModel main) : ObservableObject
     /// <summary>Runs the work, after what is running here already; trouble goes to the caller.</summary>
     public async Task RunOrThrowAsync(string text, Func<Task> work, bool canCancel = false)
     {
-        while (_done is { } running) await running.Task;
+        while (IsRunning) await Ended;
         var done = _done = new TaskCompletionSource();
         Text = text;
         Progress = 0;

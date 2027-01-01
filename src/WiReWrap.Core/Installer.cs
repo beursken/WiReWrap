@@ -38,6 +38,9 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
     public string? DDrawCompatVersion { get; init; }
     public string? Gd3d11Version { get; init; }
     public string? AltRendererVersion { get; init; }
+    public string? UnrealVersion { get; init; }
+    public string? D2dxVersion { get; init; }
+    public string? D2glVersion { get; init; }
     /// <summary>Files under a wrapper's name that are not ours, separated by "|".</summary>
     public string ForeignWrappers { get; init; } = "";
     /// <summary>What WiReWrap has noted beside the game cannot be read, so nothing can be told from this state.</summary>
@@ -68,6 +71,9 @@ public sealed record InstallState(string? RealVersion, bool Winmm, string? OpenA
         ComponentKind.DDrawCompat => DDrawCompatVersion,
         ComponentKind.Gd3d11 => Gd3d11Version,
         ComponentKind.AltRenderer => AltRendererVersion,
+        ComponentKind.UnrealRenderers => UnrealVersion,
+        ComponentKind.D2dx => D2dxVersion,
+        ComponentKind.D2gl => D2glVersion,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -143,7 +149,7 @@ public static class Installer
             IsUnreadable = read is null,
             Wrappers = ours.Where(IsHere).Aggregate(Engines.None, (all, e) => all | e.Value.Engine) & ~Engines.Sound,
             DsoalVersion = Version(Engines.Dsoal), DgVoodooVersion = Version(Engines.DgVoodoo), DInputTo8Version = Version(Engines.DInputTo8), XidiVersion = Version(Engines.Xidi), DxWndVersion = Version(Engines.DxWnd), DxWrapperVersion = Version(Engines.DxWrapper), DxvkVersion = Version(Engines.Dxvk), SpecialKVersion = Version(Engines.SpecialK), XLiveLessNessVersion = Version(Engines.XLiveLessNess), DDrawCompatVersion = Version(Engines.DDrawCompat),
-            Gd3d11Version = Version(Engines.Gd3d11), AltRendererVersion = Version(Engines.AltRenderer),
+            Gd3d11Version = Version(Engines.Gd3d11), AltRendererVersion = Version(Engines.AltRenderer), UnrealVersion = Version(Engines.ForUnreal), D2dxVersion = Version(Engines.D2dx), D2glVersion = Version(Engines.D2gl),
             ForeignWrappers = string.Join('|', Core.Wrappers.FileNames.Where(n => File.Exists(Path.Combine(dir, n)) && !ours.Any(e => e.Key.Equals(n, StringComparison.OrdinalIgnoreCase))
                 && !(n == "winmm.dll" && winmm is not null))),
             Loaders = string.Join('|', loaders),
@@ -152,6 +158,9 @@ public static class Installer
             ReShade = new[] { "D3D8.dll", "D3D9.dll", "opengl32.dll" }.Select(n => Path.Combine(dir, n)).Any(f => File.Exists(f) && FileMarks.Describe(f).Contains("ReShade", StringComparison.OrdinalIgnoreCase)),
         };
     }
+
+    /// <summary>Whether WiReWrap has put a file of this name into the folder.</summary>
+    internal static bool IsNoted(string file) => ReadManifest(Path.GetDirectoryName(file)!)?.ContainsKey(Path.GetFileName(file)) == true;
 
     /// <summary>What a file in the folder of a game belongs to, if it was set up here.</summary>
     public static Engines EngineOf(string exe, string file)
@@ -501,11 +510,17 @@ public static class Installer
     {
         var backup = s.Path + s.Backup;
         if (!s.WasPut || !File.Exists(backup) || SameFile(s.Path, backup)) return null;
-        var n = 1;
-        while (File.Exists($"{backup}-{n}")) n++;
-        var older = $"{backup}-{n}";
+        var older = FreeName(backup);
         Patience.Move(backup, older);
         return older;
+    }
+
+    /// <summary>Under which name a backup is kept when its own is needed for a newer one.</summary>
+    internal static string FreeName(string backup)
+    {
+        var n = 1;
+        while (File.Exists($"{backup}-{n}")) n++;
+        return $"{backup}-{n}";
     }
 
     private static void Remove(Slot s)

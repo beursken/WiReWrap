@@ -51,15 +51,15 @@ public sealed partial class GameScanner(GameDatabase database)
             })
             .OfType<FoundGame>().ToList();
 
-        var found = new Dictionary<string, FoundGame>(StringComparer.OrdinalIgnoreCase);
+        var found = new Dictionary<string, (FoundGame Game, string Folder)>(StringComparer.OrdinalIgnoreCase);
         // (a game of the lists first: a collection that holds one is no game of its own beside it)
-        foreach (var g in games.OrderBy(g => g.Info is null))
+        foreach (var (g, folder) in games.AsParallel().AsOrdered().WithCancellation(stop).Select(g => (g, RealPath(g.Folder))).ToList().OrderBy(g => g.g.Info is null))
         {
             // the same folder under two names (store and registry, or a link to it): the first, better source stays
-            if (found.Values.Any(o => (g.Info is null || o.Info == g.Info) && (Inside(o.Folder, g.Folder) || Inside(RealPath(o.Folder), RealPath(g.Folder))))) continue;
-            found.TryAdd(g.Exe, g);
+            if (found.Values.Any(o => (g.Info is null || o.Game.Info == g.Info) && (Inside(o.Game.Folder, g.Folder) || Inside(o.Folder, folder)))) continue;
+            found.TryAdd(g.Exe, (g, folder));
         }
-        return [.. found.Values.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase)];
+        return [.. found.Values.Select(f => f.Game).OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase)];
     }
 
     /// <summary>What these have installed is a game, whatever it is called. The registry and the disk are full of other programs.</summary>

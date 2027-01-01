@@ -35,10 +35,12 @@ public sealed class IntrosViewModel : ObservableObject
     public IReadOnlyList<VideoMove> BringingBack => [.. Skipped.Select(v => new VideoMove(v.File, false))];
 
     /// <summary>Looks for the films again. That reads the whole folder, so it is done only for the game in view and where something is set aside.</summary>
-    public async Task LookAsync()
+    public async Task LookAsync(bool isGlance = false)
     {
         if (_main.Games.Selected != _game && Skipped.Count == 0) return;
+        if (isGlance && _last.Exe == _game.Exe && Environment.TickCount64 - _last.At < 5 * 60_000) return;
         var (id, exe) = (++_look, _game.Exe);
+        _last = (exe, Environment.TickCount64);
         var videos = await Task.Run(() => IntroVideos.Find(exe, _found.Folder, _found.Info));
         if (id != _look || exe != _game.Exe) return;
         // (the files have the last word: a repair of the game may have brought a film back, and the program's own settings may be lost)
@@ -57,6 +59,8 @@ public sealed class IntrosViewModel : ObservableObject
         else Rows = [.. videos.Select(v => new IntroViewModel(this, v))];
         Raise("");
     }
+
+    private (string? Exe, long At) _last;
 
     internal async Task TurnAsync(IReadOnlyList<VideoMove> moves)
     {

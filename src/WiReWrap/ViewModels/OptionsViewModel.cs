@@ -160,13 +160,7 @@ public sealed class OptionsViewModel : ObservableObject
     {
         ComponentKind.Real => g.Is32Bit,
         ComponentKind.OpenAlSoft => g.CanUseOpenAl,
-        ComponentKind.DgVoodoo => g.HasDgVoodoo,
-        ComponentKind.DxWnd => g.HasDxWnd,
-        ComponentKind.DxWrapper => g.HasDxWrapper,
-        ComponentKind.DDrawCompat => g.HasDDrawCompat,
-        ComponentKind.Dxvk => g.HasDxvk,
-        ComponentKind.SpecialK => g.HasSpecialK,
-        _ => g.HasXidi,
+        _ => (g.State.Engines & Wrappers.EnginesOf(Kind)) != 0,
     };
 
     private bool _isDirty;
@@ -306,6 +300,11 @@ public sealed class OptionsViewModel : ObservableObject
     {
         var (kind, path, store, game) = (Kind, FilePath, _main.Store, Scope?.Game);
         if (path.Length == 0 || Options.Any(o => o.HasError)) return false;
+        if (Job.IsRunning)
+        {
+            _main.Tell(Texts.F("{0} could not be saved yet, because something is still running there: {1}", Title, Job.Text), true);
+            return false;
+        }
         var isNew = false;
         var changes = Options.Where(o => o.IsDirty).Select(o => (o.Option, o.Value)).ToList();
         if (!await Job.RunAsync(Texts.T("Saving …"), () => _main.WriteAsync(() =>

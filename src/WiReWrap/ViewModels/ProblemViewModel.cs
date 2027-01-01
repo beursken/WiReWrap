@@ -22,9 +22,26 @@ public sealed class ProblemViewModel : ObservableObject
     public ProblemViewModel(MainViewModel main, GameViewModel game)
     {
         (_main, _game) = (main, game);
-        Try = new Command(() => TryAsync().Go(), () => _game.Job.IsIdle && CanTry);
-        Helped = new Command(Keep, () => _game.Job.IsIdle && IsTrying);
-        HelpedNot = new Command(() => TakeBackAsync().Go(), () => _game.Job.IsIdle && IsTrying);
+        Try = new Command(() => AloneAsync(TryAsync).Go(), () => IsIdle && CanTry);
+        Helped = new Command(Keep, () => IsIdle && IsTrying);
+        HelpedNot = new Command(() => AloneAsync(TakeBackAsync).Go(), () => IsIdle && IsTrying);
+    }
+
+    /// <summary>A setting of Windows is changed a moment before it is noted here what came of it: until then, the same remedy would be next again.</summary>
+    private bool _isBusy;
+    private bool IsIdle => !_isBusy && _game.Job.IsIdle;
+
+    private async Task AloneAsync(Func<Task> work)
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        Refresh();
+        try { await work(); }
+        finally
+        {
+            _isBusy = false;
+            Refresh();
+        }
     }
 
     public IReadOnlyList<ProblemChoice> Choices =>
@@ -62,7 +79,7 @@ public sealed class ProblemViewModel : ObservableObject
     private Trial? Trial => Search.Trial is { } t && t.After == _game.State.Wanted
         && (Remedies.InWindows(t.Remedy, true) is null || _game.Compatibility.IsChanged) ? t : null;
     public bool IsTrying => Trial is not null;
-    public bool CanChoose => !IsTrying;
+    public bool CanChoose => !_isBusy && !IsTrying;
 
     private IReadOnlyList<Remedy> Left => [.. Remedies.For(Search.Problem, _game.Situation).Except(Search.Tried)];
     private Remedy? Next => !IsTrying && Left is [var first, ..] ? first : null;
@@ -93,6 +110,7 @@ public sealed class ProblemViewModel : ObservableObject
             Problem.WrongPicture or Problem.Stutters => Texts.T("without the wrappers for graphics"),
             _ => Texts.T("without any wrapper"),
         },
+        Remedy.ForThisGame => string.Join(", ", RecommendationViewModel.NamesOf(Remedies.ForThisGame(_game.Analysis))),
         Remedy.DgVoodoo => "dgVoodoo 2",
         Remedy.Real => "reAL",
         Remedy.OpenAlSoft => "OpenAL Soft",
@@ -113,6 +131,7 @@ public sealed class ProblemViewModel : ObservableObject
     private static string WhatIs(Remedy r) => r switch
     {
         Remedy.Without => Texts.T("Takes out what is set up here, to see whether that is the cause."),
+        Remedy.ForThisGame => Texts.T("Made for this very game: draws it in a way that suits today’s graphics cards."),
         Remedy.DgVoodoo => Texts.T("Translates old graphics for today’s graphics cards. Helps many games from about 1996 to 2005."),
         Remedy.DDrawCompat => Texts.T("Corrects old graphics without replacing them."),
         Remedy.Dxvk => Texts.T("Draws the game with Vulkan, another way to the graphics card."),

@@ -11,6 +11,7 @@
                 <Button Command="{Binding OpenScreen}" Content="{l:T 'Screen settings of Windows'}" Margin="0,0,8,4" />
                 <Button Command="{Binding OpenSound}" Content="{l:T 'Sound settings of Windows'}" Margin="0,0,0,4" />
             </WrapPanel>
+            <ContentControl Content="{Binding Job}" Focusable="False" />
             <TextBlock Style="{StaticResource Subtle}" Text="{l:T 'Reading …'}" Visibility="{Binding IsReading, Converter={StaticResource Visible}}" />
             <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding IsRead, Converter={StaticResource Visible}}">
                 <StackPanel>

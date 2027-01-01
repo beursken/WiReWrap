@@ -14,7 +14,7 @@ public enum GameFilter { All, Eax, Sound, Graphics, Other, SetUp }
 /// <summary>Tells what makes sense for a game on this computer, from its program, its folder and what the computer has.</summary>
 public static class Suitability
 {
-    private static readonly Version OldestVulkan = new(1, 4), OldestDirect3D = new(10, 0), Direct3D11 = new(11, 0);
+    private static readonly Version OldestVulkan = new(1, 4), OldestDirect3D = new(10, 0), Direct3D11 = new(11, 0), Direct3D101 = new(10, 1);
 
     /// <summary>What speaks against a part for this game, or null.</summary>
     /// <param name="pc">Null as long as it is not known.</param>
@@ -41,6 +41,15 @@ public static class Suitability
         if ((part & Engines.ForGothic) != 0 && !a.IsGothic) return Never(Texts.T("Only for Gothic 1 and 2."));
         if (part == Engines.Gd3d11 && pc?.Direct3D is { } can && can < Direct3D11) return Never(Texts.F("Needs a graphics card with Direct3D {0}.", Direct3D11));
 
+        if ((part & Engines.ForUnreal) != 0)
+        {
+            if (!a.IsUnreal) return Never(Texts.T("Only for Unreal, Unreal Tournament, Deus Ex and a few other games with Unreal Engine 1."));
+            if (a.UnrealPackage is null) return Never(Texts.T("Not made for this version of the game. The newer patches by OldUnreal bring renderers of their own.")) with { CanChange = true };
+            if (part == Engines.UnrealDirect3D10 && pc?.Direct3D is { } has && has < OldestDirect3D) return Never(Texts.F("Needs a graphics card with Direct3D {0}.", OldestDirect3D));
+        }
+        if ((part & Engines.ForDiablo) != 0 && !a.IsDiabloII) return Never(Texts.T("Only for Diablo II."));
+        if (part == Engines.D2dx && pc?.Direct3D is { } knows && knows < Direct3D101) return Never(Texts.F("Needs a graphics card with Direct3D {0}.", Direct3D101));
+
         // ---- what makes no sense
         if (a.Emulator is { } emulator) return Hardly(Texts.F("The game runs in {0}, which does this itself.", emulator));
         if (antiCheat.Count > 0 && (isMark || part is Engines.Dxvk or Engines.SpecialK or Engines.XLiveLessNess or Engines.DDrawCompat)) return Hardly(Texts.F("The game has protection against cheating ({0}), which can take this for cheating.", string.Join(", ", antiCheat)));
@@ -54,7 +63,7 @@ public static class Suitability
         if ((part & Engines.ForGothic) != 0)
             return a.IsKnownGothic ? null : Hardly(a.GothicProgram is { } other
                 ? Texts.F("Most likely does not know this program. Choose {0} above instead.", other)
-                : Texts.T("Most likely does not know this version of the game. It needs Gothic 1.08k or Gothic II: Night of the Raven 2.6 as “report version”, which Union and SystemPack need as well.")) with { CanChange = true };
+                : Texts.T("Most likely does not know this version of the game.")) with { CanChange = true };
         return part switch
         {
             // (some games name Direct3D 9 nowhere and use it all the same)
@@ -97,7 +106,8 @@ public static class Suitability
         var fits = Engines.None;
         if (kind == GameFilter.Graphics)
         {
-            fits = advised & (Engines.DgVoodoo | Engines.D3drm | Engines.DxWnd | Engines.DxWrapper | Engines.Dxvk | Engines.DDrawCompat | Engines.ForGothic);
+            fits = advised & (Wrappers.Drawing | Engines.D3drm);
+            fits |= Remedies.ForThisGame(a);
             // (what draws with something newer as well, or with OpenGL, asks the old interfaces only about the graphics card)
             if (a is { Emulator: null, Newer: 0, OpenGl: false, DrawsOtherwise: false } && (a.Graphics & (Engines.DgDirectDraw | Engines.DgDirect3D8 | Engines.DgGlide | Engines.D3drm)) != 0)
                 fits |= a.Graphics | (a.Graphics.HasFlag(Engines.DgDirectDraw) ? Engines.DDrawCompat : 0);

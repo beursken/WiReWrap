@@ -46,7 +46,9 @@ public sealed class RuntimeViewModel : ObservableObject
         }
         catch (Exception e) when (restart && !Job.IsUsersWish(e)) { throw new UserException(_main.TextOf(e) + "\n" + Texts.T("Please restart Windows before you play."), e); }
         finally { Refresh(); }
-        _main.Tell(restart ? Texts.T("The Visual C++ runtime is installed. Please restart Windows before you play.") : Texts.T("The Visual C++ runtime is installed."));
+        // (as an error it stays when the next message comes)
+        if (restart) _main.Tell(Texts.T("The Visual C++ runtime is installed. Please restart Windows before you play."), error: true);
+        else _main.Tell(Texts.T("The Visual C++ runtime is installed."));
     });
 
     private async Task InstallAsync()

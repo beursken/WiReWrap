@@ -70,8 +70,8 @@ public static partial class OldParts
         List<string> beside;
         try { beside = [.. Directory.EnumerateFiles(dir, "*.dll").Take(MaxFiles)]; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
-        // (what the wrappers need, they say themselves)
-        var asked = beside.Where(f => !GameAnalyzer.IsReplacement(f)).Prepend(exe)
+        // (what the wrappers need, they say themselves; but one of the renderers for Unreal needs the old DirectX files)
+        var asked = beside.Where(f => !GameAnalyzer.IsReplacement(f) || Path.GetFileName(f).Equals(UnrealEngine.Direct3D10, StringComparison.OrdinalIgnoreCase)).Prepend(exe)
             .Select(PeFile.Read).Where(p => p.Bits == bits).SelectMany(p => p.Imports).Distinct(StringComparer.OrdinalIgnoreCase);
         return [.. asked.Select(dll => (Dll: dll, Part: PartOf(dll))).Where(x => x.Part is { } part && !IsThere(x.Dll, part)).Select(x => x.Part!.Value).Distinct().Order()];
 

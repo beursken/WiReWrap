@@ -18,11 +18,11 @@ public sealed partial class GameViewModel
             _choice = value;
             if (Limiter is null) ForgetLimit();
             if (UseDxWnd && _canWrite is null) LookAsync().Go();
-            RaiseAll(nameof(IsLocked), nameof(Offers), nameof(HasWrapperOffers), nameof(HasMarkOffers), nameof(ShowAllText), nameof(CanShowAll), nameof(UseReal), nameof(UseWinmm), nameof(UseDsoal), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
-                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDDrawCompat), nameof(UseGd3d11), nameof(UseAltRenderer), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseXLiveLessNess), nameof(IsLive), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign), nameof(CanTryWithout), nameof(TryWithoutText));
+            RaiseAll(nameof(IsLocked), nameof(UseReal), nameof(UseWinmm), nameof(UseDsoal), nameof(UseOpenAl), nameof(ApplyText), nameof(UseDgVoodoo), nameof(UseDirectDraw), nameof(UseDirect3D8), nameof(UseDirect3D9), nameof(UseGlide), nameof(UseGlideSplash),
+                nameof(UseD3drm), nameof(UseDInputTo8), nameof(UseXidi), nameof(UseDxWnd), nameof(UseDxWrapper), nameof(UseDxDirectDraw), nameof(UseDxDDrawCompat), nameof(UseDxDirect3D8), nameof(UseDxDirect3D9), nameof(UseDDrawCompat), nameof(UseGd3d11), nameof(UseAltRenderer), nameof(UseUnreal), nameof(UseUnrealDirect3D9), nameof(UseUnrealDirect3D10), nameof(UseUnrealOpenGl), nameof(UseD2dx), nameof(UseD2gl), nameof(UsesGlideSwitch), nameof(UseDxvk), nameof(UseSpecialK), nameof(UseXLiveLessNess), nameof(IsLive), nameof(UseLargeAddress), nameof(UseOneCore), nameof(Replaced), nameof(HasReplaced), nameof(Together), nameof(HasTogether), nameof(Foreign), nameof(HasForeign), nameof(CanTryWithout), nameof(TryWithoutText));
             RefreshLimit();
             Recommended.RefreshPlan();
-            Problems.Refresh();
+            RefreshOffers();
         }
     }
     public bool UseReal { get => Choice.HasFlag(Engines.Real); set => Take(Engines.Real, value); }
@@ -50,14 +50,21 @@ public sealed partial class GameViewModel
     public bool UseDDrawCompat { get => Has(Engines.DDrawCompat); set => Take(Engines.DDrawCompat, value); }
     public bool UseGd3d11 { get => Has(Engines.Gd3d11); set => Take(Engines.Gd3d11, value); }
     public bool UseAltRenderer { get => Has(Engines.AltRenderer); set => Take(Engines.AltRenderer, value); }
+    public bool UseUnreal { get => Has(Engines.ForUnreal); set { if (value != UseUnreal) Choice = Wrappers.Adjust(value ? Choice | Engines.UnrealDirect3D9 : Choice & ~Engines.ForUnreal, Engines.ForUnreal, Analysis); } }
+    public bool UseD2dx { get => Has(Engines.D2dx); set => Take(Engines.D2dx, value); }
+    public bool UseD2gl { get => Has(Engines.D2gl); set => Take(Engines.D2gl, value); }
+    public bool UsesGlideSwitch => Has(Engines.ForDiablo);
     public bool UseDxvk { get => Has(Engines.Dxvk); set => Take(Engines.Dxvk, value); }
     public bool UseSpecialK { get => Has(Engines.SpecialK); set => Take(Engines.SpecialK, value); }
     public bool UseXLiveLessNess { get => Has(Engines.XLiveLessNess); set => Take(Engines.XLiveLessNess, value); }
-    // (one of four: a button that goes out says nothing, the one that comes on does)
+    // (one of several: a button that goes out says nothing, the one that comes on does)
     public bool UseDxDirectDraw { get => Has(Engines.DxDirectDraw); set { if (value) Take(Engines.DxDirectDraw, true); } }
     public bool UseDxDDrawCompat { get => Has(Engines.DxDDrawCompat); set { if (value) Take(Engines.DxDDrawCompat, true); } }
     public bool UseDxDirect3D8 { get => Has(Engines.DxDirect3D8); set { if (value) Take(Engines.DxDirect3D8, true); } }
     public bool UseDxDirect3D9 { get => Has(Engines.DxDirect3D9); set { if (value) Take(Engines.DxDirect3D9, true); } }
+    public bool UseUnrealDirect3D9 { get => Has(Engines.UnrealDirect3D9); set { if (value) Take(Engines.UnrealDirect3D9, true); } }
+    public bool UseUnrealDirect3D10 { get => Has(Engines.UnrealDirect3D10); set { if (value) Take(Engines.UnrealDirect3D10, true); } }
+    public bool UseUnrealOpenGl { get => Has(Engines.UnrealOpenGl); set { if (value) Take(Engines.UnrealOpenGl, true); } }
     public bool UseLargeAddress { get => Has(Engines.LargeAddress); set => Take(Engines.LargeAddress, value); }
     public bool UseOneCore { get => Has(Engines.OneCore); set => Take(Engines.OneCore, value); }
 
@@ -81,7 +88,9 @@ public sealed partial class GameViewModel
     private string LimitWanted => IsLimited ? LimitText.Trim() : NoLimit;
     private bool HasNewLimit => Limiter is not null && (_limitOn is not null || _limitText is not null) && LimitWanted != LimitNow;
 
-    public bool CanLimit => Limiter is not null || (Choice & (Engines.DxWnd | Engines.DxWrapper | Engines.ForGothic)) == 0 && Wrappers.FrameLimiterFor(Analysis) != Engines.None;
+    public bool CanLimit => Limiter is not null || (Choice & (Engines.DxWnd | Engines.DxWrapper | Engines.ForOneGame)) == 0 && NewLimiter != Engines.None;
+    /// <summary>What can be ticked for the limit, if nothing speaks against it.</summary>
+    private Engines NewLimiter => !Analysis.DrawsOtherwise && Wrappers.FrameLimiterFor(Analysis) is var e && Single(e).All(p => ObstacleTo(p) is null) ? e : Engines.None;
     public bool IsLimited
     {
         get => _limitOn ?? LimitNow != NoLimit;
@@ -91,7 +100,7 @@ public sealed partial class GameViewModel
             _limitOn = value;
             if (value && Limiter is null)
             {
-                _tickedForLimit = Wrappers.FrameLimiterFor(Analysis);
+                _tickedForLimit = NewLimiter;
                 ShowWrappers = true;
                 Choice |= _tickedForLimit;
             }
@@ -120,6 +129,8 @@ public sealed partial class GameViewModel
         get
         {
             if (UseGd3d11) return Texts.T("GD3D11 does this itself: press F11 in the game.");
+            if (UseUnreal) return Texts.T("The renderer does this itself: enter “preferences” in the console of the game and look for FrameRateLimit under “Rendering”.");
+            if (UseD2dx) return Texts.T("D2DX keeps to the frame rate of the screen by itself.");
             if (!CanLimit) return Texts.T("No wrapper can do this for the game as it is ticked here. Set the highest frame rate in the settings of the graphics driver instead.");
             if (HasLimitError) return Texts.F("Please enter a whole number from {0} to {1}.", LimitRange.Least, LimitRange.Most);
             var text = Limiter is { } l && IsLimited ? Texts.F("{0} does this.", ComponentStore.NameOf(l.Kind)) : Texts.T("For games that run too fast, or whose mouse does.");
@@ -129,7 +140,7 @@ public sealed partial class GameViewModel
 
     internal void RefreshLimit()
     {
-        RaiseAll(nameof(CanLimit), nameof(IsLimited), nameof(LimitText), nameof(HasLimitError), nameof(LimitHint));
+        RaiseAll(nameof(CanLimit), nameof(IsLimited), nameof(LimitText), nameof(LimitHint));
         RefreshChanges();
         CommandManager.InvalidateRequerySuggested();
     }
@@ -179,7 +190,7 @@ public sealed partial class GameViewModel
     /// <summary>What does not suit the game is only in the way. What this computer lacks is shown with the reason: that can change.</summary>
     private bool IsHidden(Engines part) => ((Choice | State.Engines) & part) == 0 && Suitability.Of(part, Analysis, null, AntiCheats) is { CanChange: false };
 
-    private static readonly Engines[] WrapperParts = [Engines.Gd3d11, Engines.AltRenderer, Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk, Engines.SpecialK, Engines.D3drm, Engines.DInputTo8, Engines.Xidi];
+    private static readonly Engines[] WrapperParts = [Engines.Gd3d11, Engines.AltRenderer, Engines.ForUnreal, Engines.D2dx, Engines.D2gl, Engines.DgVoodoo, Engines.DxWnd, Engines.DxWrapper, Engines.DDrawCompat, Engines.Dxvk, Engines.SpecialK, Engines.D3drm, Engines.DInputTo8, Engines.Xidi];
     private static readonly Engines[] SubParts = [Engines.DgDirectDraw, Engines.DgDirect3D8, Engines.DgDirect3D9, Engines.DgGlide];
     private int HiddenCount => WrapperParts.Concat([Engines.Real, Engines.Dsoal, Engines.OpenAlSoft]).Concat(Is32Bit ? [Engines.LargeAddress, Engines.OneCore] : []).Concat(UseDgVoodoo ? SubParts : []).Count(IsHidden);
 
@@ -189,6 +200,17 @@ public sealed partial class GameViewModel
     public bool ShowAll { get => _showAll; set { if (Set(ref _showAll, value)) RefreshOffers(); } }
     public bool CanShowAll => ShowAll || HiddenCount > 0;
     public string ShowAllText => HiddenCount is > 0 and var n ? Texts.F("Also show what does not suit this game ({0})", n) : Texts.T("Also show what does not suit this game");
+
+    /// <summary>Which Gothic this is, and whether the renderers made for it know it.</summary>
+    public string GothicText => string.Join(" ", new[]
+    {
+        Analysis.GothicVersion is { } v ? Texts.F("Recognised: {0}.", v) : Texts.T("The version of the game was not recognised."),
+        Analysis.IsKnownGothic ? Texts.T("It is the “report version” that GD3D11 and LegacyAltRenderer need.")
+            : LacksReportVersion ? Texts.T("GD3D11 and LegacyAltRenderer need the “report version” of Gothic 1.08k or of Gothic II: Night of the Raven 2.6.") : null,
+    }.OfType<string>());
+    /// <summary>No program in the folder is one. Otherwise the offers say which one to choose.</summary>
+    public bool LacksReportVersion => Analysis is { IsGothic: true, GothicProgram: null };
+    public ICommand GetReportVersion => new Command(() => _main.Open(Gothic.ReportVersionPage));
 
     internal void RefreshOffers()
     {
@@ -288,6 +310,8 @@ public sealed partial class GameViewModel
     /// <summary>Asks what has to be asked before this choice is set up.</summary>
     private async Task<bool> MayApplyAsync()
     {
+        var choice = Choice;
+        if ((choice & Engines.ForUnreal) != 0 && !await Job.RunAsync(JobText(choice), () => RendererSettingsAsync(Exe, choice, Engines.None))) return false;
         if (Choice.HasFlag(Engines.RealWinmm) && !State.Winmm && !_main.Store.HasRealWinmm && !_main.Ask(new(Texts.T("winmm.dll from reAL"),
                 Texts.T("Microsoft Defender reported the winmm.dll of reAL 3.2.2 as “Trojan:Win32/Wacatac.H!ml” on 28 December 2026, a judgement made by machine learning. One day later it reported neither that file nor the one of 3.3.0. Both were rebuilt from their source code and are identical except for the time stamp; a review of that source code found nothing harmful. So this was most likely a false alarm.\n\nOnly games that play their sound through waveOut or A3D need this file. WiReWrap changes nothing about your antivirus software: if it blocks the file, the file is not installed.\n\nDownload it anyway?"),
                 Texts.T("Download"), Texts.T("Cancel")) { IsWarning = true })) return false;
@@ -386,7 +410,8 @@ public sealed partial class GameViewModel
     /// <summary>After the last game with reDM: Windows would go on loading it for every program that plays music through DirectMusic.</summary>
     private async Task OfferReDmOffAsync()
     {
-        if (!_main.Registered.IsReDmHere || _main.Games.Games.Any(g => g.UsesReDm)) return;
+        var games = _main.Games.Games.ToList();
+        if (!_main.Registered.IsReDmHere || await Task.Run(() => games.Any(g => g.UsesReDm))) return;
         if (_main.Ask(new(Texts.T("Turn off reDM for Windows too?"),
                 Texts.T("No game that is set up here uses reDM any more, but it is still registered as DirectMusic for your user account. That does no harm: it passes everything on to Windows. Only keep it if a game that is not in the list uses it."),
                 Texts.T("Turn off"), Texts.T("Keep")) { IsDoDefault = true })) await Job.RunAsync(Texts.T("Adjusting Windows …"), _main.Real.UnregisterReDmAsync);
@@ -446,8 +471,12 @@ public sealed partial class GameViewModel
         if (asks && delete.Count > 0 && !_main.Ask(new(Title,
                 Texts.F("Also delete the settings that WiReWrap has made for this game?\n\n{0}\n\nIf you keep them, they apply again as soon as you set up the game anew.", string.Join("\n", delete.Select(f => "• " + Path.GetFileName(f)))),
                 Texts.T("Delete"), Texts.T("Keep")))) delete = [];
-        var hadReDm = !engines.HasFlag(Engines.Real) && UsesReDm;
-        var ok = await Job.RunAsync(JobText(engines), () => ApplyCoreAsync(engines, fixes, delete, undo, wanted), canCancel: true);
+        var hadReDm = false;
+        var ok = await Job.RunAsync(JobText(engines), async () =>
+        {
+            hadReDm = !engines.HasFlag(Engines.Real) && await Task.Run(() => UsesReDm);
+            await ApplyCoreAsync(engines, fixes, delete, undo, wanted);
+        }, canCancel: true);
         _main.Games.Update();
         if (ok && hadReDm) await OfferReDmOffAsync();
         if (ok) _main.Tell(DoneText(engines));
@@ -468,11 +497,21 @@ public sealed partial class GameViewModel
     /// <summary>Brings the game's folder to the given state, after what is under way for this game.</summary>
     public Task ApplyAsync(Engines engines, bool delete = false) => Job.RunOrThrowAsync(JobText(engines), () => ApplyCoreAsync(engines, engines == Engines.None ? All : FixPlan.None, delete ? OwnFiles() : []), canCancel: true);
 
+    /// <summary>The file in which a game with the Unreal Engine names its renderer. Without it there is no use in downloading one.</summary>
+    private async Task<string?> RendererSettingsAsync(string exe, Engines engines, Engines old)
+    {
+        if (((engines | old) & Engines.ForUnreal) == 0) return null;
+        var file = await Task.Run(() => UnrealEngine.SettingsOf(exe));
+        return file is null && (engines & Engines.ForUnreal) != 0
+            ? throw new UserException(Texts.F("{0} has not written its settings yet, and the renderer is chosen in them. Start the game once, end it and try again.", Title)) : file;
+    }
+
     /// <summary>Uses the components kept here and fetches what is missing.</summary>
     private async Task ApplyCoreAsync(Engines engines, FixPlan fixes, IReadOnlyList<string> delete, bool undo = false, IReadOnlyList<RecommendedSetting>? wanted = null)
     {
         // (bringing back what was there is always possible)
         if (!undo && (engines != Engines.None || fixes.On.Count > 0)) await CheckCompleteAsync(Exe);
+        var (renderer, unreal) = (engines & Engines.ForUnreal, await RendererSettingsAsync(Exe, engines, State.Wanted));
         if (engines.HasFlag(Engines.Real)) await _main.EnsureAsync(ComponentKind.Real, Job);
         if (engines.HasFlag(Engines.OpenAlSoft)) await _main.EnsureAsync(ComponentKind.OpenAlSoft, Job);
         if (engines.HasFlag(Engines.RealWinmm)) await _main.EnsureWinmmAsync(Job.Stop);
@@ -497,6 +536,8 @@ public sealed partial class GameViewModel
         Job.CanCancel = false;
         var before = _main.Settings.EaxBefore.ToDictionary(e => e.Key, e => e.Value);
         (string File, Dictionary<string, string>? Before)? eax = null;
+        var hadRenderer = State.Engines & Engines.ForUnreal;
+        var rendererBefore = unreal is null ? null : _main.Settings.RendererBefore.GetValueOrDefault(unreal);
         List<string> made = [];
         var (result, isDone) = (FixResult.None, false);
         try
@@ -521,6 +562,13 @@ public sealed partial class GameViewModel
                     }
                     // (what the list or the user wants for the same value goes first)
                     edits = [.. edits, .. more.ExceptBy(edits.Select(e => e.Where), e => e.Where)];
+                }
+                // (only when it changes: in the game the user may have chosen another one since. Taking it back touches only what is ours)
+                if (unreal is not null && (renderer == 0 || renderer != hadRenderer))
+                {
+                    var choose = UnrealEngine.Restoring(unreal, rendererBefore);
+                    if (renderer != 0) (choose, rendererBefore) = UnrealEngine.Choosing(unreal, renderer, rendererBefore);
+                    edits = [.. edits.ExceptBy(choose.Select(e => e.Where), e => e.Where), .. choose];
                 }
                 try
                 {
@@ -557,6 +605,11 @@ public sealed partial class GameViewModel
             }
             // (a repair, or an attempt that has changed nothing, is not the change to undo)
             if (isDone && engines != old || !result.IsEmpty) Fixes.Remember(result);
+            if (isDone && unreal is not null)
+            {
+                if (renderer == 0) _main.Settings.RendererBefore.Remove(unreal);
+                else if (rendererBefore is not null) _main.Settings.RendererBefore[unreal] = rendererBefore;
+            }
             _main.SaveSettings();
             // (what the user has ticked stays for another try)
             await RefreshAsync(resetChoice: isDone);

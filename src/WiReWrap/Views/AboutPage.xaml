@@ -28,7 +28,7 @@
                     <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Sound'}" />
                     <TextBlock Style="{StaticResource Prose}" Text="{l:T 'Since Windows Vista, DirectSound no longer gives older games 3D sound and EAX. reAL, DSOAL or OpenAL Soft compute both, for every sound device that Windows knows, including Realtek chips on the mainboard.'}" />
                     <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Graphics'}" />
-                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'dgVoodoo 2, DDrawCompat, dxwrapper and DXVK help with Glide, DirectDraw and Direct3D up to 9, DxWnd with games that only know full screen. GD3D11 and LegacyAltRenderer are made for Gothic 1 and 2. Special K adds HDR and a steadier frame rate from Direct3D 10. The frame rate can be limited.'}" />
+                    <TextBlock Style="{StaticResource Prose}" Text="{l:T 'dgVoodoo 2, DDrawCompat, dxwrapper and DXVK help with Glide, DirectDraw and Direct3D up to 9, DxWnd with games that only know full screen. GD3D11 and LegacyAltRenderer are made for Gothic 1 and 2, D2DX and D2GL for Diablo II, and Unreal Engine 1 Renderers for Unreal, Deus Ex and others. Special K adds HDR and a steadier frame rate from Direct3D 10. The frame rate can be limited.'}" />
                     <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Controllers and Games for Windows LIVE'}" />
                     <TextBlock Style="{StaticResource Prose}" Text="{l:T 'dinputto8 and Xidi help with mouse, keyboard and Xbox controllers. XLiveLessNess stands in for Games for Windows LIVE.'}" />
                     <TextBlock Style="{StaticResource SmallTitle}" Margin="0,12,0,0" Text="{l:T 'Windows and the game itself'}" />
@@ -53,6 +53,9 @@
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/narzoul/DDrawCompat" Content="{l:T 'DDrawCompat by narzoul (0BSD)'}" />
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/kirides/GD3D11" Content="{l:T 'GD3D11 by ataulien, Kirides and others (GPL)'}" />
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/SaiyansKing/Gothic-LegacyAltRenderer" Content="{l:T 'LegacyAltRenderer by SaiyansKing (MIT)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/theastropath/UnrealEngine1Renderers" Content="{l:T 'Unreal Engine 1 Renderers by theastropath and others'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/Jarcho/d2dx" Content="{l:T 'D2DX by bolrog and Jarcho (GPL)'}" />
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/bayaraa/d2gl" Content="{l:T 'D2GL by Bayaraa (GPL)'}" />
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/doitsujin/dxvk" Content="{l:T 'DXVK by Philip Rebohle and others (zlib)'}" />
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://github.com/SpecialKO/SpecialK" Content="{l:T 'Special K by Andon Coleman and others (GPL)'}" />
                     <Button Style="{StaticResource LinkButton}" Command="{Binding Open}" CommandParameter="https://gitlab.com/GlitchyScripts/xlivelessness" Content="{l:T 'XLiveLessNess by Glitchy Scripts (LGPL)'}" />

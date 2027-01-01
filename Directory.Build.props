@@ -7,6 +7,5 @@
     <!-- Where the program looks for new versions of itself. GitHub Actions sets this; other builds do not look. -->
     <GitHubRepository Condition="'$(GitHubRepository)' == ''">$(GITHUB_REPOSITORY)</GitHubRepository>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 </Project>

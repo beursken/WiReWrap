@@ -7,7 +7,7 @@ public enum SoundState { NoSound, DeviceFailed, Plain, A3d, Eax }
 
 /// <summary>What a game's last run looked like in the log of reAL or OpenAL Soft, the one inside DSOAL included.</summary>
 /// <param name="Eax">The highest EAX version used; 0 where the log does not say (OpenAL Soft).</param>
-public sealed record SoundCheck(ComponentKind Kind, SoundState State, int Eax, DateTime When)
+public sealed record SoundCheck(SoundState State, int Eax, DateTime When)
 {
     public bool IsGood => State is SoundState.Eax or SoundState.A3d;
 }
@@ -175,20 +175,20 @@ public static partial class SoundLog
             : A3dMade().IsMatch(text) ? SoundState.A3d
             : DeviceOpen().IsMatch(text) ? SoundState.Plain
             : text.Contains("device init failed") ? SoundState.DeviceFailed : SoundState.NoSound;
-        return new SoundCheck(ComponentKind.Real, state, eax, when);
+        return new SoundCheck(state, eax, when);
     }
 
     internal static SoundCheck? ParseAlsoft(string text, DateTime when)
     {
         if (!text.Contains("Initializing library v")) return null;
         var state = text.Contains("Reverb commit:") ? SoundState.Eax : text.Contains("Post-start:") ? SoundState.Plain : SoundState.NoSound;
-        return new SoundCheck(ComponentKind.OpenAlSoft, state, 0, when);
+        return new SoundCheck(state, 0, when);
     }
 
     [GeneratedRegex(@"^\[ *\d+ \w+\] reAL .* loaded into ([^\r\n]+)", RegexOptions.Multiline)] private static partial Regex Runs();
-    [GeneratedRegex(@"\]   module: .* \(pid (\d+)\)")] private static partial Regex ProcessId();
+    [GeneratedRegex(@"\]   module: .{0,500} \(pid (\d+)\)")] private static partial Regex ProcessId();
     [GeneratedRegex(@"\]   redm=1 ")] private static partial Regex WithReDm();
     [GeneratedRegex(@"\] EAX (\d)\.0 in use")] private static partial Regex EaxInUse();
-    [GeneratedRegex(@"\] A3D: made for .*: A3D")] private static partial Regex A3dMade();
-    [GeneratedRegex(@"\] WASAPI: \d+ Hz.* ch, ")] private static partial Regex DeviceOpen();
+    [GeneratedRegex(@"\] A3D: made for .{0,300}: A3D")] private static partial Regex A3dMade();
+    [GeneratedRegex(@"\] WASAPI: \d+ Hz.{0,300} ch, ")] private static partial Regex DeviceOpen();
 }

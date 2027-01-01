@@ -5,7 +5,7 @@
              xmlns:l="clr-namespace:WiReWrap">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <Grid Margin="0,0,16,0">
-            <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{l:Fit 1136}" /></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{l:Fit 1712}" /></Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Updates'}" />
                 <ContentControl Style="{StaticResource Hint}" Margin="0,0,0,12" Visibility="{Binding HasOutdated, Converter={StaticResource Visible}}">
@@ -57,7 +57,7 @@
                                             <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" />
                                             <TextBlock Style="{StaticResource SubtleProse}" Text="{Binding About}" Margin="0,2,12,0" />
                                             <TextBlock Text="{Binding InstalledText}" Margin="0,8,0,0" />
-                                            <TextBlock Style="{StaticResource Latest}" Text="{Binding LatestText}" />
+                                            <TextBlock Style="{StaticResource Latest}" Text="{Binding LatestText}" Visibility="{Binding HasLatestText, Converter={StaticResource Visible}}" />
                                         </StackPanel>
                                     </DockPanel>
                                     <ContentControl Content="{Binding Job}" Focusable="False" />
@@ -77,7 +77,7 @@
                                         <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding Install}" Content="{l:T 'Update'}" Visibility="{Binding IsComplete, Converter={StaticResource Visible}}" />
                                         <StackPanel>
                                             <TextBlock Text="{l:T 'Visual C++ runtime by Microsoft'}" Style="{StaticResource SectionTitle}" />
-                                            <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'Xidi and the renderers for Gothic need it, and so do many games. It comes directly from Microsoft; WiReWrap checks the signature and starts Microsoft’s own setup.'}" Margin="0,2,12,0" />
+                                            <TextBlock Style="{StaticResource SubtleProse}" Text="{l:T 'Xidi and the renderers for Gothic and Diablo II need it, and so do many games. It comes directly from Microsoft; WiReWrap checks the signature and starts Microsoft’s own setup.'}" Margin="0,2,12,0" />
                                             <TextBlock Text="{Binding Text32}" Margin="0,8,0,0" />
                                             <TextBlock Text="{Binding Text64}" />
                                         </StackPanel>

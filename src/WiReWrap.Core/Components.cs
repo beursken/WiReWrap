@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
 
-public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK, XLiveLessNess, DDrawCompat, Gd3d11, AltRenderer }
+public enum ComponentKind { Real, Dsoal, OpenAlSoft, DgVoodoo, DInputTo8, Xidi, DxWnd, DxWrapper, Dxvk, SpecialK, XLiveLessNess, DDrawCompat, Gd3d11, AltRenderer, UnrealRenderers, D2dx, D2gl }
 
 public enum ExtraKind { D3drm, GlideSplash }
 
@@ -38,7 +38,11 @@ public sealed record Release(string Version, string AssetName, string Url, strin
 {
     /// <summary>The user's own package or folder that it was taken from instead of being downloaded.</summary>
     public string? Source { get; init; }
+    /// <summary>All packages, where the release has one for each game. The first is the one named above.</summary>
+    public IReadOnlyList<ReleasePart>? Parts { get; init; }
 }
+
+public sealed record ReleasePart(string AssetName, string Url, string? Sha256);
 
 /// <summary>Trouble the user can do something about: the text is shown as it is.</summary>
 public sealed class UserException(string message, Exception? inner = null) : Exception(message, inner)
@@ -80,9 +84,16 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         // (not the packages for debugging)
         ComponentKind.Gd3d11 => new("GD3D11", "kirides/GD3D11", "GD3D11", a => Gd3d11Zip().IsMatch(a), ["ddraw.dll", @"GD3D11\Bin\g1.dll", @"GD3D11\Bin\g2a.dll"]),
         ComponentKind.AltRenderer => new("LegacyAltRenderer", "SaiyansKing/Gothic-LegacyAltRenderer", "LegacyAltRenderer", a => a.Equals("LegacyAltRenderer.zip", StringComparison.OrdinalIgnoreCase), ["ddraw.dll", "dxvk2.dll", "wined3d.dll"]),
+        ComponentKind.UnrealRenderers => new("Unreal Engine 1 Renderers", "theastropath/UnrealEngine1Renderers", "UnrealEngine1Renderers", a => UnrealEngine.Packages.Any(p => a.Equals(p + ".zip", StringComparison.OrdinalIgnoreCase)),
+            [.. UnrealEngine.Packages.SelectMany(p => UnrealEngine.Names.Select(n => $@"{p}\{n}"))]),
+        // (not the package whose pictures lie in files of their own)
+        ComponentKind.D2dx => new("D2DX", "Jarcho/d2dx", "d2dx", a => D2dxZip().IsMatch(a), ["glide3x.dll", "d2fps.dll"]),
+        ComponentKind.D2gl => new("D2GL", "bayaraa/d2gl", "d2gl", a => D2glZip().IsMatch(a), ["glide3x.dll", "d2gl.mpq"]),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
+    [GeneratedRegex(@"^d2dx-\d{4}-\d\d-\d\d\.zip$", RegexOptions.IgnoreCase)] private static partial Regex D2dxZip();
+    [GeneratedRegex(@"^D2GL\.v\d+(\.\d+)+\.zip$", RegexOptions.IgnoreCase)] private static partial Regex D2glZip();
     [GeneratedRegex(@"^GD3D11-v\d+(\.\d+)+\.zip$", RegexOptions.IgnoreCase)] private static partial Regex Gd3d11Zip();
     [GeneratedRegex(@"^DDrawCompat-v\d+(\.\d+)+\.zip$", RegexOptions.IgnoreCase)] private static partial Regex DDrawCompatZip();
     [GeneratedRegex(@"^v(\d+)_(\d+)_(\d+)(_fx\d+)?_build\.rar$", RegexOptions.IgnoreCase)] private static partial Regex DxWndRar();
@@ -93,6 +104,13 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     [GeneratedRegex(@"^DSOAL(_r\d+)?\.zip$", RegexOptions.IgnoreCase)] private static partial Regex DsoalZip();
     [GeneratedRegex(@"(?<![A-Za-z0-9])r\d+(?![A-Za-z0-9])")] private static partial Regex DsoalBuild();
     [GeneratedRegex(@"^dgVoodoo\d+(_\d+)*\.zip$", RegexOptions.IgnoreCase)] private static partial Regex DgVoodooZip();
+
+    /// <summary>Packages from before GitHub named checksums, as they were there on 1 January 2027: another file at that address is refused.</summary>
+    private static readonly Dictionary<string, string> KnownSums = new()
+    {
+        ["https://github.com/Jarcho/d2dx/releases/download/v0.103.4/d2dx-2024-02-25.zip"] = "1a7804721a2b0ce681436aad779296ab6ec8e0e61416b0361e452729bfc01f3b",
+        ["https://github.com/bayaraa/d2gl/releases/download/v1.3.3/D2GL.v1.3.3.zip"] = "33862ab74f314f9e72f992dd8850f8bfd0d6533ef0e4a0015867fc6524125ea2",
+    };
 
     public static string NameOf(ComponentKind kind) => Of(kind).Name;
     public static string Repository(ComponentKind kind) => Of(kind).Repository;
@@ -149,13 +167,18 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     public async Task<Release> GetLatestAsync(ComponentKind kind, CancellationToken stop = default)
     {
         if (kind == ComponentKind.DxWnd) return PickDxWnd(await AskAsync<SfAnswer>($"https://sourceforge.net/projects/{Repository(kind)}/best_release.json", stop));
-        if (kind == ComponentKind.Dsoal) return (await DsoalBuildsAsync(stop)).MaxBy(r => r.Version, VersionComparer.Instance) ?? throw new UserException(Texts.T("GitHub gave an empty answer."));
-        if (kind == ComponentKind.XLiveLessNess) return (await XllnReleasesAsync(stop)).MaxBy(r => r.Version, VersionComparer.Instance) ?? throw new UserException(Texts.T("GitLab offers no suitable package of XLiveLessNess at the moment."));
-        // (all its versions are marked as prereleases, so there is no "latest" one)
-        if (kind == ComponentKind.DDrawCompat) return (await ReleasesAsync(kind, stop)).MaxBy(r => r.Version, VersionComparer.Instance) ?? throw new UserException(Texts.T("GitHub gave an empty answer."));
+        // (all versions of DDrawCompat are marked as prereleases, so there is no "latest" one)
+        if (kind is ComponentKind.Dsoal or ComponentKind.XLiveLessNess or ComponentKind.DDrawCompat)
+            return (await OffersAsync(kind, stop)).MaxBy(r => r.Version, VersionComparer.Instance)
+                ?? throw new UserException(kind == ComponentKind.XLiveLessNess ? Texts.T("GitLab offers no suitable package of XLiveLessNess at the moment.") : Texts.T("GitHub gave an empty answer."));
         // (GitHub leaves drafts and prereleases out here, so OpenAL Soft's nightly builds are never offered)
         return Pick(kind, await AskGitHubAsync(Repository(kind), stop));
     }
+
+    private Task<List<Release>> OffersAsync(ComponentKind kind, CancellationToken stop) => kind switch
+    {
+        ComponentKind.Dsoal => DsoalBuildsAsync(stop), ComponentKind.XLiveLessNess => XllnReleasesAsync(stop), _ => ReleasesAsync(kind, stop),
+    };
 
     /// <summary>The releases of a project on GitHub that have a package for here, the newest hundred.</summary>
     private async Task<List<Release>> ReleasesAsync(ComponentKind kind, CancellationToken stop) =>
@@ -212,7 +235,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         using var zip = new ZipArchive(await FetchAsync(release.Url, release.AssetName, release.Sha256, progress, stop), ZipArchiveMode.Read);
         var entry = zip.Entries.FirstOrDefault(e => e.FullName.Equals("WiReWrap.exe", StringComparison.OrdinalIgnoreCase))
                     ?? throw new UserException(Texts.F("The package {0} lacks {1}.", release.AssetName, "WiReWrap.exe"));
-        var data = new MemoryStream();
+        var data = new MemoryStream((int)Math.Min(entry.Length, MaxPackage));
         await using (var s = entry.Open()) await Task.Run(() => CopyLimited(s, data, release.AssetName), stop);
         return data.ToArray();
     }
@@ -233,7 +256,8 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
 
     internal static Release Pick(ComponentKind kind, GhRelease gh) => Pick(Repository(kind), Of(kind).IsAsset,
         // (its versions are called SK_26_10_10 there, and 26.10.10 in the files)
-        kind == ComponentKind.SpecialK && gh.Tag.StartsWith("SK_", StringComparison.Ordinal) ? gh with { Tag = gh.Tag[3..].Replace('_', '.') } : gh);
+        kind == ComponentKind.SpecialK && gh.Tag.StartsWith("SK_", StringComparison.Ordinal) ? gh with { Tag = gh.Tag[3..].Replace('_', '.') } : gh) is var release && kind == ComponentKind.UnrealRenderers
+            ? release with { Parts = [.. gh.Assets.Where(a => Of(kind).IsAsset(a.Name)).Select(a => Pick(Repository(kind), n => n == a.Name, gh)).Select(r => new ReleasePart(r.AssetName, r.Url, r.Sha256))] } : release;
 
     private static Release Pick(string repository, Func<string, bool> isAsset, GhRelease gh)
     {
@@ -244,7 +268,7 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         var version = gh.Tag.TrimStart('v');
         if (version.Length == 0 || version.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '-')) || version.Contains(".."))
             throw new UserException(Texts.T("The version number on GitHub is not readable."));
-        var sha = asset.Digest is { } d && d.StartsWith("sha256:") ? d[7..] : null;
+        var sha = asset.Digest is { } d && d.StartsWith("sha256:") ? d[7..] : KnownSums.GetValueOrDefault(asset.Url);
         // (it is opened on a click)
         var page = gh.Page?.StartsWith($"https://github.com/{repository}/", StringComparison.OrdinalIgnoreCase) == true ? gh.Page : "https://github.com/" + repository;
         return new Release(version, asset.Name, asset.Url, sha, gh.Published, gh.Body ?? "", page);
@@ -255,15 +279,20 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
     /// <param name="unverified">The user has agreed to take a package for which there is no checksum.</param>
     public async Task DownloadAsync(ComponentKind kind, Release release, IProgress<double>? progress = null, bool unverified = false, CancellationToken stop = default)
     {
-        if (release.Sha256 is null && !unverified) throw Unverified(release);
-        var data = await FetchAsync(release.Url, release.AssetName, release.Sha256, progress, stop);
+        if (!unverified && (release.Sha256 is null || release.Parts?.Any(p => p.Sha256 is null) == true)) throw Unverified(release);
+        var packages = new List<(string Name, MemoryStream Data)>();
+        foreach (var part in release.Parts ?? [new ReleasePart(release.AssetName, release.Url, release.Sha256)])
+        {
+            packages.Add((part.AssetName, await FetchAsync(part.Url, part.AssetName, part.Sha256, release.Parts is null ? progress : null, stop)));
+            if (release.Parts is { Count: var count }) progress?.Report((double)packages.Count / count);
+        }
         // (what is fetched from the same package later on must at least be the same package)
-        release = release with { Sha256 = release.Sha256 ?? Installer.Hash(data.GetBuffer().AsSpan(0, (int)data.Length)) };
+        release = release with { Sha256 = release.Sha256 ?? Installer.Hash(All(packages[0].Data)) };
         var target = Path.Combine(Root(kind), release.Version);
         var temp = NewFolder();
         try
         {
-            await Task.Run(() => Unpack(kind, release, data, temp, stop), stop);
+            await Task.Run(() => Unpack(kind, release, packages, temp, stop), stop);
             await MoveAsync(kind, temp, target, stop);
         }
         finally { ErrorLog.TryDelete(temp); }
@@ -341,35 +370,40 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         }
     }
 
-    private static void Unpack(ComponentKind kind, Release release, MemoryStream data, string temp, CancellationToken stop)
+    private static void Unpack(ComponentKind kind, Release release, IReadOnlyList<(string Name, MemoryStream Data)> packages, string temp, CancellationToken stop)
     {
-        if (kind is ComponentKind.DxWnd or ComponentKind.SpecialK) UnpackWithTar(kind, data, temp, stop);
-        else if (IsTar(release.AssetName))
-        {
-            foreach (var (name, content) in ReadTar(release.AssetName, data, n => Wanted(kind, n) is not null))
-                if (Wanted(kind, name) is { } to) WriteTo(Path.Combine(temp, to), content);
-        }
-        else if (!release.AssetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) Guard(release.AssetName, () => File.WriteAllBytes(Path.Combine(temp, Of(kind).Needed[0]), All(data)));
-        else
-        {
-            using var zip = OpenZip(data);
-            foreach (var e in zip.Entries)
-            {
-                if (Wanted(kind, e.FullName) is not { } rel) continue;
-                var to = Path.Combine(temp, rel);
-                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                Extract(e, to);
-            }
-        }
+        foreach (var (name, data) in packages) Unpack(kind, name, data, release.Parts is null ? "" : Path.GetFileNameWithoutExtension(name) + "/", temp, stop);
         if (Of(kind).Needed.FirstOrDefault(m => !File.Exists(Path.Combine(temp, m))) is { } missing)
             throw new UserException(Texts.F("The package {0} lacks {1}.", release.AssetName, missing));
         File.WriteAllText(Path.Combine(temp, "release.json"), JsonSerializer.Serialize(release));
     }
 
+    /// <param name="folder">Goes before the names in the package, where several have the same.</param>
+    private static void Unpack(ComponentKind kind, string package, MemoryStream data, string folder, string temp, CancellationToken stop)
+    {
+        if (kind is ComponentKind.DxWnd or ComponentKind.SpecialK) UnpackWithTar(kind, data, temp, stop);
+        else if (IsTar(package))
+        {
+            foreach (var (name, content) in ReadTar(package, data, n => Wanted(kind, n) is not null))
+                if (Wanted(kind, name) is { } to) WriteTo(Path.Combine(temp, to), content);
+        }
+        else if (!package.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) Guard(package, () => File.WriteAllBytes(Path.Combine(temp, Of(kind).Needed[0]), All(data)));
+        else
+        {
+            using var zip = OpenZip(data);
+            foreach (var e in zip.Entries)
+            {
+                if (Wanted(kind, folder + e.FullName) is not { } rel) continue;
+                var to = Path.Combine(temp, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                Extract(e, to);
+            }
+        }
+    }
+
     private static bool IsTar(string name) => name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The files in a .tar.gz package, which is how DXVK comes.</summary>
-    /// <param name="wanted">Of the others only the names are given back.</param>
     private static List<(string Name, byte[] Content)> ReadTar(string package, MemoryStream data, Func<string, bool> wanted)
     {
         var files = new List<(string, byte[])>();
@@ -381,8 +415,9 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
                 if (e.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile)) continue;
                 // (a small package may unpack to a huge one)
                 if ((all += e.Length) > MaxPackage) throw new InvalidDataException(package);
+                if (!wanted(e.Name)) continue;
                 var content = new MemoryStream();
-                if (wanted(e.Name)) e.DataStream?.CopyTo(content);
+                e.DataStream?.CopyTo(content);
                 files.Add((e.Name, content.ToArray()));
             }
         }
@@ -518,6 +553,11 @@ public sealed partial class ComponentStore(AppPaths paths, HttpMessageHandler? h
         if (kind == ComponentKind.Gd3d11)
             return Path.GetExtension(parts[^1]).ToLowerInvariant() is ".exe" or ".bat" or ".cmd" or ".ps1" ? null : parts is ["System", ..] ? Path.Combine([.. parts.Skip(1)]) : parts is ["Data", _] or ["GD3D11", _, ..] or [_] ? Path.Combine(parts) : null;
         if (kind == ComponentKind.AltRenderer) return parts is ["System", _] or [_] ? parts[^1] : null;
+        if (kind == ComponentKind.UnrealRenderers)
+            return parts is [_, _] && Path.GetExtension(parts[1]).ToLowerInvariant() is ".dll" or ".int" || parts.Length == 3 && parts[1].Equals("d3d10drv", StringComparison.OrdinalIgnoreCase) && Path.GetExtension(parts[2]).ToLowerInvariant() is ".fx" or ".fxh" ? Path.Combine(parts) : null;
+        // (D2GL's ddraw.dll is for a game started without the switch for Glide, and does harm to version 1.14d)
+        if (kind is ComponentKind.D2dx or ComponentKind.D2gl)
+            return parts is [_] && parts[0].ToLowerInvariant() is "glide3x.dll" or "d2fps.dll" or "d2fps.ini" or "d2gl.mpq" || parts[^1].Contains("LICENSE", StringComparison.OrdinalIgnoreCase) || parts is ["licenses" or "docs", ..] ? Path.Combine(parts) : null;
         if (parts.Length < 2) return null;
         // (not the modules for single games: some take away protection, one opens ports in the router; nor the settings, which name the author's server)
         if (kind == ComponentKind.XLiveLessNess)

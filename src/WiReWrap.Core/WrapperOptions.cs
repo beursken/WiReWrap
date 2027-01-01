@@ -104,8 +104,8 @@ public static class DxWndOptions
 {
     private const string S = "target", Window = "Screen and window", Compat = "Compatibility", Pointer = "Mouse";
 
-    private static Option Bit(string key, uint bit, string group, string title, string help, bool on = false, bool advanced = false) =>
-        new(S, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Bit = bit, Advanced = advanced };
+    private static Option Bit(string key, uint bit, string group, string title, string help, bool on = false) =>
+        new(S, key, group, title, help, OptionType.Bool, on ? "true" : "false") { Bit = bit };
 
     public static Option FrameLimit { get; } = new(S, "maxfps0", Window, "Highest frame rate", "For games that run too fast on new computers. 0 means no limit.", OptionType.Number, "0")
         { Min = 0, Max = 1000, With = [("flagg0", 0x00001000), ("flags0", LimitFrequency)] };

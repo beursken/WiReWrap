@@ -154,7 +154,6 @@ public sealed record Computer
         var screens = new List<Screen>();
         for (var i = 0; i < pathCount; i++)
         {
-            var path = paths.AsSpan(i * pathSize, pathSize);
             int At(int offset) => BitConverter.ToInt32(paths, i * pathSize + offset);
             var mode = At(12) * modeSize;
             var (width, height) = mode >= 0 && mode + modeSize <= modes.Length ? (BitConverter.ToInt32(modes, mode + 16), BitConverter.ToInt32(modes, mode + 20)) : (0, 0);
@@ -295,13 +294,13 @@ public sealed record Computer
         [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "EnumDisplayDevicesW"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "EnumDisplayDevicesW")]
     private static extern bool EnumDisplayDevices(string? device, int index, ref DisplayDevice found, int flags);
-    [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int GetDisplayConfigBufferSizes(int flags, out int paths, out int modes);
-    [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int QueryDisplayConfig(int flags, ref int pathCount, byte[] paths, ref int modeCount, byte[] modes, nint topology);
-    [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int DisplayConfigGetDeviceInfo([In, Out] byte[] packet);
-    [DllImport("d3d11.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("user32.dll")] private static extern int GetDisplayConfigBufferSizes(int flags, out int paths, out int modes);
+    [DllImport("user32.dll")] private static extern int QueryDisplayConfig(int flags, ref int pathCount, byte[] paths, ref int modeCount, byte[] modes, nint topology);
+    [DllImport("user32.dll")] private static extern int DisplayConfigGetDeviceInfo([In, Out] byte[] packet);
+    [DllImport("d3d11.dll")]
     private static extern int D3D11CreateDevice(nint adapter, int driver, nint software, int flags, int[] levels, int levelCount, int sdk, nint device, out int level, nint context);
-    [DllImport("ole32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int PropVariantClear(ref PropVariant value);
-    [DllImport("xinput1_4.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] private static extern int XInputGetState(int index, [Out] byte[] state);
+    [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
+    [DllImport("xinput1_4.dll")] private static extern int XInputGetState(int index, [Out] byte[] state);
 }

@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace WiReWrap.Core;
 
@@ -8,7 +10,7 @@ namespace WiReWrap.Core;
 /// FixMss=1 it puts a surround sound of its own in reAL's place. Without either, the game opens DirectMusic first, which
 /// brings Windows' dsound.dll with it: the one beside the game is then never loaded, unless reAL plays the music too (reDM).
 /// </summary>
-public static class Gothic
+public static partial class Gothic
 {
     public const string Autorun = "Autorun", PreLoad = "pre.load", SystemPack = "SystemPack.ini";
     private const string Dsound = "dsound.dll";
@@ -21,6 +23,28 @@ public static class Gothic
     /// </summary>
     public static string? KnownProgram(string exe) =>
         new[] { "GothicMod.exe", "Gothic.exe", "Gothic2.exe" }.Select(n => Path.Combine(Path.GetDirectoryName(exe)!, n)).Prepend(exe).FirstOrDefault(IsReport) is { } known ? Path.GetFileName(known) : null;
+
+    /// <summary>Where to get Union, whose installer brings the report version along.</summary>
+    public const string ReportVersionPage = "https://gothic-modding-community.github.io/gmc/zengin/union/";
+
+    /// <summary>
+    /// The game and its version, "Gothic 1.08k", or null. The game writes it into its menu, so it stands in the program:
+    /// "GOTHIC 1.08k_mod", "Gothic II - 2.6 (fix)". One that is packed only tells it in its properties, the letter as a number: 1.0.8.11.
+    /// </summary>
+    public static string? VersionOf(string exe)
+    {
+        if (FileMarks.ReadAll(exe) is not { } b) return null;
+        if (MenuTitle().Match(Encoding.Latin1.GetString(b)) is { Success: true } m) return (m.Groups["two"].Success ? "Gothic II " : "Gothic ") + m.Groups["version"].Value;
+        var v = FileVersionInfo.GetVersionInfo(exe);
+        return (v.FileMajorPart, v.FileMinorPart, v.FileBuildPart, v.FilePrivatePart) switch
+        {
+            (1, 0, > 0 and < 100 and var n, > 0 and <= 26 and var letter) => $"Gothic 1.{n:00}{(char)('a' + letter - 1)}",
+            (1, 30, _, _) or (2, > 0, _, _) => $"Gothic II {v.FileMajorPart}.{v.FileMinorPart}",
+            _ => null,
+        };
+    }
+
+    [GeneratedRegex(@"GOTHIC (?<version>1\.\d\d[a-z]?)|Gothic (?<two>II) - (?<version>\d\.\d+)")] private static partial Regex MenuTitle();
 
     private static bool IsReport(string exe)
     {
